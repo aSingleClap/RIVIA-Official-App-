@@ -14,8 +14,8 @@ android {
     applicationId = "observer.rivia.app"
     minSdk = 31
     targetSdk = 36
-    versionCode = 66
-    versionName = "66.0"
+    versionCode = 68
+    versionName = "68.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
