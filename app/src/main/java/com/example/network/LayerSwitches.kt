@@ -169,6 +169,12 @@ object LayerSwitches {
    */
   fun replyCopyOn(): Boolean = tabletOn("l3")
 
+  /**
+   * Memory M2 (Dec 3): true once the tablet lists Layer 9 (memory). Only then do the words copy and the reply copy carry
+   * a chat id: an older tablet refuses any field it doesn't know, which would lose the copy.
+   */
+  fun memoryOnTablet(): Boolean = piece("l9") != null
+
   /** True when a Gemini tool's switch is off on the tablet (4.8 health_status). Unknown: false, the tool stays. */
   fun toolHidden(toolName: String): Boolean {
     val id = TOOL_FOR.entries.firstOrNull { it.value == toolName }?.key ?: return false

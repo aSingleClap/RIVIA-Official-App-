@@ -75,6 +75,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -244,6 +245,7 @@ fun ChatScreen(
   onOpenLiveMode: () -> Unit,
   onOpenPipeline: () -> Unit = {},
   onOpenLayers: (focusLayer: String?) -> Unit = {},
+  onOpenMemory: () -> Unit = {},
   onOpenTests: () -> Unit = {},
   onOpenBots: () -> Unit = {},
 ) {
@@ -458,6 +460,11 @@ fun ChatScreen(
               focusManager.clearFocus()
               onOpenLayers(null)
             },
+            onOpenMemory = {
+              keyboardController?.hide()
+              focusManager.clearFocus()
+              onOpenMemory()
+            },
             onOpenRunSettings = {
               keyboardController?.hide()
               focusManager.clearFocus()
@@ -545,7 +552,7 @@ fun ChatScreen(
               // Step 7.1: when her reply finished (start plus how long it took), for your reply speed.
               val lastReplyAt = last?.let { it.createdAt + it.totalTimeMs.coerceAtLeast(0L) }
               // Line after Flash (Dec 3): the copy goes first, so its id is ready for this reply's mood line.
-              if (sends) trustThumbs.sendWords(text.trim(), lastReply, lastReplyAt)
+              if (sends) trustThumbs.sendWords(text.trim(), lastReply, lastReplyAt, messages.firstOrNull()?.chatId)
               viewModel.sendUserMessage(text)
             },
             onStopStreaming = viewModel::stopStreaming,
@@ -841,6 +848,12 @@ fun ChatScreen(
                   requestCloseDrawer()
                   onOpenLayers(null)
                 },
+                onOpenMemory = {
+                  keyboardController?.hide()
+                  focusManager.clearFocus()
+                  requestCloseDrawer()
+                  onOpenMemory()
+                },
                 onOpenRunSettings = {
                   keyboardController?.hide()
                   focusManager.clearFocus()
@@ -930,7 +943,7 @@ fun ChatScreen(
             // Step 7.1: when her reply finished (start plus how long it took), for your reply speed.
             val lastReplyAt = last?.let { it.createdAt + it.totalTimeMs.coerceAtLeast(0L) }
             // Line after Flash (Dec 3): the copy goes first, so its id is ready for this reply's mood line.
-            if (sends) trustThumbs.sendWords(text.trim(), lastReply, lastReplyAt)
+            if (sends) trustThumbs.sendWords(text.trim(), lastReply, lastReplyAt, messages.firstOrNull()?.chatId)
             viewModel.sendUserMessage(text)
           },
           onStopStreaming = viewModel::stopStreaming,
@@ -1376,6 +1389,7 @@ private fun ChatDrawerContent(
   onOpenLiveMode: () -> Unit,
   onOpenPipeline: () -> Unit,
   onOpenLayers: () -> Unit,
+  onOpenMemory: () -> Unit = {},
   onOpenRunSettings: () -> Unit = {},
   onOpenGlobalSettings: () -> Unit,
   onOpenDevLabsSheet: () -> Unit = {},
@@ -1786,7 +1800,7 @@ private fun ChatDrawerContent(
         )
       }
 
-      // Layers row
+      // Personality Suite row (was "Layers"; Jordan, Dec 3: "Change Layers name to Personality Suite")
       Row(
         modifier =
           Modifier.fillMaxWidth()
@@ -1804,13 +1818,43 @@ private fun ChatDrawerContent(
       ) {
         Icon(
           imageVector = Icons.Outlined.Tune,
-          contentDescription = "Layers",
+          contentDescription = "Personality Suite",
           tint = Color(0xFFA3A3A3),
           modifier = Modifier.size(17.dp),
         )
         Spacer(modifier = Modifier.width(12.dp))
         Text(
-          text = "Layers",
+          text = "Personality Suite",
+          fontSize = 14.sp,
+          color = Color(0xFFEDEDED),
+        )
+      }
+
+      // Memory Suite row (Jordan, Dec 3: "this new option to Memory suite")
+      Row(
+        modifier =
+          Modifier.fillMaxWidth()
+            .height(44.dp)
+            .drawerStaggerReveal(
+              revealElapsedMsProvider = revealElapsedMsProvider,
+              closeAlphaProvider = closeAlphaProvider,
+              startMs = bottomBaseStartMs + 70f,
+            )
+            .clickable(onClick = onOpenMemory)
+            .padding(horizontal = 8.dp)
+            .testTag("open_memory_suite_button"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Start,
+      ) {
+        Icon(
+          imageVector = Icons.Outlined.History,
+          contentDescription = "Memory Suite",
+          tint = Color(0xFFA3A3A3),
+          modifier = Modifier.size(17.dp),
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+          text = "Memory Suite",
           fontSize = 14.sp,
           color = Color(0xFFEDEDED),
         )

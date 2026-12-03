@@ -195,6 +195,7 @@ class TabletTrustClient {
       replyText: String?,
       sentAtMs: Long? = null,
       replyAtMs: Long? = null,
+      chatId: String? = null,
     ): JSONObject =
       JSONObject().put("message_id", messageId.take(80)).put("text", text.take(4000)).also { b ->
         if (!replyText.isNullOrBlank()) b.put("reply_text", replyText.take(1500))
@@ -202,6 +203,8 @@ class TabletTrustClient {
         // answered. Times only; Step 7 keeps numbers, never your text.
         if (sentAtMs != null && sentAtMs > 0) b.put("sent_at", sentAtMs)
         if (replyAtMs != null && replyAtMs > 0) b.put("reply_at", replyAtMs)
+        // Memory M2 (Dec 3): which chat it was in, for the day log. Only sent to a tablet that has memory.
+        if (!chatId.isNullOrBlank() && chatId.length <= 80) b.put("chat_id", chatId)
       }
   }
 
@@ -228,7 +231,9 @@ class TabletTrustClient {
     replyText: String?,
     sentAtMs: Long? = null,
     replyAtMs: Long? = null,
-  ): TrustResult = call(serverUrl, appToken, "/words", wordsBody(messageId, text, replyText, sentAtMs, replyAtMs))
+    chatId: String? = null,
+  ): TrustResult =
+    call(serverUrl, appToken, "/words", wordsBody(messageId, text, replyText, sentAtMs, replyAtMs, chatId))
 
   /** You switch one unlock on or off. Hard limits are refused by the tablet (403). */
   suspend fun setUnlock(serverUrl: String, appToken: String, id: String, on: Boolean): TrustResult =

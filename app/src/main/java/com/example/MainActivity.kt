@@ -29,6 +29,7 @@ import com.example.ui.screens.ChatScreen
 import com.example.ui.screens.ComingSoonScreen
 import com.example.ui.screens.LayersScreen
 import com.example.ui.screens.LiveModeScreen
+import com.example.ui.screens.MemorySuiteScreen
 import com.example.ui.screens.RunSettingsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.TestsScreen
@@ -41,6 +42,7 @@ enum class RiviaDestination {
   PIPELINE_COMING_SOON,
   LAYERS_COMING_SOON,
   LAYERS,
+  MEMORY,
   TESTS,
   BOTS,
   RUN_SETTINGS_CHAT,
@@ -130,6 +132,7 @@ fun RiviaAppRoot(viewModel: RiviaViewModel) {
                   layersFocusTarget = focusLayer
                   currentDestination = RiviaDestination.LAYERS
                 },
+                onOpenMemory = { currentDestination = RiviaDestination.MEMORY },
                 onOpenTests = { currentDestination = RiviaDestination.TESTS },
                 onOpenBots = { currentDestination = RiviaDestination.BOTS },
               )
@@ -146,7 +149,7 @@ fun RiviaAppRoot(viewModel: RiviaViewModel) {
             }
             RiviaDestination.LAYERS_COMING_SOON -> {
               ComingSoonScreen(
-                title = "Layers",
+                title = "Personality Suite",
                 subtitle =
                   "Consumer-friendly visual layer overview is coming soon. Switch to Dev or Labs mode to inspect or edit Persona, Style, Engine, and Hard Rules.",
                 isPipeline = false,
@@ -177,6 +180,13 @@ fun RiviaAppRoot(viewModel: RiviaViewModel) {
               LayersScreen(
                 viewModel = viewModel,
                 initialFocusLayer = layersFocusTarget,
+                onNavigateBack = { currentDestination = RiviaDestination.CHAT },
+              )
+            }
+            RiviaDestination.MEMORY -> {
+              BackHandler { currentDestination = RiviaDestination.CHAT }
+              MemorySuiteScreen(
+                viewModel = viewModel,
                 onNavigateBack = { currentDestination = RiviaDestination.CHAT },
               )
             }

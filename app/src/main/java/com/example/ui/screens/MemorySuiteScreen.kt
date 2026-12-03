@@ -1,0 +1,292 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.network.MemoryResult
+import com.example.network.MemorySnapshot
+import com.example.network.MemoryStep
+import com.example.network.TabletMemoryClient
+import com.example.ui.theme.AppUiMode
+import com.example.ui.theme.ChivoMonoFontFamily as MonoFontFamily
+import com.example.ui.theme.RiviaBorder
+import com.example.ui.theme.RiviaMutedText as RiviaSecondaryText
+import com.example.ui.theme.RiviaSurface2 as RiviaPanelSurface
+import com.example.ui.theme.RiviaTextPrimary
+import com.example.viewmodel.RiviaViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+// Memory suite (Jordan, Dec 3: "Change Layers name to Personality Suite and this new option to Memory suite").
+// Its own screen beside the Personality Suite, built the same way: a top bar with the mode badge, then layer cards.
+// Layer 9 (memory) is the first card: its switch (set on the tablet through /app/toggles, like every layer switch) and
+// counts only from GET /app/memory. Never shows a message. The second card lists the build steps from the spec, so
+// it's clear what is live and what comes next (the dream, recall, the memory screen).
+
+internal class MemoryCardState(private val viewModel: RiviaViewModel, private val scope: CoroutineScope) {
+  private val client = TabletMemoryClient()
+  var snapshot by mutableStateOf<MemorySnapshot?>(null)
+  var isLoading by mutableStateOf(false)
+  var message by mutableStateOf<String?>(null)
+
+  fun load() {
+    if (isLoading) return
+    isLoading = true
+    scope.launch {
+      try {
+        when (val res = client.getMemory(viewModel.keyRepository.getTabletServerUrl(), token())) {
+          is MemoryResult.Success -> {
+            snapshot = res.snapshot
+            message = null
+          }
+          is MemoryResult.Failure -> {
+            message = res.message
+            if (res.errorCode == "http_401" && token().isNotBlank()) {
+              viewModel.signOutGoogleAccount()
+              viewModel.showError("Signed out, sign in again")
+            }
+          }
+        }
+      } finally {
+        isLoading = false
+      }
+    }
+  }
+
+  private suspend fun token() = viewModel.keyRepository.getTabletAppToken()
+}
+
+/** The plain words for one count line, e.g. "1 night archived" / "3 nights archived". */
+internal fun memoryCountLine(n: Int, one: String, many: String): String = "$n ${if (n == 1) one else many}"
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MemorySuiteScreen(viewModel: RiviaViewModel, onNavigateBack: () -> Unit) {
+  val appUiMode by viewModel.appUiMode.collectAsStateWithLifecycle()
+  val scope = rememberCoroutineScope()
+  val card = remember { MemoryCardState(viewModel, scope) }
+  var layer9Expanded by rememberSaveable { mutableStateOf(true) }
+  var stepsExpanded by rememberSaveable { mutableStateOf(true) }
+  LayerSwitchesHost(viewModel)
+  LaunchedEffect(Unit) { card.load() }
+
+  val modeBadgeText =
+    when (appUiMode) {
+      AppUiMode.LABS -> "LABS SANDBOX"
+      AppUiMode.DEV -> "DEV · RIVIA"
+      AppUiMode.RIVIA -> "RIVIA"
+    }
+
+  Scaffold(
+    topBar = {
+      TopAppBar(
+        title = {
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+              text = "Memory Suite",
+              style = MaterialTheme.typography.titleMedium,
+              color = RiviaTextPrimary,
+              fontWeight = FontWeight.SemiBold,
+            )
+            Surface(
+              shape = RoundedCornerShape(50),
+              color = RiviaPanelSurface,
+              border = BorderStroke(1.dp, RiviaBorder),
+              modifier = Modifier.testTag("memory_mode_badge"),
+            ) {
+              Text(
+                text = modeBadgeText,
+                color = RiviaSecondaryText,
+                fontFamily = MonoFontFamily,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+              )
+            }
+          }
+        },
+        navigationIcon = {
+          IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("memory_back_button")) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to chat", tint = RiviaTextPrimary)
+          }
+        },
+        actions = {
+          IconButton(onClick = { card.load() }, modifier = Modifier.testTag("memory_refresh_button")) {
+            Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = RiviaSecondaryText)
+          }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+      )
+    }
+  ) { innerPadding ->
+    LazyColumn(
+      modifier = Modifier.fillMaxSize().padding(innerPadding).background(MaterialTheme.colorScheme.background),
+      contentPadding = PaddingValues(16.dp),
+      verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+      item {
+        MemoryLayerCard(
+          title = "Layer 9: Memory",
+          subtitle =
+            "Keeps today's chat word for word on the tablet, so she can look things up. Each night the dream will " +
+              "sort it into long-term memory and clear it. Never backed up to Drive.",
+          tag = "memory_layer_9",
+          layer = 9,
+          expanded = layer9Expanded,
+          onToggleExpanded = { layer9Expanded = !layer9Expanded },
+        ) {
+          val snap = card.snapshot
+          when {
+            card.isLoading && snap == null -> TrustHint("Asking the tablet…")
+            snap == null && card.message != null -> TrustHint(card.message!!, error = true)
+          }
+          if (snap != null) {
+            if (snap.problem.isNotBlank()) TrustHint(snap.problem.replaceFirstChar { it.uppercase() } + ".", error = true)
+            TrustHint(
+              if (snap.on) "Logging: your typed messages and her replies are being kept for today."
+              else "Not logging. Switch Layer 9 on to start the day log."
+            )
+            snap.counts?.let { c ->
+              TrustHint("• Today's log: " + memoryCountLine(c.todayEvents, "message or reply", "messages and replies"))
+              if (c.todayDays > 1) TrustHint("• Holding ${c.todayDays} days (the dream hasn't cleared them yet)")
+              TrustHint("• Long-term: " + memoryCountLine(c.memories, "memory", "memories"))
+              TrustHint("• Waiting to ask you: " + memoryCountLine(c.openQuestions, "question", "questions"))
+              TrustHint("• Safety copies: " + memoryCountLine(c.archives, "night archived", "nights archived"))
+            }
+            TrustHint(
+              "Keeps your raw words ${snap.rawDays} day, plus ${snap.archiveNights} nights of safety copies. " +
+                "Dream time: ${snap.dreamAt.ifBlank { "03:30" }} New York."
+            )
+          }
+        }
+      }
+      item {
+        MemoryLayerCard(
+          title = "Build steps",
+          subtitle = "What's live and what comes next, from the memory spec.",
+          tag = "memory_steps",
+          layer = null,
+          expanded = stepsExpanded,
+          onToggleExpanded = { stepsExpanded = !stepsExpanded },
+        ) {
+          val steps = card.snapshot?.steps.orEmpty()
+          if (steps.isEmpty()) TrustHint("Shown once the tablet answers.")
+          steps.forEach { MemoryStepRow(it) }
+        }
+      }
+    }
+  }
+}
+
+/** A card in the Personality Suite's style: title, the layer's switch, a line of what it does, then its body. */
+@Composable
+private fun MemoryLayerCard(
+  title: String,
+  subtitle: String,
+  tag: String,
+  layer: Int?,
+  expanded: Boolean,
+  onToggleExpanded: () -> Unit,
+  content: @Composable () -> Unit,
+) {
+  Surface(color = RiviaPanelSurface, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().testTag(tag)) {
+    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onToggleExpanded).testTag("${tag}_header"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Column(modifier = Modifier.weight(1f)) {
+          Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = RiviaTextPrimary)
+          if (layer != null) LayerSwitchLine(layer)
+          Text(subtitle, style = MaterialTheme.typography.bodySmall, color = RiviaSecondaryText)
+        }
+        IconButton(onClick = onToggleExpanded, modifier = Modifier.testTag("${tag}_toggle")) {
+          Icon(
+            imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+            contentDescription = if (expanded) "Collapse $title" else "Expand $title",
+            tint = RiviaSecondaryText,
+          )
+        }
+      }
+      AnimatedVisibility(visible = expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+      }
+    }
+  }
+}
+
+@Composable
+private fun MemoryStepRow(step: MemoryStep) {
+  Row(
+    modifier = Modifier.fillMaxWidth().testTag("memory_step_${step.id}"),
+    verticalAlignment = Alignment.Top,
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    Surface(shape = RoundedCornerShape(6.dp), color = RiviaPanelSurface, border = BorderStroke(1.dp, RiviaBorder)) {
+      Text(
+        text =
+          when (step.state) {
+            "built" -> "BUILT"
+            "next" -> "NEXT"
+            else -> "LATER"
+          },
+        color = if (step.state == "built") RiviaTextPrimary else RiviaSecondaryText,
+        fontFamily = MonoFontFamily,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).width(40.dp),
+      )
+    }
+    Column(modifier = Modifier.weight(1f)) {
+      Text("${step.id} · ${step.title}", style = MaterialTheme.typography.bodyMedium, color = RiviaTextPrimary)
+      if (step.what.isNotBlank()) {
+        Text(step.what, style = MaterialTheme.typography.bodySmall, color = RiviaSecondaryText)
+      }
+    }
+  }
+}

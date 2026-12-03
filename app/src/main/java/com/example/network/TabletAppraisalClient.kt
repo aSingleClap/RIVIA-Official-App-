@@ -100,12 +100,14 @@ class TabletAppraisalClient {
       if (o == null || !o.has(key) || o.isNull(key)) null else o.optLong(key)
 
     /** The body of one reply copy. Text only, no names or chat titles. */
-    fun replyBody(messageId: String, text: String, atMs: Long, toolOnly: Boolean): JSONObject =
+    fun replyBody(messageId: String, text: String, atMs: Long, toolOnly: Boolean, chatId: String? = null): JSONObject =
       JSONObject()
         .put("message_id", messageId.take(80))
         .put("text", text.take(TEXT_MAX))
         .put("at", atMs)
         .put("tool_only", toolOnly)
+        // Memory M2 (Dec 3): which chat it was in, for the day log. Only sent to a tablet that has memory.
+        .also { b -> if (!chatId.isNullOrBlank() && chatId.length <= 80) b.put("chat_id", chatId) }
 
     /** GET /app/appraisal's reply -> what the card draws. Unknown fields are ignored. */
     fun parseSnapshot(obj: JSONObject): AppraisalSnapshot {
@@ -171,8 +173,15 @@ class TabletAppraisalClient {
    * A copy of one finished typed reply of hers, sent after you've seen it. The tablet answers at once and tries the
    * shadow rewording in the background; her reply on your screen never changes.
    */
-  suspend fun sendReply(serverUrl: String, appToken: String, messageId: String, text: String, atMs: Long, toolOnly: Boolean): AppraisalResult =
-    call(serverUrl, appToken, "/reply", replyBody(messageId, text, atMs, toolOnly))
+  suspend fun sendReply(
+    serverUrl: String,
+    appToken: String,
+    messageId: String,
+    text: String,
+    atMs: Long,
+    toolOnly: Boolean,
+    chatId: String? = null,
+  ): AppraisalResult = call(serverUrl, appToken, "/reply", replyBody(messageId, text, atMs, toolOnly, chatId))
 
   private suspend fun call(serverUrl: String, appToken: String, sub: String, body: JSONObject?): AppraisalResult =
     withContext(Dispatchers.IO) {

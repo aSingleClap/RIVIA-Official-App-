@@ -234,7 +234,7 @@ fun LayersScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             Text(
-              text = "Layers",
+              text = "Personality Suite",
               style = MaterialTheme.typography.titleMedium,
               color = RiviaTextPrimary,
               fontWeight = FontWeight.SemiBold,

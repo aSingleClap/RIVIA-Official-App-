@@ -89,7 +89,7 @@ internal class TrustThumbsState(private val viewModel: RiviaViewModel, private v
    * A copy of a message you just typed in a Rivia chat, so your words count (6.3). Quiet: if the tablet can't be
    * reached, the message still goes to Rivia as always and only this copy is lost.
    */
-  fun sendWords(text: String, previousReply: String?, previousReplyAtMs: Long? = null) {
+  fun sendWords(text: String, previousReply: String?, previousReplyAtMs: Long? = null, chatId: String? = null) {
     if (text.isBlank()) return
     // Layer switches: no copy at all while both 6.3 words and Layer 7 are off on the tablet.
     if (!LayerSwitches.wordsCopyOn()) return
@@ -100,7 +100,9 @@ internal class TrustThumbsState(private val viewModel: RiviaViewModel, private v
     val messageId = UUID.randomUUID().toString()
     MoodLine.expectAfter(messageId, sentAt)
     scope.launch {
-      client.sendWords(url(), token(), messageId, text, previousReply, sentAt, previousReplyAtMs)
+      // Memory M2 (Dec 3): the chat id goes only to a tablet that lists Layer 9; an older one would refuse the copy.
+      val chat = if (LayerSwitches.memoryOnTablet()) chatId else null
+      client.sendWords(url(), token(), messageId, text, previousReply, sentAt, previousReplyAtMs, chat)
     }
   }
 
