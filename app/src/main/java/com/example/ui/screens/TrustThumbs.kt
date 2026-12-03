@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.MessageEntity
 import android.app.Application
 import com.example.network.LayerSwitches
+import com.example.network.MoodLine
 import com.example.network.TabletTrustClient
 import com.example.network.TrustResult
 import com.example.ui.theme.RiviaIconActive
@@ -94,8 +95,12 @@ internal class TrustThumbsState(private val viewModel: RiviaViewModel, private v
     if (!LayerSwitches.wordsCopyOn()) return
     // Step 7.1: the send time is taken here, before the network call, so a slow tablet doesn't skew it.
     val sentAt = System.currentTimeMillis()
+    // Line after Flash (Dec 3): the id is made here and handed to her mood line first, so the reply that is about to
+    // start asks the tablet for the line after the Flash read of this very message (?after=<id>).
+    val messageId = UUID.randomUUID().toString()
+    MoodLine.expectAfter(messageId, sentAt)
     scope.launch {
-      client.sendWords(url(), token(), UUID.randomUUID().toString(), text, previousReply, sentAt, previousReplyAtMs)
+      client.sendWords(url(), token(), messageId, text, previousReply, sentAt, previousReplyAtMs)
     }
   }
 

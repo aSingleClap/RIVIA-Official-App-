@@ -544,8 +544,9 @@ fun ChatScreen(
               val lastReply = last?.content
               // Step 7.1: when her reply finished (start plus how long it took), for your reply speed.
               val lastReplyAt = last?.let { it.createdAt + it.totalTimeMs.coerceAtLeast(0L) }
-              viewModel.sendUserMessage(text)
+              // Line after Flash (Dec 3): the copy goes first, so its id is ready for this reply's mood line.
               if (sends) trustThumbs.sendWords(text.trim(), lastReply, lastReplyAt)
+              viewModel.sendUserMessage(text)
             },
             onStopStreaming = viewModel::stopStreaming,
             onDictationError = viewModel::showError,
@@ -928,8 +929,9 @@ fun ChatScreen(
             val lastReply = last?.content
             // Step 7.1: when her reply finished (start plus how long it took), for your reply speed.
             val lastReplyAt = last?.let { it.createdAt + it.totalTimeMs.coerceAtLeast(0L) }
-            viewModel.sendUserMessage(text)
+            // Line after Flash (Dec 3): the copy goes first, so its id is ready for this reply's mood line.
             if (sends) trustThumbs.sendWords(text.trim(), lastReply, lastReplyAt)
+            viewModel.sendUserMessage(text)
           },
           onStopStreaming = viewModel::stopStreaming,
           onDictationError = viewModel::showError,

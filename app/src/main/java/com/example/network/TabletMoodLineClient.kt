@@ -23,18 +23,45 @@ import org.json.JSONObject
 //   2. the App switch "1.6 Mood line to Gemini" on this phone is on.
 // Fails safe: if the tablet is slow (over 1.5 s), unreachable, signed out, in shadow, says she's neutral, or sends
 // anything odd, the reply goes out with no mood line, exactly as before. Never logs or shows the app token.
+//
+// Line after Flash (Dec 3; tablet side PR #41, Jordan Nov 28: "Lets make this change"): on Nov 27 the app asked for
+// the line while the tablet's Flash read of his typed message was still running, so Step 3's push landed after the
+// reply had gone out and Gemini never heard it. Now the copy of his typed message (TrustThumbs.sendWords) gets its
+// message_id first and hands it here, and the line is asked for with ?after=<that id>. The tablet waits for that read
+// (at most 3.5 s) before building the line, so the phone waits up to AFTER_WAIT_MS instead of WAIT_MS for that reply.
+// No id (the words copy is off, a Live call, a regenerate): the line is asked for at once, exactly as before.
 
 /** What the tablet answered for one reply. line is "" when there is nothing to send. */
-data class MoodLineFetch(val line: String, val shadow: Boolean?, val problem: String)
+data class MoodLineFetch(
+  val line: String,
+  val shadow: Boolean?,
+  val problem: String,
+  /** With ?after=: "done", "timeout" or "skipped" as the tablet reported it; "" when not asked for. */
+  val read: String = "",
+  /** With ?after=: how long the tablet waited for the read, in ms; null when not reported. */
+  val waitedMs: Int? = null,
+)
 
 class TabletMoodLineClient {
   companion object {
     /** Total time the phone waits for the tablet before sending the reply without a mood line. */
     const val WAIT_MS = 1500L
 
-    fun buildLineUrl(rawServerUrl: String): Result<String> =
+    /** With ?after=: the tablet's own wait (3.5 s, rivia_line_wait.WAIT_S) plus 1.5 s for the network. */
+    const val AFTER_WAIT_MS = 5000L
+
+    /** The tablet takes message ids up to 80 characters (rivia_line_wait.ID_MAX). */
+    const val AFTER_ID_MAX = 80
+
+    fun buildLineUrl(rawServerUrl: String, afterId: String? = null): Result<String> =
       TabletMcpClient.validateServerUrl(rawServerUrl).map { cleanMcpUrl ->
-        cleanMcpUrl.removeSuffix("/app/mcp") + "/app/emotion/line"
+        val base = cleanMcpUrl.removeSuffix("/app/mcp") + "/app/emotion/line"
+        val id = afterId?.trim().orEmpty()
+        if (id.isEmpty() || id.length > AFTER_ID_MAX) {
+          base
+        } else {
+          base + "?after=" + java.net.URLEncoder.encode(id, "UTF-8")
+        }
       }
   }
 
@@ -46,17 +73,25 @@ class TabletMoodLineClient {
       .retryOnConnectionFailure(false)
       .build()
 
-  suspend fun getLine(serverUrl: String, appToken: String): MoodLineFetch =
+  /** Same client, with room for the tablet's wait for the Flash read (used only with ?after=). */
+  private val afterClient: OkHttpClient =
+    httpClient.newBuilder()
+      .readTimeout(AFTER_WAIT_MS, TimeUnit.MILLISECONDS)
+      .callTimeout(AFTER_WAIT_MS, TimeUnit.MILLISECONDS)
+      .build()
+
+  suspend fun getLine(serverUrl: String, appToken: String, afterId: String? = null): MoodLineFetch =
     withContext(Dispatchers.IO) {
       val url =
-        buildLineUrl(serverUrl).getOrElse {
+        buildLineUrl(serverUrl, afterId).getOrElse {
           return@withContext MoodLineFetch("", null, "the tablet address isn't set")
         }
       val cleanToken = TabletMcpClient.normalizeAppToken(appToken)
       if (cleanToken.isBlank()) return@withContext MoodLineFetch("", null, "not signed in")
       val request = Request.Builder().url(url).get().header("Authorization", "Bearer $cleanToken").build()
+      val usesAfter = url.contains("?after=")
       try {
-        httpClient.newCall(request).execute().use { resp ->
+        (if (usesAfter) afterClient else httpClient).newCall(request).execute().use { resp ->
           val raw = resp.body?.string().orEmpty().trim()
           val json =
             if (raw.startsWith("{")) {
@@ -77,7 +112,9 @@ class TabletMoodLineClient {
             else -> {
               val shadow = if (json.has("shadow") && !json.isNull("shadow")) json.optBoolean("shadow") else null
               val line = if (json.isNull("line")) "" else json.optString("line", "")
-              MoodLineFetch(line, shadow, "")
+              val read = if (json.isNull("read")) "" else json.optString("read", "")
+              val waited = if (json.has("waited_ms") && !json.isNull("waited_ms")) json.optInt("waited_ms") else null
+              MoodLineFetch(line, shadow, "", read, waited)
             }
           }
         }
@@ -92,6 +129,36 @@ class TabletMoodLineClient {
 /** The phone's side of her mood line: the App switch check, the safety checks, the wording, and the last result. */
 object MoodLine {
   private val client = TabletMoodLineClient()
+
+  /** A words-copy id waits at most this long for its reply to pick it up; older ones are dropped. */
+  const val PENDING_MAX_MS = 30_000L
+
+  /** The message_id of the typed message just copied to the tablet, and when, for the reply about to start. */
+  @Volatile private var pendingAfter: Pair<String, Long>? = null
+
+  /** TrustThumbs.sendWords calls this with the copy's message_id, before the reply starts. */
+  fun expectAfter(messageId: String, nowMs: Long = System.currentTimeMillis()) {
+    if (messageId.isBlank() || messageId.length > TabletMoodLineClient.AFTER_ID_MAX) return
+    pendingAfter = messageId to nowMs
+  }
+
+  /** The waiting id for this reply, if fresh; it is used once. */
+  fun takeAfter(nowMs: Long = System.currentTimeMillis()): String? {
+    val p = pendingAfter ?: return null
+    pendingAfter = null
+    return if (nowMs - p.second in 0..PENDING_MAX_MS) p.first else null
+  }
+
+  /** How the wait for the Flash read went, as a few words for the 1.6 row ("" when there was no wait). */
+  fun waitNote(fetch: MoodLineFetch): String {
+    val secs = fetch.waitedMs?.let { String.format(java.util.Locale.US, "%.1f s", it / 1000.0) }
+    return when (fetch.read) {
+      "done" -> " It waited ${secs ?: "a moment"} for the tablet's read of your message."
+      "timeout" -> " The tablet's read of your message took longer than ${secs ?: "3.5 s"}, so the line is from before it."
+      "skipped" -> " No wait: the read of your message is switched off on the tablet."
+      else -> ""
+    }
+  }
 
   /** One plain sentence about the last Rivia reply, shown on the 1.6 row. */
   var lastStatus by mutableStateOf("No Rivia reply since the app opened.")
@@ -127,7 +194,9 @@ object MoodLine {
         if (record) lastStatus = "Last reply: no mood line. The App switch is off."
         return ""
       }
-      val fetch = client.getLine(serverUrl, appToken)
+      // Line after Flash: only a real reply uses up the waiting id; the request preview (record = false) leaves it.
+      val afterId = if (record) takeAfter() else null
+      val fetch = client.getLine(serverUrl, appToken, afterId)
       if (fetch.problem.isNotEmpty()) {
         if (record) lastStatus = "Last reply: no mood line. ${fetch.problem.replaceFirstChar { it.uppercase() }}."
         return ""
@@ -139,7 +208,7 @@ object MoodLine {
               true -> "Last reply: no mood line. The tablet's mood line is still in shadow (logged only)."
               false -> "Last reply: no mood line. She reads neutral, and neutral sends nothing."
               null -> "Last reply: no mood line. She reads neutral, or the tablet is still in shadow."
-            }
+            } + waitNote(fetch)
         }
         return ""
       }
@@ -148,7 +217,7 @@ object MoodLine {
         if (record) lastStatus = "Last reply: no mood line. The tablet's line failed the app's checks."
         return ""
       }
-      if (record) lastStatus = "Last reply: sent \"$safe\"."
+      if (record) lastStatus = "Last reply: sent \"$safe\"." + waitNote(fetch)
       return frame(safe)
     } catch (e: CancellationException) {
       throw e
