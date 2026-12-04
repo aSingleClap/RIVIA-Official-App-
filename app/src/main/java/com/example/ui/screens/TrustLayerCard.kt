@@ -162,6 +162,8 @@ internal class TrustCardState(private val viewModel: RiviaViewModel, private val
 
   fun setKill(kill: Boolean) = write { client.setKill(url(), token(), kill) }
 
+  fun setSkill(id: String, mode: Int) = write { client.setSkill(url(), token(), id, mode) }
+
   private fun write(call: suspend () -> TrustResult) {
     if (isLoading) return
     isLoading = true
@@ -256,6 +258,22 @@ internal fun TrustLayerCard(expanded: Boolean, onToggleExpanded: () -> Unit, vie
           }
           card.message?.takeIf { snap != null }?.let { (m, err) -> TrustHint(m, error = err) }
           snap?.problems?.forEach { TrustHint(it, error = true) }
+
+          snap?.skills?.let { tree ->
+            SkillTreeSection(tree) { row, mode ->
+              confirm =
+                Triple(
+                  "${row.name}: mode $mode?",
+                  when (mode) {
+                    2 -> "She'd use it on her own and tell you what she did."
+                    3 -> "She'd use it on her own without mentioning it; it shows in the app's log."
+                    else -> "She'd go back to using it only when you ask, or asking you first."
+                  } + " Shadow for now: it's saved and shown, and nothing she does changes yet.",
+                ) {
+                  card.setSkill(row.id, mode)
+                }
+            }
+          }
 
           for (step in TRUST_SUB_STEPS) {
             Surface(

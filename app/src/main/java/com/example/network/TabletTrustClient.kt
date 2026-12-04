@@ -58,7 +58,30 @@ data class TrustSnapshot(
   val problems: List<String>,
   /** Your recent thumbs by message id (1 up, -1 down), so the buttons show what you pressed. */
   val thumbs: Map<String, Int> = emptyMap(),
+  /** Skill tree (Dec 4); null from an older tablet or before its first reading. */
+  val skills: SkillTree? = null,
 )
+
+/** Skill tree (Layers 5 and 6 redesign, Dec 4): one skill as the tablet scored it. */
+data class SkillRow(
+  val id: String,
+  val name: String,
+  val core: Boolean,
+  val score: Double,
+  val level: Int,
+  val chatDays: Int,
+  /** Tool skills: 1 when told or asks first, 2 does it and says so, 3 does it quietly. 0 for core skills. */
+  val mode: Int,
+  val modeWords: String,
+  /** The mode it has earned and you could step it up to, or null. */
+  val nextMode: Int?,
+  val hardLimit: Boolean,
+  /** Core skills: what level 2 can open, and whether it's earned. */
+  val opens: String,
+  val openReady: Boolean,
+)
+
+data class SkillTree(val satisfaction: Double, val skills: List<SkillRow>, val log: List<String>)
 
 sealed class TrustResult {
   data class Success(val snapshot: TrustSnapshot?, val message: String = "") : TrustResult()
@@ -162,6 +185,7 @@ class TabletTrustClient {
           if (id.isNotBlank()) put(id, if (t.optDouble("value", 0.0) > 0) 1 else -1)
         }
       }
+      val skills = parseSkills(obj.optJSONObject("skills"))
       return TrustSnapshot(
         trust = optDouble(tr, "value"),
         trustStart = optDouble(tr, "start"),
@@ -178,7 +202,46 @@ class TabletTrustClient {
         note = if (obj.isNull("note")) "" else obj.optString("note", ""),
         problems = problems,
         thumbs = thumbs,
+        skills = skills,
       )
+    }
+
+    /** The "skills" part of GET /app/trust -> the skill tree, or null when there's no reading yet. */
+    fun parseSkills(o: JSONObject?): SkillTree? {
+      val state = o?.optJSONObject("state") ?: return null
+      val arr = state.optJSONArray("skills") ?: return null
+      val rows = buildList {
+        for (i in 0 until arr.length()) {
+          val s = arr.optJSONObject(i) ?: continue
+          val id = s.optString("skill", "")
+          if (id.isBlank()) continue
+          add(
+            SkillRow(
+              id = id,
+              name = s.optString("name", id),
+              core = s.optBoolean("core", false),
+              score = s.optDouble("score", 0.0),
+              level = s.optInt("level", 1),
+              chatDays = s.optInt("chat_days", 0),
+              mode = if (s.has("mode")) s.optInt("mode", 1) else 0,
+              modeWords = s.optString("mode_words", ""),
+              nextMode = if (s.has("next_mode") && !s.isNull("next_mode")) s.optInt("next_mode") else null,
+              hardLimit = s.optBoolean("hard_limit", false),
+              opens = s.optString("opens", ""),
+              openReady = s.optBoolean("open_ready", false),
+            )
+          )
+        }
+      }
+      val log = buildList {
+        val l = o.optJSONArray("log") ?: JSONArray()
+        for (i in 0 until minOf(l.length(), 5)) {
+          val e = l.optJSONObject(i) ?: continue
+          add(listOf(e.optString("skill"), e.optString("event"), if (e.isNull("why")) "" else e.optString("why"))
+            .filter { it.isNotBlank() }.joinToString(" · "))
+        }
+      }
+      return SkillTree(state.optDouble("satisfaction", 0.0), rows, log)
     }
 
     /** The body for one thumb. value: 1 up, -1 down. Her text goes along only to pick the area (6.3). */
@@ -240,6 +303,10 @@ class TabletTrustClient {
     call(serverUrl, appToken, "/unlock", JSONObject().put("unlock", id).put("on", on))
 
   /** The off switch: every unlock off, trust starts over. */
+  /** Skill tree: you step a tool skill up or down. The tablet refuses a step that isn't earned (403). */
+  suspend fun setSkill(serverUrl: String, appToken: String, skill: String, mode: Int): TrustResult =
+    call(serverUrl, appToken, "/skill", JSONObject().put("skill", skill).put("mode", mode))
+
   suspend fun setKill(serverUrl: String, appToken: String, kill: Boolean): TrustResult =
     call(serverUrl, appToken, "/kill", JSONObject().put("kill", kill))
 
