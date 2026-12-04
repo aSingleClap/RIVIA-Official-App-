@@ -30,6 +30,11 @@ import org.json.JSONObject
 // message_id first and hands it here, and the line is asked for with ?after=<that id>. The tablet waits for that read
 // (at most 3.5 s) before building the line, so the phone waits up to AFTER_WAIT_MS instead of WAIT_MS for that reply.
 // No id (the words copy is off, a Live call, a regenerate): the line is asked for at once, exactly as before.
+//
+// Layer 8 live (8.10, Dec 4; Jordan: "Lets just build the layers"): the tablet also sends "style", one or two short
+// sentences on how she should sound for this reply (light and quick, dry, deadpan and brief; steady when he's worked
+// up). It goes after her mood: "How to sound right now: ...". Same switch (1.6) and the same fail-safe: an old tablet
+// sends no style and the line goes out exactly as before.
 
 /** What the tablet answered for one reply. line is "" when there is nothing to send. */
 data class MoodLineFetch(
@@ -40,6 +45,8 @@ data class MoodLineFetch(
   val read: String = "",
   /** With ?after=: how long the tablet waited for the read, in ms; null when not reported. */
   val waitedMs: Int? = null,
+  /** Layer 8 (8.10, Dec 4): how she should sound for this reply, as the tablet wrote it; "" for none. */
+  val style: String = "",
 )
 
 class TabletMoodLineClient {
@@ -114,7 +121,8 @@ class TabletMoodLineClient {
               val line = if (json.isNull("line")) "" else json.optString("line", "")
               val read = if (json.isNull("read")) "" else json.optString("read", "")
               val waited = if (json.has("waited_ms") && !json.isNull("waited_ms")) json.optInt("waited_ms") else null
-              MoodLineFetch(line, shadow, "", read, waited)
+              val style = if (json.isNull("style")) "" else json.optString("style", "")
+              MoodLineFetch(line, shadow, "", read, waited, style)
             }
           }
         }
@@ -174,6 +182,28 @@ object MoodLine {
     return "Your mood right now: $words (1 is faint, 4 is strong). Let it color how you speak, never what you do."
   }
 
+  /**
+   * Layer 8 live (8.10, Dec 4, Jordan: "Lets just build the layers"): the tablet's style sentence made safe, or null.
+   * One line, at most STYLE_MAX characters, no "fear" or "scared". It goes after her mood, as written.
+   */
+  const val STYLE_MAX = 300
+
+  fun cleanStyle(raw: String): String? {
+    val oneLine = raw.replace('\r', ' ').replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
+    if (oneLine.isEmpty() || oneLine.length > STYLE_MAX) return null
+    val lower = oneLine.lowercase()
+    if ("fear" in lower || "scared" in lower) return null
+    return oneLine
+  }
+
+  /** Her mood sentence (may be "") with Layer 8's style after it. */
+  fun withStyle(framedMood: String, style: String?): String =
+    when {
+      style.isNullOrBlank() -> framedMood
+      framedMood.isBlank() -> "How to sound right now: $style"
+      else -> "$framedMood How to sound right now: $style"
+    }
+
   /** The tablet's line made safe: one short line, no "fear" or "scared". Null if it fails a check. */
   fun clean(raw: String): String? {
     val oneLine = raw.replace('\r', ' ').replace('\n', ' ').replace(Regex("\\s+"), " ").trim().trimEnd('.').trim()
@@ -201,6 +231,8 @@ object MoodLine {
         if (record) lastStatus = "Last reply: no mood line. ${fetch.problem.replaceFirstChar { it.uppercase() }}."
         return ""
       }
+      val style = cleanStyle(fetch.style)
+      val styleNote = if (style != null) " Her style went too." else ""
       if (fetch.line.isBlank()) {
         if (record) {
           lastStatus =
@@ -208,17 +240,17 @@ object MoodLine {
               true -> "Last reply: no mood line. The tablet's mood line is still in shadow (logged only)."
               false -> "Last reply: no mood line. She reads neutral, and neutral sends nothing."
               null -> "Last reply: no mood line. She reads neutral, or the tablet is still in shadow."
-            } + waitNote(fetch)
+            } + styleNote + waitNote(fetch)
         }
-        return ""
+        return withStyle("", style)
       }
       val safe = clean(fetch.line)
       if (safe == null) {
-        if (record) lastStatus = "Last reply: no mood line. The tablet's line failed the app's checks."
-        return ""
+        if (record) lastStatus = "Last reply: no mood line. The tablet's line failed the app's checks." + styleNote
+        return withStyle("", style)
       }
-      if (record) lastStatus = "Last reply: sent \"$safe\"." + waitNote(fetch)
-      return frame(safe)
+      if (record) lastStatus = "Last reply: sent \"$safe\"." + styleNote + waitNote(fetch)
+      return withStyle(frame(safe), style)
     } catch (e: CancellationException) {
       throw e
     } catch (_: Exception) {
