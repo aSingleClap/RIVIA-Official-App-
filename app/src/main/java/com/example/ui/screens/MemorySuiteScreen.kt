@@ -274,6 +274,8 @@ fun MemorySuiteScreen(viewModel: RiviaViewModel, onNavigateBack: () -> Unit) {
           onToggleExpanded = { memoriesExpanded = !memoriesExpanded },
         ) {
           PieceSwitches("memory_recall_step_9_3")
+          // 9.5 (Dec 4): search her memories by meaning with a small model on the tablet, not only by shared words.
+          PieceSwitches("memory_recall_step_9_5")
           card.itemsMessage?.let { TrustHint(it, error = true) }
           val it = card.items
           if (it == null && card.itemsMessage == null) TrustHint("Asking the tablet…")
