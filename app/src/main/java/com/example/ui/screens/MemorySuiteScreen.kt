@@ -23,13 +23,16 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -48,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.network.DreamReport
+import com.example.network.MemoryItem
+import com.example.network.MemoryItems
 import com.example.network.MemoryResult
 import com.example.network.MemorySnapshot
 import com.example.network.MemoryStep
@@ -71,6 +76,26 @@ import kotlinx.coroutines.launch
 internal class MemoryCardState(private val viewModel: RiviaViewModel, private val scope: CoroutineScope) {
   private val client = TabletMemoryClient()
   var snapshot by mutableStateOf<MemorySnapshot?>(null)
+  /** M6 (Dec 4): her memories, questions and recent dream reports; null until read or on a problem. */
+  var items by mutableStateOf<MemoryItems?>(null)
+  var itemsMessage by mutableStateOf<String?>(null)
+
+  fun loadItems() {
+    scope.launch {
+      val got = client.getItems(viewModel.keyRepository.getTabletServerUrl(), token())
+      items = got
+      itemsMessage = if (got == null) "Couldn't read her memories from the tablet." else null
+    }
+  }
+
+  fun act(sub: String, body: org.json.JSONObject) {
+    scope.launch {
+      val okay = client.post(viewModel.keyRepository.getTabletServerUrl(), token(), sub, body)
+      itemsMessage = if (okay) null else "The tablet didn't save that."
+      loadItems()
+      load()
+    }
+  }
   var isLoading by mutableStateOf(false)
   var message by mutableStateOf<String?>(null)
 
@@ -114,7 +139,14 @@ fun MemorySuiteScreen(viewModel: RiviaViewModel, onNavigateBack: () -> Unit) {
   var dreamExpanded by rememberSaveable { mutableStateOf(true) }
   var stepsExpanded by rememberSaveable { mutableStateOf(true) }
   LayerSwitchesHost(viewModel)
-  LaunchedEffect(Unit) { card.load() }
+  LaunchedEffect(Unit) {
+    card.load()
+    card.loadItems()
+  }
+  var memoriesExpanded by rememberSaveable { mutableStateOf(true) }
+  var editing by remember { mutableStateOf<MemoryItem?>(null) }
+  var editText by remember { mutableStateOf("") }
+  var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
 
   val modeBadgeText =
     when (appUiMode) {
@@ -157,7 +189,7 @@ fun MemorySuiteScreen(viewModel: RiviaViewModel, onNavigateBack: () -> Unit) {
           }
         },
         actions = {
-          IconButton(onClick = { card.load() }, modifier = Modifier.testTag("memory_refresh_button")) {
+          IconButton(onClick = { card.load(); card.loadItems() }, modifier = Modifier.testTag("memory_refresh_button")) {
             Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = RiviaSecondaryText)
           }
         },
@@ -217,14 +249,74 @@ fun MemorySuiteScreen(viewModel: RiviaViewModel, onNavigateBack: () -> Unit) {
           expanded = dreamExpanded,
           onToggleExpanded = { dreamExpanded = !dreamExpanded },
         ) {
-          // The dream's switch (tablet id l9.dream, step 9.2), drawn like every step switch.
+          // The dream's switches: 9.2 runs it; 9.4 (Dec 4, off until Jordan flips it) lets it save memories and clear
+          // the day.
           PieceSwitches("memory_dream_step_9_2")
+          PieceSwitches("memory_dream_step_9_4")
           val snap = card.snapshot
           val d = snap?.lastDream
           when {
             snap == null -> TrustHint(if (card.isLoading) "Asking the tablet…" else "Shown once the tablet answers.")
             d == null -> TrustHint("No dream yet. The first one runs at 03:30 once the Day Log has something in it.")
             else -> DreamReportView(d)
+          }
+        }
+      }
+      item {
+        MemoryLayerCard(
+          title = "Memories",
+          subtitle =
+            "What she remembers about you, in her words, and what she wants to ask. Recall (9.3) puts the relevant " +
+              "ones in her replies. Forget hides one from her; Delete removes it for good.",
+          tag = "memory_items",
+          layer = null,
+          expanded = memoriesExpanded,
+          onToggleExpanded = { memoriesExpanded = !memoriesExpanded },
+        ) {
+          PieceSwitches("memory_recall_step_9_3")
+          card.itemsMessage?.let { TrustHint(it, error = true) }
+          val it = card.items
+          if (it == null && card.itemsMessage == null) TrustHint("Asking the tablet…")
+          if (it != null) {
+            if (it.memories.isEmpty()) TrustHint("No memories yet. They start once the dream saves them (9.4).")
+            it.memories.forEach { m ->
+              MemoryItemRow(
+                m,
+                onEdit = {
+                  editing = m
+                  editText = m.text
+                },
+                onForget = {
+                  confirm = ("Forget this? She won't see it anymore." to {
+                    card.act("/item", org.json.JSONObject().put("id", m.id).put("action", "forget"))
+                  })
+                },
+                onDelete = {
+                  confirm = ("Delete this for good? It can't be brought back." to {
+                    card.act("/item", org.json.JSONObject().put("id", m.id).put("action", "delete"))
+                  })
+                },
+              )
+            }
+            if (it.questions.isNotEmpty()) {
+              Text("She wants to ask you", style = MaterialTheme.typography.labelMedium, color = RiviaTextPrimary)
+              it.questions.forEach { q ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                  Text("• ${q.text}", style = MaterialTheme.typography.bodySmall, color = RiviaTextPrimary, modifier = Modifier.weight(1f))
+                  TextButton(onClick = {
+                    card.act("/question", org.json.JSONObject().put("id", q.id).put("action", "drop"))
+                  }, modifier = Modifier.testTag("memory_q_drop_${q.id}")) {
+                    Text("Drop", color = RiviaSecondaryText)
+                  }
+                }
+              }
+            }
+            if (it.reports.size > 1) {
+              Text("Earlier dreams", style = MaterialTheme.typography.labelMedium, color = RiviaTextPrimary)
+              it.reports.drop(1).forEach { r ->
+                TrustHint("${r.night} (${r.status}): " + (r.lines.firstOrNull() ?: ""))
+              }
+            }
           }
         }
       }
@@ -242,6 +334,60 @@ fun MemorySuiteScreen(viewModel: RiviaViewModel, onNavigateBack: () -> Unit) {
           steps.forEach { MemoryStepRow(it) }
         }
       }
+    }
+  }
+
+  confirm?.let { (words, onYes) ->
+    AlertDialog(
+      onDismissRequest = { confirm = null },
+      title = { Text(words) },
+      confirmButton = {
+        TextButton(onClick = { onYes(); confirm = null }, modifier = Modifier.testTag("memory_confirm_yes")) { Text("Yes") }
+      },
+      dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
+    )
+  }
+  editing?.let { m ->
+    AlertDialog(
+      onDismissRequest = { editing = null },
+      title = { Text("Edit memory") },
+      text = {
+        OutlinedTextField(
+          value = editText,
+          onValueChange = { if (it.length <= 300) editText = it },
+          modifier = Modifier.fillMaxWidth().testTag("memory_edit_field"),
+        )
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            if (editText.isNotBlank()) {
+              card.act("/item", org.json.JSONObject().put("id", m.id).put("action", "edit").put("text", editText.trim()))
+            }
+            editing = null
+          },
+          modifier = Modifier.testTag("memory_edit_save"),
+        ) { Text("Save") }
+      },
+      dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancel") } },
+    )
+  }
+}
+
+@Composable
+private fun MemoryItemRow(m: MemoryItem, onEdit: () -> Unit, onForget: () -> Unit, onDelete: () -> Unit) {
+  Column(modifier = Modifier.fillMaxWidth().testTag("memory_item_${m.id}")) {
+    Text(m.text, style = MaterialTheme.typography.bodyMedium, color = RiviaTextPrimary)
+    Text(
+      m.kind + (if (m.happened.isNotBlank()) " · ${m.happened}" else "") +
+        " · sure " + String.format(java.util.Locale.US, "%.2f", m.confidence),
+      style = MaterialTheme.typography.bodySmall,
+      color = RiviaSecondaryText,
+    )
+    Row {
+      TextButton(onClick = onEdit, modifier = Modifier.testTag("memory_edit_${m.id}")) { Text("Edit", color = RiviaSecondaryText) }
+      TextButton(onClick = onForget, modifier = Modifier.testTag("memory_forget_${m.id}")) { Text("Forget", color = RiviaSecondaryText) }
+      TextButton(onClick = onDelete, modifier = Modifier.testTag("memory_delete_${m.id}")) { Text("Delete", color = RiviaSecondaryText) }
     }
   }
 }

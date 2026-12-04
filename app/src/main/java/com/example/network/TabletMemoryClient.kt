@@ -6,8 +6,10 @@ import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -55,6 +57,13 @@ data class MemorySnapshot(
   val lastDream: DreamReport? = null,
 )
 
+/** M6 (Dec 4): one memory she keeps, in her words. */
+data class MemoryItem(val id: Int, val kind: String, val text: String, val happened: String, val confidence: Double)
+
+data class MemoryQuestion(val id: Int, val text: String, val why: String)
+
+data class MemoryItems(val memories: List<MemoryItem>, val questions: List<MemoryQuestion>, val reports: List<DreamReport>)
+
 sealed class MemoryResult {
   data class Success(val snapshot: MemorySnapshot) : MemoryResult()
 
@@ -95,6 +104,17 @@ class TabletMemoryClient {
       )
     }
 
+    /** GET /app/memory/items -> the memory screen's lists. Unknown fields are ignored. */
+    fun parseItems(obj: JSONObject): MemoryItems =
+      MemoryItems(
+        memories =
+          objects(obj.optJSONArray("memories")).map {
+            MemoryItem(it.optInt("id"), str(it, "kind"), str(it, "text"), str(it, "happened"), it.optDouble("confidence", 0.0))
+          },
+        questions = objects(obj.optJSONArray("questions")).map { MemoryQuestion(it.optInt("id"), str(it, "text"), str(it, "why")) },
+        reports = objects(obj.optJSONArray("reports")).mapNotNull { dream(it) },
+      )
+
     /** GET /app/memory's reply -> what the screen draws. Unknown fields are ignored. */
     fun parseSnapshot(obj: JSONObject): MemorySnapshot {
       val c = if (obj.isNull("counts")) null else obj.optJSONObject("counts")
@@ -133,6 +153,38 @@ class TabletMemoryClient {
       .callTimeout(10, TimeUnit.SECONDS)
       .retryOnConnectionFailure(false)
       .build()
+
+  /** M6: the memory screen's lists, or null on any problem (the card says so). */
+  suspend fun getItems(serverUrl: String, appToken: String): MemoryItems? =
+    withContext(Dispatchers.IO) {
+      val url = buildUrl(serverUrl).getOrNull()?.plus("/items") ?: return@withContext null
+      val token = TabletMcpClient.normalizeAppToken(appToken)
+      if (token.isBlank()) return@withContext null
+      try {
+        httpClient.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").get().build()).execute().use {
+          val p = parse(it.body?.string().orEmpty())
+          if (it.code == 200 && p != null && p.optBoolean("ok", false)) parseItems(p) else null
+        }
+      } catch (_: IOException) {
+        null
+      }
+    }
+
+  /** M6: forget, edit or delete one memory; drop one question. True when the tablet saved it. */
+  suspend fun post(serverUrl: String, appToken: String, sub: String, body: JSONObject): Boolean =
+    withContext(Dispatchers.IO) {
+      val url = buildUrl(serverUrl).getOrNull()?.plus(sub) ?: return@withContext false
+      val token = TabletMcpClient.normalizeAppToken(appToken)
+      if (token.isBlank()) return@withContext false
+      val req =
+        Request.Builder().url(url).header("Authorization", "Bearer $token")
+          .post(body.toString().toRequestBody("application/json".toMediaType())).build()
+      try {
+        httpClient.newCall(req).execute().use { it.code == 200 }
+      } catch (_: IOException) {
+        false
+      }
+    }
 
   suspend fun getMemory(serverUrl: String, appToken: String): MemoryResult =
     withContext(Dispatchers.IO) {

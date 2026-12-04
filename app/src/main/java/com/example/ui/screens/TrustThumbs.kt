@@ -99,6 +99,8 @@ internal class TrustThumbsState(private val viewModel: RiviaViewModel, private v
     // start asks the tablet for the line after the Flash read of this very message (?after=<id>).
     val messageId = UUID.randomUUID().toString()
     MoodLine.expectAfter(messageId, sentAt)
+    // Memory M5 (Dec 4): the same id lets this reply's memory block find his message on the tablet.
+    com.example.network.MemoryLine.expectAfter(messageId, sentAt)
     scope.launch {
       // Memory M2 (Dec 3): the chat id goes only to a tablet that lists the Day Log (l9); an older one would refuse the copy.
       val chat = if (LayerSwitches.memoryOnTablet()) chatId else null

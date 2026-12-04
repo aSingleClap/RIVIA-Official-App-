@@ -2635,6 +2635,16 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
         null
       }
 
+    // Memory M5 (Dec 4): what she remembers for this reply, fetched alongside her mood line. "" means none.
+    val memoryDeferred =
+      if (isRivia) {
+        viewModelScope.async {
+          com.example.network.MemoryLine.forTurn(keyRepository.getTabletServerUrl(), keyRepository.getTabletAppToken())
+        }
+      } else {
+        null
+      }
+
     _isStreaming.value = true
     val currentJob = kotlin.coroutines.coroutineContext[Job]
     activeTurnCompletionJob = currentJob
@@ -2779,8 +2789,12 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
       }
     val includeTabletTools = !tabletToolsForTurn.isNullOrEmpty()
 
-    // Layer 1 live: the same line for every request in this reply ("" = none).
-    val moodLineForTurn = moodLineDeferred?.await().orEmpty()
+    // Layer 1 live: the same line for every request in this reply ("" = none). Memory M5 (Dec 4): her memory block
+    // goes after it, in the same place in her instructions.
+    val moodLineForTurn =
+      listOf(moodLineDeferred?.await().orEmpty(), memoryDeferred?.await().orEmpty())
+        .filter { it.isNotBlank() }
+        .joinToString("\n\n")
 
     val customBodyBuilder: ((JSONArray, String?, Boolean) -> JSONObject)? =
       if (isRivia && bundle != null) {

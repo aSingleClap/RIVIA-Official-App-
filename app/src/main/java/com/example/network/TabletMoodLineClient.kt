@@ -47,6 +47,10 @@ data class MoodLineFetch(
   val waitedMs: Int? = null,
   /** Layer 8 (8.10, Dec 4): how she should sound for this reply, as the tablet wrote it; "" for none. */
   val style: String = "",
+  /** 3.5 live (Dec 4): code-made caution flags; "" for none. */
+  val caution: String = "",
+  /** Layer 6 live (Dec 4): what Jordan has stepped her up to, as plain permissions; "" for none. */
+  val permissions: String = "",
 )
 
 class TabletMoodLineClient {
@@ -122,7 +126,9 @@ class TabletMoodLineClient {
               val read = if (json.isNull("read")) "" else json.optString("read", "")
               val waited = if (json.has("waited_ms") && !json.isNull("waited_ms")) json.optInt("waited_ms") else null
               val style = if (json.isNull("style")) "" else json.optString("style", "")
-              MoodLineFetch(line, shadow, "", read, waited, style)
+              val caution = if (json.isNull("caution")) "" else json.optString("caution", "")
+              val permissions = if (json.isNull("permissions")) "" else json.optString("permissions", "")
+              MoodLineFetch(line, shadow, "", read, waited, style, caution, permissions)
             }
           }
         }
@@ -196,6 +202,18 @@ object MoodLine {
     return oneLine
   }
 
+  /**
+   * Dec 4 (Jordan: "Yes go ahead with all of it"): 3.5 caution flags and Layer 6's permissions ride after her mood and
+   * style, each checked like the style (one line, no fear). "" pieces are left out.
+   */
+  fun withExtras(text: String, caution: String?, permissions: String?): String {
+    val parts = mutableListOf<String>()
+    if (text.isNotBlank()) parts.add(text)
+    cleanStyle(caution ?: "")?.let { parts.add(it) }
+    cleanStyle(permissions ?: "")?.let { parts.add("What you may do on your own: $it") }
+    return parts.joinToString(" ")
+  }
+
   /** Her mood sentence (may be "") with Layer 8's style after it. */
   fun withStyle(framedMood: String, style: String?): String =
     when {
@@ -242,15 +260,15 @@ object MoodLine {
               null -> "Last reply: no mood line. She reads neutral, or the tablet is still in shadow."
             } + styleNote + waitNote(fetch)
         }
-        return withStyle("", style)
+        return withExtras(withStyle("", style), fetch.caution, fetch.permissions)
       }
       val safe = clean(fetch.line)
       if (safe == null) {
         if (record) lastStatus = "Last reply: no mood line. The tablet's line failed the app's checks." + styleNote
-        return withStyle("", style)
+        return withExtras(withStyle("", style), fetch.caution, fetch.permissions)
       }
       if (record) lastStatus = "Last reply: sent \"$safe\"." + styleNote + waitNote(fetch)
-      return withStyle(frame(safe), style)
+      return withExtras(withStyle(frame(safe), style), fetch.caution, fetch.permissions)
     } catch (e: CancellationException) {
       throw e
     } catch (_: Exception) {
