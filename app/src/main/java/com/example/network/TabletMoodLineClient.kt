@@ -32,7 +32,7 @@ import org.json.JSONObject
 // No id (the words copy is off, a Live call, a regenerate): the line is asked for at once, exactly as before.
 //
 // Layer 8 live (8.10, Dec 4; Jordan: "Lets just build the layers"): the tablet also sends "style", one or two short
-// sentences on how she should sound for this reply (light and quick, dry, deadpan and brief; steady when he's worked
+// sentences on how she should sound for this reply (light and quick, dry, gentle and brief; steady when he's worked
 // up). It goes after her mood: "How to sound right now: ...". Same switch (1.6) and the same fail-safe: an old tablet
 // sends no style and the line goes out exactly as before.
 

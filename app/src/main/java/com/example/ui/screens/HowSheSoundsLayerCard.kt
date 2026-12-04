@@ -97,7 +97,7 @@ private val STYLE_SUB_STEPS =
     StyleSubStep(
       "style_step_8_3",
       "8.3 Style",
-      "Irritated: dry, with light sass at the problem; more irritated: dry, no sass, more focused. Happy: playful. Distressed or sad: deadpan. Focused: crisp. Anything else: plain.",
+      "Irritated: dry, with light sass at the problem; more irritated: dry, no sass, more focused. Happy: playful. Sad, worried or distressed: gentle and brief, and she may ask you one question. Focused: crisp. Anything else: plain.",
       pieces = listOf("8.3"),
       shows = "latest",
     ),
@@ -180,6 +180,7 @@ private fun styleName(s: String): String =
     "dry" -> "Dry"
     "playful" -> "Playful"
     "deadpan" -> "Deadpan"
+    "gentle" -> "Gentle"
     "crisp" -> "Crisp"
     else -> "Plain"
   }
