@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.network.DreamReport
 import com.example.network.MemoryResult
 import com.example.network.MemorySnapshot
 import com.example.network.MemoryStep
@@ -110,6 +111,7 @@ fun MemorySuiteScreen(viewModel: RiviaViewModel, onNavigateBack: () -> Unit) {
   val scope = rememberCoroutineScope()
   val card = remember { MemoryCardState(viewModel, scope) }
   var layer9Expanded by rememberSaveable { mutableStateOf(true) }
+  var dreamExpanded by rememberSaveable { mutableStateOf(true) }
   var stepsExpanded by rememberSaveable { mutableStateOf(true) }
   LayerSwitchesHost(viewModel)
   LaunchedEffect(Unit) { card.load() }
@@ -206,6 +208,28 @@ fun MemorySuiteScreen(viewModel: RiviaViewModel, onNavigateBack: () -> Unit) {
       }
       item {
         MemoryLayerCard(
+          title = "Dream",
+          subtitle =
+            "Each night at 03:30 a stronger model reads the day log and decides what she'd remember. Shadow for now: " +
+              "it writes a report of what it would keep and ask, and saves nothing.",
+          tag = "memory_dream",
+          layer = null,
+          expanded = dreamExpanded,
+          onToggleExpanded = { dreamExpanded = !dreamExpanded },
+        ) {
+          // The dream's switch (tablet id l9.dream, step 9.2), drawn like every step switch.
+          PieceSwitches("memory_dream_step_9_2")
+          val snap = card.snapshot
+          val d = snap?.lastDream
+          when {
+            snap == null -> TrustHint(if (card.isLoading) "Asking the tablet…" else "Shown once the tablet answers.")
+            d == null -> TrustHint("No dream yet. The first one runs at 03:30 once the Day Log has something in it.")
+            else -> DreamReportView(d)
+          }
+        }
+      }
+      item {
+        MemoryLayerCard(
           title = "Build steps",
           subtitle = "What's live and what comes next, from the memory spec.",
           tag = "memory_steps",
@@ -258,6 +282,30 @@ private fun MemoryLayerCard(
       }
     }
   }
+}
+
+/** The newest dream report: which night, how it went, its own plain lines, and a few counts. */
+@Composable
+private fun DreamReportView(d: DreamReport) {
+  val head =
+    when (d.status) {
+      "ok" -> "Night of ${d.night}: what it would keep"
+      "skipped" -> "Night of ${d.night}: skipped"
+      else -> "Night of ${d.night}: didn't finish"
+    } + (if (d.manual) " (run by hand)" else "")
+  Text(head, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = RiviaTextPrimary)
+  d.lines.forEach { TrustHint("• $it", error = d.status == "failed") }
+  if (d.status == "ok") {
+    val cost = d.costUsd?.let { String.format(java.util.Locale.US, ", about \$%.2f", it) } ?: ""
+    TrustHint(
+      "Read ${memoryCountLine(d.events, "line", "lines")}; would keep " +
+        memoryCountLine(d.newMemories, "memory", "memories") + " and ask " +
+        memoryCountLine(d.questions, "question", "questions") + cost + "."
+    )
+  }
+  TrustHint(
+    "Good nights so far: ${d.okNights}. It goes live (M4) after you've read at least 5 and are happy with them."
+  )
 }
 
 @Composable

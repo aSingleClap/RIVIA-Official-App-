@@ -70,6 +70,27 @@ class MemorySuiteTest {
   }
 
   @Test
+  fun snapshot_readsTheNewestDream() {
+    val s =
+      TabletMemoryClient.parseSnapshot(
+        JSONObject(
+          """{"ok": true, "on": true, "dream_on": true, "last_dream": {"night": "2026-12-05", "mode": "shadow",
+            "status": "ok", "lines": ["Would keep: the move.", ""], "ok_nights": 2,
+            "counts": {"events": 40, "new": 3, "questions": 1, "cost_usd": 0.21, "manual": true}}}"""
+        )
+      )
+    assertTrue(s.dreamOn)
+    val d = s.lastDream!!
+    assertEquals("2026-12-05", d.night)
+    assertEquals(listOf("Would keep: the move."), d.lines)
+    assertEquals(3, d.newMemories)
+    assertEquals(0.21, d.costUsd!!, 1e-9)
+    assertTrue(d.manual)
+    assertEquals(2, d.okNights)
+    assertNull(TabletMemoryClient.parseSnapshot(JSONObject("""{"ok": true, "last_dream": null}""")).lastDream)
+  }
+
+  @Test
   fun countLines_readNaturally() {
     assertEquals("1 memory", memoryCountLine(1, "memory", "memories"))
     assertEquals("0 memories", memoryCountLine(0, "memory", "memories"))

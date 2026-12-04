@@ -25,6 +25,21 @@ data class MemoryCounts(
   val archives: Int,
 )
 
+/** The newest dream report (M3, shadow). status: "ok", "failed" or "skipped". lines are the dream's own words. */
+data class DreamReport(
+  val night: String,
+  val mode: String,
+  val status: String,
+  val lines: List<String>,
+  val events: Int,
+  val newMemories: Int,
+  val questions: Int,
+  val costUsd: Double?,
+  val manual: Boolean,
+  /** How many nights so far gave a good report (M4 waits for at least 5 that Jordan has read). */
+  val okNights: Int,
+)
+
 /** One build step of the memory suite. state: "built", "next" or "later". */
 data class MemoryStep(val id: String, val title: String, val state: String, val what: String)
 
@@ -36,6 +51,8 @@ data class MemorySnapshot(
   val dreamAt: String,
   val steps: List<MemoryStep>,
   val problem: String,
+  val dreamOn: Boolean = false,
+  val lastDream: DreamReport? = null,
 )
 
 sealed class MemoryResult {
@@ -58,6 +75,24 @@ class TabletMemoryClient {
     private fun objects(arr: JSONArray?): List<JSONObject> = buildList {
       if (arr == null) return@buildList
       for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { add(it) }
+    }
+
+    private fun dream(o: JSONObject?): DreamReport? {
+      if (o == null) return null
+      val c = o.optJSONObject("counts")
+      val lines = o.optJSONArray("lines")
+      return DreamReport(
+        night = str(o, "night"),
+        mode = str(o, "mode"),
+        status = str(o, "status"),
+        lines = buildList { if (lines != null) for (i in 0 until lines.length()) lines.optString(i, "").takeIf { it.isNotBlank() }?.let { add(it) } },
+        events = c?.optInt("events", 0) ?: 0,
+        newMemories = c?.optInt("new", 0) ?: 0,
+        questions = c?.optInt("questions", 0) ?: 0,
+        costUsd = if (c != null && c.has("cost_usd") && !c.isNull("cost_usd")) c.optDouble("cost_usd") else null,
+        manual = c?.optBoolean("manual", false) ?: false,
+        okNights = o.optInt("ok_nights", 0),
+      )
     }
 
     /** GET /app/memory's reply -> what the screen draws. Unknown fields are ignored. */
@@ -85,6 +120,8 @@ class TabletMemoryClient {
             if (id.isBlank()) null else MemoryStep(id, str(it, "title").ifBlank { id }, str(it, "state"), str(it, "what"))
           },
         problem = str(obj, "problem"),
+        dreamOn = obj.optBoolean("dream_on", false),
+        lastDream = if (obj.isNull("last_dream")) null else dream(obj.optJSONObject("last_dream")),
       )
     }
   }
