@@ -58,7 +58,9 @@ internal fun SkillTreeSection(tree: SkillTree, onSetMode: (SkillRow, Int) -> Uni
         }
       }
       val tools = tree.skills.filter { !it.core }
-      if (tools.isNotEmpty()) Text("Tool skills", style = MaterialTheme.typography.labelMedium, color = RiviaTextPrimary)
+      Text("Tool skills", style = MaterialTheme.typography.labelMedium, color = RiviaTextPrimary)
+      // Dec 4 (Jordan: "Right now she should have 0 active tools"): the tablet lists only tools switched on for her.
+      if (tools.isEmpty()) TrustHint("No tools are switched on for her right now. Each one shows up here when it is.")
       for (r in tools) {
         Row(
           modifier = Modifier.fillMaxWidth().testTag("skill_${r.id}"),
