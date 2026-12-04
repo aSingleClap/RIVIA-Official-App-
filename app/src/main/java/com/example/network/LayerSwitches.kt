@@ -170,7 +170,7 @@ object LayerSwitches {
   fun replyCopyOn(): Boolean = tabletOn("l3")
 
   /**
-   * Memory M2 (Dec 3): true once the tablet lists Layer 9 (memory). Only then do the words copy and the reply copy carry
+   * Memory M2 (Dec 3): true once the tablet lists the Day Log (l9, memory). Only then do the words copy and the reply copy carry
    * a chat id: an older tablet refuses any field it doesn't know, which would lose the copy.
    */
   fun memoryOnTablet(): Boolean = piece("l9") != null

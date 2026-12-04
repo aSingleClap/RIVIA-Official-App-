@@ -12,10 +12,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 // Memory suite M2 (Jordan, Dec 3: "Do M2 first then push both together"): the client for the Memory Suite screen.
-// GET /app/memory on the tablet: whether Layer 9 is logging, and counts only (today's log, long-term memories, open
+// GET /app/memory on the tablet: whether the Day Log is logging, and counts only (today's log, long-term memories, open
 // questions, archived nights). Never any message text. Same door and rules as /app/style: plain HTTP with the app
 // token, never an MCP tool, so Gemini never sees it. No retries, 10 s timeouts, never logs or shows the app token.
-// Layer 9's switch itself is read and set through /app/toggles, like every other layer switch.
+// The Day Log's switch (l9) itself is read and set through /app/toggles, like every other layer switch.
 
 data class MemoryCounts(
   val todayEvents: Int,

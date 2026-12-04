@@ -52,7 +52,7 @@ internal class ReplyCopyState(private val viewModel: RiviaViewModel, private val
         text,
         at,
         toolOnly,
-        // Memory M2 (Dec 3): the chat id goes only to a tablet that lists Layer 9; an older one would refuse the copy.
+        // Memory M2 (Dec 3): the chat id goes only to a tablet that lists the Day Log (l9); an older one would refuse the copy.
         if (LayerSwitches.memoryOnTablet()) m.chatId else null,
       )
     }

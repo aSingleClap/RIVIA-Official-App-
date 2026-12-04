@@ -63,8 +63,8 @@ import kotlinx.coroutines.launch
 
 // Memory suite (Jordan, Dec 3: "Change Layers name to Personality Suite and this new option to Memory suite").
 // Its own screen beside the Personality Suite, built the same way: a top bar with the mode badge, then layer cards.
-// Layer 9 (memory) is the first card: its switch (set on the tablet through /app/toggles, like every layer switch) and
-// counts only from GET /app/memory. Never shows a message. The second card lists the build steps from the spec, so
+// The Day Log is the first card (Jordan, Dec 4: renamed from "Layer 9"): its switch (tablet id l9, set on the tablet
+// through /app/toggles, like every layer switch) and counts only from GET /app/memory. Never shows a message. The second card lists the build steps from the spec, so
 // it's clear what is live and what comes next (the dream, recall, the memory screen).
 
 internal class MemoryCardState(private val viewModel: RiviaViewModel, private val scope: CoroutineScope) {
@@ -170,7 +170,7 @@ fun MemorySuiteScreen(viewModel: RiviaViewModel, onNavigateBack: () -> Unit) {
     ) {
       item {
         MemoryLayerCard(
-          title = "Layer 9: Memory",
+          title = "Day Log",
           subtitle =
             "Keeps today's chat word for word on the tablet, so she can look things up. Each night the dream will " +
               "sort it into long-term memory and clear it. Never backed up to Drive.",
@@ -188,7 +188,7 @@ fun MemorySuiteScreen(viewModel: RiviaViewModel, onNavigateBack: () -> Unit) {
             if (snap.problem.isNotBlank()) TrustHint(snap.problem.replaceFirstChar { it.uppercase() } + ".", error = true)
             TrustHint(
               if (snap.on) "Logging: your typed messages and her replies are being kept for today."
-              else "Not logging. Switch Layer 9 on to start the day log."
+              else "Not logging. Switch the Day Log on to start keeping today's chat."
             )
             snap.counts?.let { c ->
               TrustHint("• Today's log: " + memoryCountLine(c.todayEvents, "message or reply", "messages and replies"))

@@ -100,7 +100,7 @@ internal class TrustThumbsState(private val viewModel: RiviaViewModel, private v
     val messageId = UUID.randomUUID().toString()
     MoodLine.expectAfter(messageId, sentAt)
     scope.launch {
-      // Memory M2 (Dec 3): the chat id goes only to a tablet that lists Layer 9; an older one would refuse the copy.
+      // Memory M2 (Dec 3): the chat id goes only to a tablet that lists the Day Log (l9); an older one would refuse the copy.
       val chat = if (LayerSwitches.memoryOnTablet()) chatId else null
       client.sendWords(url(), token(), messageId, text, previousReply, sentAt, previousReplyAtMs, chat)
     }
