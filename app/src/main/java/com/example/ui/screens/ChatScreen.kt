@@ -13,6 +13,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -119,6 +121,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -150,6 +153,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -182,6 +186,8 @@ import com.example.model.LoadedLayersBundle
 import com.example.model.ModePreset
 import com.example.model.ProfileTestState
 import com.example.model.RunSettings
+import com.example.ui.components.ChatEdgeZones
+import com.example.ui.components.LocalChatEdgeZones
 import com.example.ui.components.LocalRiviaParticleFieldController
 import com.example.ui.components.MarkdownText
 import com.example.ui.components.OrbState
@@ -189,12 +195,14 @@ import com.example.ui.components.ParticleSceneMode
 import com.example.ui.components.RiviaHomeParticleSphere
 import com.example.ui.components.RiviaOrb
 import com.example.ui.components.RiviaParticleFieldController
+import com.example.ui.components.RiviaThinkingCloud
 import com.example.ui.components.RiviaSharedSphereSlot
 import com.example.ui.components.SimpleRectPx
 import com.example.ui.components.StatusShape
 import com.example.ui.components.StatusType
 import com.example.ui.components.ViewportScale
 import com.example.ui.components.copyToClipboard
+import com.example.ui.components.dissolveAtEdges
 import com.example.ui.components.isSystemRemoveAnimationsEnabled
 import com.example.ui.theme.AppUiMode
 import com.example.ui.theme.ChivoFontFamily
@@ -3400,12 +3408,23 @@ private fun ChatConversationPane(
             val lastAssistantId =
               remember(messages) { messages.lastOrNull { it.role == "assistant" }?.id }
             val oldestVisibleIndex = listState.firstVisibleItemIndex
+            // Dec 5 (Jordan's "reply in progress" design): messages dissolve into drifting points of light as they
+            // scroll into an edge zone 8 dp inside the list's top and bottom. The 52 dp end padding keeps the
+            // message you're reading clear of the zones; with system animations off nothing dissolves.
+            val edgeZones = remember { ChatEdgeZones() }
+            val zoneInsetPx = with(density) { 8.dp.toPx() }
 
+            CompositionLocalProvider(LocalChatEdgeZones provides if (removeAnimations) null else edgeZones) {
             LazyColumn(
               state = listState,
-              modifier = Modifier.fillMaxSize(),
-              contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-              verticalArrangement = Arrangement.spacedBy(18.dp),
+              modifier =
+                Modifier.fillMaxSize().onGloballyPositioned { coords ->
+                  val top = coords.positionInRoot().y
+                  edgeZones.topPx = top + zoneInsetPx
+                  edgeZones.bottomPx = top + coords.size.height - zoneInsetPx
+                },
+              contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 52.dp, bottom = 52.dp),
+              verticalArrangement = Arrangement.spacedBy(22.dp),
             ) {
               itemsIndexed(messages, key = { _, m -> m.id }) { idx, msg ->
                 val itemEntranceModifier =
@@ -3437,7 +3456,9 @@ private fun ChatConversationPane(
                   } else {
                     val isThisSpeaking = isSpeaking && speakingMessageId == msg.id
                     val isThisStreaming =
-                      isStreaming && (msg.status == "streaming" || msg.status.startsWith("polling"))
+                      isStreaming &&
+                        (msg.status == "streaming" || msg.status.startsWith("polling") ||
+                          msg.status.startsWith("calling") || msg.status == "requires_action")
                     AssistantMessageBubble(
                       message = msg,
                       isLastAssistantReply = msg.id == lastAssistantId,
@@ -3452,6 +3473,22 @@ private fun ChatConversationPane(
                 }
               }
             }
+            }
+            // Soft black edges over the list's top and bottom, under the dissolving messages
+            Box(
+              modifier =
+                Modifier.align(Alignment.TopCenter)
+                  .fillMaxWidth()
+                  .height(28.dp)
+                  .background(Brush.verticalGradient(listOf(RiviaBackground, Color.Transparent)))
+            )
+            Box(
+              modifier =
+                Modifier.align(Alignment.BottomCenter)
+                  .fillMaxWidth()
+                  .height(24.dp)
+                  .background(Brush.verticalGradient(listOf(Color.Transparent, RiviaBackground)))
+            )
           }
 
           if (liveCaptionsAlpha.value > 0f || isInLiveMode) {
@@ -4515,79 +4552,78 @@ private fun EmptyChatBottomActionButtons(
   }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun UserMessageBubble(
+internal fun UserMessageBubble(
   message: MessageEntity,
   onEdit: () -> Unit,
 ) {
+  // Dec 5 (the "reply in progress" design): a plain dark bubble, no border or icons; long-press it for Copy or Edit.
   val context = LocalContext.current
-  Column(
-    modifier = Modifier.fillMaxWidth(),
-    horizontalAlignment = Alignment.End,
-  ) {
-    Surface(
-      shape =
-        RoundedCornerShape(
-          topStart = 22.dp,
-          topEnd = 22.dp,
-          bottomStart = 22.dp,
-          bottomEnd = 6.dp,
-        ),
-      color = RiviaSurface3,
-      border = BorderStroke(1.dp, RiviaBorder),
-      modifier = Modifier.widthIn(max = 520.dp),
+  var menuOpen by remember { mutableStateOf(false) }
+  BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+    val maxBubble = (maxWidth * 0.78f).coerceAtMost(520.dp)
+    Column(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalAlignment = Alignment.End,
+      verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-      Column(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-      ) {
-        if (!message.voiceLabel.isNullOrBlank()) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
-            StatusShape(status = StatusType.OK, size = 7.dp)
-            Text(
-              text = message.voiceLabel,
-              style = MaterialTheme.typography.labelSmall,
-              fontFamily = ChivoMonoFontFamily,
-              color = RiviaTextSecondary,
-            )
-          }
+      Box {
+        Surface(
+          shape = RoundedCornerShape(20.dp),
+          color = RiviaSurface3,
+          modifier =
+            Modifier.widthIn(max = maxBubble)
+              .dissolveAtEdges(seed = message.id.hashCode())
+              .clip(RoundedCornerShape(20.dp))
+              .combinedClickable(
+                onClick = {},
+                onLongClick = { menuOpen = true },
+                onLongClickLabel = "Copy or edit this message",
+              )
+              .testTag("user_message_bubble"),
+        ) {
+          Text(
+            text = TextAudioTagProcessor.stripAudioTagsForScreen(message.content),
+            style = MaterialTheme.typography.bodyLarge,
+            color = RiviaTextPrimary,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
+          )
         }
+        DropdownMenu(
+          expanded = menuOpen,
+          onDismissRequest = { menuOpen = false },
+          modifier = Modifier.background(RiviaSurface1),
+        ) {
+          DropdownMenuItem(
+            text = { Text("Copy", color = RiviaTextPrimary) },
+            leadingIcon = {
+              Icon(Icons.Outlined.ContentCopy, contentDescription = null, tint = RiviaIconDefault)
+            },
+            onClick = {
+              menuOpen = false
+              copyToClipboard(context, "Message", message.content)
+            },
+            modifier = Modifier.testTag("user_message_copy"),
+          )
+          DropdownMenuItem(
+            text = { Text("Edit and resend", color = RiviaTextPrimary) },
+            leadingIcon = {
+              Icon(Icons.Outlined.Edit, contentDescription = null, tint = RiviaIconDefault)
+            },
+            onClick = {
+              menuOpen = false
+              onEdit()
+            },
+            modifier = Modifier.testTag("user_message_edit"),
+          )
+        }
+      }
+      if (!message.voiceLabel.isNullOrBlank()) {
         Text(
-          text = TextAudioTagProcessor.stripAudioTagsForScreen(message.content),
-          style = MaterialTheme.typography.bodyLarge,
-          color = RiviaTextPrimary,
-        )
-      }
-    }
-
-    // Quiet actions on user messages: Copy and Edit
-    Row(
-      horizontalArrangement = Arrangement.spacedBy(2.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      IconButton(
-        onClick = { copyToClipboard(context, "Message", message.content) },
-        modifier = Modifier.size(36.dp).minimumInteractiveComponentSize(),
-      ) {
-        Icon(
-          imageVector = Icons.Outlined.ContentCopy,
-          contentDescription = "Copy my message",
-          tint = RiviaIconDefault,
-          modifier = Modifier.size(15.dp),
-        )
-      }
-      IconButton(
-        onClick = onEdit,
-        modifier = Modifier.size(36.dp).minimumInteractiveComponentSize(),
-      ) {
-        Icon(
-          imageVector = Icons.Outlined.Edit,
-          contentDescription = "Edit and resend message",
-          tint = RiviaIconDefault,
-          modifier = Modifier.size(15.dp),
+          text = message.voiceLabel,
+          fontSize = 12.sp,
+          color = RiviaTextTertiary,
         )
       }
     }
@@ -4608,28 +4644,20 @@ internal fun AssistantMessageBubble(
 ) {
   val context = LocalContext.current
   var thinkingExpanded by rememberSaveable(message.id) { mutableStateOf(false) }
-
-  val orbState =
-    when {
-      isSpeaking -> OrbState.SPEAKING
-      isStreaming -> OrbState.THINKING
-      else -> OrbState.IDLE
-    }
+  val removeAnimations = isSystemRemoveAnimationsEnabled(context)
+  // Dec 5 (the "reply in progress" design): her reply is plain full-width text with no orb. While it's on its way
+  // and nothing has arrived yet, the thinking cloud sits where the text will appear; running a tool, it slows down.
+  val replyOnItsWay = isStreaming && message.content.isBlank() && message.errorMessage.isNullOrBlank()
+  val runningTool = message.status.startsWith("calling") || message.status == "requires_action"
 
   Row(
     modifier = Modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.Start,
     verticalAlignment = Alignment.Top,
   ) {
-    RiviaOrb(
-      state = orbState,
-      size = 28.dp,
-      modifier = Modifier.padding(top = 4.dp),
-    )
-    Spacer(modifier = Modifier.width(12.dp))
-
     Column(
-      modifier = Modifier.weight(1f).widthIn(max = 640.dp),
+      modifier =
+        Modifier.weight(1f).widthIn(max = 640.dp).dissolveAtEdges(seed = message.id.hashCode()),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       // Soft tonal collapsible "Thinking" pill above the reply
@@ -4685,31 +4713,20 @@ internal fun AssistantMessageBubble(
         }
       }
 
-      // Background polling progress indicator
-      if (message.status.startsWith("polling")) {
-        Surface(
-          shape = RoundedCornerShape(12.dp),
-          color = RiviaSurface2,
-          border = BorderStroke(1.dp, RiviaBorder),
-        ) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-          ) {
-            StatusShape(status = StatusType.WARNING, size = 8.dp)
-            Text(
-              text = "Still working on it…",
-              style = MaterialTheme.typography.labelMedium,
-              fontFamily = ChivoMonoFontFamily,
-              color = RiviaWarningAmber,
-            )
-          }
-        }
+      if (replyOnItsWay) {
+        RiviaThinkingCloud(
+          runningTool = runningTool,
+          removeAnimations = removeAnimations,
+          modifier = Modifier.padding(vertical = 2.dp).testTag("reply_thinking_cloud"),
+        )
       }
 
       // Borderless full-width assistant markdown prose (never rendered when content is empty)
-      if (message.content.isNotBlank()) {
+      AnimatedVisibility(
+        visible = message.content.isNotBlank(),
+        enter = fadeIn(tween(durationMillis = if (removeAnimations) 0 else 300)),
+        exit = ExitTransition.None,
+      ) {
         MarkdownText(
           rawText = message.content,
           modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -4722,8 +4739,9 @@ internal fun AssistantMessageBubble(
         val statusColor = if (isH9NoReplyNotice) RiviaWarningAmber else RiviaErrorRed
         val statusShapeType = if (isH9NoReplyNotice) StatusType.WARNING else StatusType.ERROR
         Surface(
-          shape = RoundedCornerShape(12.dp),
-          color = statusColor.copy(alpha = 0.12f),
+          shape = RoundedCornerShape(14.dp),
+          color = Color.Transparent,
+          border = BorderStroke(1.dp, Color(0xFF3A3A3A)),
           modifier =
             Modifier.fillMaxWidth()
               .testTag(if (isH9NoReplyNotice) "h9_no_reply_surface" else "error_message_surface"),
@@ -4752,11 +4770,26 @@ internal fun AssistantMessageBubble(
         }
       }
 
-      // Quiet action row below Rivia's reply
-      Row(
+      // Quiet action row below Rivia's reply (hidden while the cloud is up: there's nothing to act on yet)
+      if (!replyOnItsWay) Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
       ) {
+        if (message.h7TrimmedFrom != null && message.h7TrimmedTo != null) {
+          Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = Color.Transparent,
+            border = BorderStroke(1.dp, Color(0xFF3A3A3A)),
+            modifier = Modifier.padding(end = 6.dp).testTag("h7_trimmed_chip"),
+          ) {
+            Text(
+              text = "trimmed",
+              color = RiviaTextSecondary,
+              fontSize = 12.sp,
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+          }
+        }
         IconButton(
           onClick = onListen,
           modifier = Modifier.size(38.dp).minimumInteractiveComponentSize(),
@@ -4840,32 +4873,6 @@ internal fun AssistantMessageBubble(
           )
         }
 
-        Text(
-          text = message.requestId,
-          style = MaterialTheme.typography.labelSmall,
-          fontFamily = ChivoMonoFontFamily,
-          color = RiviaTextTertiary,
-          modifier = Modifier.padding(start = 6.dp),
-        )
-
-        if (message.h7TrimmedFrom != null && message.h7TrimmedTo != null) {
-          Spacer(modifier = Modifier.width(6.dp))
-          Surface(
-            shape = RoundedCornerShape(50),
-            color = RiviaWarningAmber.copy(alpha = 0.16f),
-            border = BorderStroke(1.dp, RiviaWarningAmber.copy(alpha = 0.55f)),
-            modifier = Modifier.testTag("h7_trimmed_chip"),
-          ) {
-            Text(
-              text = "trimmed",
-              color = RiviaWarningAmber,
-              fontFamily = ChivoMonoFontFamily,
-              fontSize = 10.sp,
-              fontWeight = FontWeight.SemiBold,
-              modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-            )
-          }
-        }
       }
     }
   }
@@ -5172,7 +5179,7 @@ private fun DetailMonoRow(label: String, value: String) {
 }
 
 @Composable
-private fun ChatComposerBar(
+internal fun ChatComposerBar(
   modifier: Modifier = Modifier,
   viewportScale: ViewportScale = ViewportScale(1f, 1f, 1f),
   drawFillInSharedCanvas: Boolean = false,
@@ -5208,18 +5215,25 @@ private fun ChatComposerBar(
   val barCornerPx = with(density) { barCornerDp.toPx() }
   val actionButtonSize = (44f * viewportScale.heightScale).coerceIn(40f, 48f).dp
 
+  // Dec 5 (the "reply in progress" design): the bar holds the text, the mic on the right and, while typing or while
+  // she's replying, Send or Stop beside it; Live is its own round button next to the bar. The bar's bounds still go to
+  // the particle field, which draws its fill and outline in the shared canvas during the transitions.
   Box(
     modifier =
       modifier
         .fillMaxWidth()
         .padding(horizontal = horizMarginDp, vertical = vertMarginDp),
   ) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
     Surface(
       shape = RoundedCornerShape(barCornerDp),
-      color = if (drawFillInSharedCanvas) Color.Transparent else RiviaSurface1,
-      border = if (drawFillInSharedCanvas) null else BorderStroke(1.dp, RiviaBorder),
+      color = if (drawFillInSharedCanvas) Color.Transparent else RiviaSurface2,
       modifier =
-        Modifier.fillMaxWidth()
+        Modifier.weight(1f)
           .heightIn(min = barMinHeightDp)
           .onGloballyPositioned { coords ->
             if (coords.size.width > 0 && coords.size.height > 0) {
@@ -5240,25 +5254,10 @@ private fun ChatComposerBar(
         modifier =
           Modifier.fillMaxWidth()
             .heightIn(min = barMinHeightDp)
-            .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+            .padding(start = 18.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
       ) {
-        IconButton(
-          enabled = controlsEnabled,
-          onClick = onOpenDictation,
-          modifier =
-            Modifier.size(actionButtonSize)
-              .minimumInteractiveComponentSize()
-              .testTag("dictate_mic_button"),
-        ) {
-          Icon(
-            imageVector = Icons.Default.Mic,
-            contentDescription = "Dictate",
-            tint = RiviaTextPrimary,
-          )
-        }
-
         BasicTextField(
           value = text,
           onValueChange = onTextChange,
@@ -5271,14 +5270,14 @@ private fun ChatComposerBar(
           maxLines = 5,
           modifier =
             Modifier.weight(1f)
-              .padding(horizontal = 4.dp, vertical = 8.dp)
+              .padding(vertical = 8.dp)
               .focusRequester(focusRequester)
               .testTag("message_rivia_input"),
           decorationBox = { innerTextField ->
             Box(contentAlignment = Alignment.CenterStart) {
               if (text.isEmpty()) {
                 Text(
-                  text = "Message Rivia...",
+                  text = "Message Rivia",
                   style = MaterialTheme.typography.bodyLarge,
                   color = RiviaTextTertiary,
                 )
@@ -5288,7 +5287,21 @@ private fun ChatComposerBar(
           },
         )
 
-        // Single right button: Stop while streaming, Send when typed, Live when empty
+        IconButton(
+          enabled = controlsEnabled,
+          onClick = onOpenDictation,
+          modifier =
+            Modifier.size(actionButtonSize)
+              .minimumInteractiveComponentSize()
+              .testTag("dictate_mic_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Default.Mic,
+            contentDescription = "Dictate",
+            tint = RiviaIconDefault,
+          )
+        }
+
         when {
           isStreaming -> {
             IconButton(
@@ -5316,7 +5329,7 @@ private fun ChatComposerBar(
                 Modifier.size(actionButtonSize)
                   .minimumInteractiveComponentSize()
                   .clip(CircleShape)
-                  .background(RiviaSurface2)
+                  .background(RiviaSurface3)
                   .testTag("send_message_button"),
             ) {
               Icon(
@@ -5327,26 +5340,28 @@ private fun ChatComposerBar(
               )
             }
           }
-          else -> {
-            IconButton(
-              enabled = controlsEnabled,
-              onClick = onOpenLive,
-              modifier =
-                Modifier.size(actionButtonSize)
-                  .minimumInteractiveComponentSize()
-                  .clip(CircleShape)
-                  .background(RiviaSurface2)
-                  .testTag("open_live_mode_button"),
-            ) {
-              Icon(
-                imageVector = Icons.Default.GraphicEq,
-                contentDescription = "Start Live",
-                tint = RiviaTextPrimary,
-              )
-            }
-          }
         }
       }
+    }
+
+    // Live: its own round button beside the bar (off while she's replying)
+    Surface(
+      shape = CircleShape,
+      color = RiviaSurface2,
+      modifier = Modifier.size(barMinHeightDp),
+    ) {
+      IconButton(
+        enabled = controlsEnabled && !isStreaming,
+        onClick = onOpenLive,
+        modifier = Modifier.fillMaxSize().testTag("open_live_mode_button"),
+      ) {
+        Icon(
+          imageVector = Icons.Default.GraphicEq,
+          contentDescription = "Start Live",
+          tint = if (isStreaming) RiviaTextTertiary else RiviaTextPrimary,
+        )
+      }
+    }
     }
   }
 }
