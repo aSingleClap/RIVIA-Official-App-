@@ -13,8 +13,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -195,7 +193,6 @@ import com.example.ui.components.ParticleSceneMode
 import com.example.ui.components.RiviaHomeParticleSphere
 import com.example.ui.components.RiviaOrb
 import com.example.ui.components.RiviaParticleFieldController
-import com.example.ui.components.RiviaThinkingCloud
 import com.example.ui.components.RiviaSharedSphereSlot
 import com.example.ui.components.SimpleRectPx
 import com.example.ui.components.StatusShape
@@ -3456,9 +3453,7 @@ private fun ChatConversationPane(
                   } else {
                     val isThisSpeaking = isSpeaking && speakingMessageId == msg.id
                     val isThisStreaming =
-                      isStreaming &&
-                        (msg.status == "streaming" || msg.status.startsWith("polling") ||
-                          msg.status.startsWith("calling") || msg.status == "requires_action")
+                      isStreaming && (msg.status == "streaming" || msg.status.startsWith("polling"))
                     AssistantMessageBubble(
                       message = msg,
                       isLastAssistantReply = msg.id == lastAssistantId,
@@ -4644,20 +4639,29 @@ internal fun AssistantMessageBubble(
 ) {
   val context = LocalContext.current
   var thinkingExpanded by rememberSaveable(message.id) { mutableStateOf(false) }
-  val removeAnimations = isSystemRemoveAnimationsEnabled(context)
-  // Dec 5 (the "reply in progress" design): her reply is plain full-width text with no orb. While it's on its way
-  // and nothing has arrived yet, the thinking cloud sits where the text will appear; running a tool, it slows down.
-  val replyOnItsWay = isStreaming && message.content.isBlank() && message.errorMessage.isNullOrBlank()
-  val runningTool = message.status.startsWith("calling") || message.status == "requires_action"
 
+  val orbState =
+    when {
+      isSpeaking -> OrbState.SPEAKING
+      isStreaming -> OrbState.THINKING
+      else -> OrbState.IDLE
+    }
+
+  // Dec 5 (the "reply in progress" design): the whole reply, orb included, dissolves at the chat's edges
   Row(
-    modifier = Modifier.fillMaxWidth(),
+    modifier = Modifier.fillMaxWidth().dissolveAtEdges(seed = message.id.hashCode()),
     horizontalArrangement = Arrangement.Start,
     verticalAlignment = Alignment.Top,
   ) {
+    RiviaOrb(
+      state = orbState,
+      size = 28.dp,
+      modifier = Modifier.padding(top = 4.dp),
+    )
+    Spacer(modifier = Modifier.width(12.dp))
+
     Column(
-      modifier =
-        Modifier.weight(1f).widthIn(max = 640.dp).dissolveAtEdges(seed = message.id.hashCode()),
+      modifier = Modifier.weight(1f).widthIn(max = 640.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       // Soft tonal collapsible "Thinking" pill above the reply
@@ -4713,20 +4717,31 @@ internal fun AssistantMessageBubble(
         }
       }
 
-      if (replyOnItsWay) {
-        RiviaThinkingCloud(
-          runningTool = runningTool,
-          removeAnimations = removeAnimations,
-          modifier = Modifier.padding(vertical = 2.dp).testTag("reply_thinking_cloud"),
-        )
+      // Background polling progress indicator
+      if (message.status.startsWith("polling")) {
+        Surface(
+          shape = RoundedCornerShape(12.dp),
+          color = RiviaSurface2,
+          border = BorderStroke(1.dp, RiviaBorder),
+        ) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+          ) {
+            StatusShape(status = StatusType.WARNING, size = 8.dp)
+            Text(
+              text = "Still working on it…",
+              style = MaterialTheme.typography.labelMedium,
+              fontFamily = ChivoMonoFontFamily,
+              color = RiviaWarningAmber,
+            )
+          }
+        }
       }
 
       // Borderless full-width assistant markdown prose (never rendered when content is empty)
-      AnimatedVisibility(
-        visible = message.content.isNotBlank(),
-        enter = fadeIn(tween(durationMillis = if (removeAnimations) 0 else 300)),
-        exit = ExitTransition.None,
-      ) {
+      if (message.content.isNotBlank()) {
         MarkdownText(
           rawText = message.content,
           modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -4770,8 +4785,8 @@ internal fun AssistantMessageBubble(
         }
       }
 
-      // Quiet action row below Rivia's reply (hidden while the cloud is up: there's nothing to act on yet)
-      if (!replyOnItsWay) Row(
+      // Quiet action row below Rivia's reply
+      Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
       ) {

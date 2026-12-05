@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -31,7 +30,6 @@ import com.example.ui.screens.UserMessageBubble
 import com.example.ui.theme.AppUiMode
 import com.example.ui.theme.RiviaTheme
 import java.io.File
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,10 +38,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The typed chat from the "Rivia — sleek UI" design, board "Chat · reply in progress (particle cloud)" (Jordan, Dec 5):
- * the thinking cloud while her reply is on its way (slower while she runs a tool), plain bubbles, her full-width text,
- * the outlined "No reply" notice, the message bar with the mic inside and Live beside it, and a message dissolving at
- * the top edge. Each state is also saved as a PNG in app/build/rivia-screens so a person can look at it (CI uploads
+ * The typed chat from the "Rivia — sleek UI" design, board "Chat · reply in progress (particle cloud)" (Jordan, Dec 5:
+ * "You can do 5, 3, and 2"): plain bubbles with Copy and Edit on long-press, her reply beside the orb, the quiet
+ * "trimmed" chip, the outlined "No reply" notice, the message bar with the mic inside and Live beside it, and messages
+ * dissolving at the chat's edge. Each state is also saved as a PNG in app/build/rivia-screens so a person can look at it (CI uploads
  * the folder); a capture that this machine can't make is skipped, never failed.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -105,28 +103,17 @@ class ChatLookTest {
   }
 
   @Test
-  fun replyOnItsWay_showsTheCloud_notTheText() {
+  fun replyOnItsWay_keepsTheOrb_andStopButton() {
     rule.mainClock.autoAdvance = false
     rule.setContent { Screen { Conversation(msg("a2", "assistant", "", status = "streaming"), streaming = true) } }
     rule.mainClock.advanceTimeBy(700)
-    rule.onNodeWithContentDescription("Rivia is working on a reply").assertExists()
     rule.onNodeWithTag("stop_streaming_button").assertExists()
+    rule.onNodeWithTag("dictate_mic_button").assertExists()
     save("1-reply-on-its-way")
   }
 
   @Test
-  fun runningATool_saysSo() {
-    rule.mainClock.autoAdvance = false
-    rule.setContent {
-      Screen { Conversation(msg("a2", "assistant", "", status = "calling get_tablet_battery..."), streaming = true) }
-    }
-    rule.mainClock.advanceTimeBy(700)
-    rule.onNodeWithContentDescription("Rivia is running a tool").assertExists()
-    save("2-running-a-tool")
-  }
-
-  @Test
-  fun replyArrived_textReplacesTheCloud() {
+  fun replyArrived_showsTheQuietRow() {
     rule.mainClock.autoAdvance = false
     rule.setContent {
       Screen {
@@ -138,14 +125,11 @@ class ChatLookTest {
       }
     }
     rule.mainClock.advanceTimeBy(700)
-    assertTrue(
-      "no cloud once the text is here",
-      runCatching { rule.onNodeWithTag("reply_thinking_cloud", useUnmergedTree = true).assertExists() }.isFailure,
-    )
+    rule.onNodeWithTag("user_message_bubble").assertExists()
     rule.onNodeWithTag("h7_trimmed_chip", useUnmergedTree = true).assertExists()
     rule.onNodeWithTag("send_message_button").assertExists()
     rule.onNodeWithTag("open_live_mode_button").assertExists()
-    save("3-reply-arrived")
+    save("2-reply-arrived")
   }
 
   @Test
@@ -161,7 +145,7 @@ class ChatLookTest {
     }
     rule.mainClock.advanceTimeBy(700)
     rule.onNodeWithTag("h9_no_reply_notice", useUnmergedTree = true).assertExists()
-    save("4-no-reply-notice")
+    save("3-no-reply-notice")
   }
 
   @Test
@@ -190,6 +174,6 @@ class ChatLookTest {
       }
     }
     rule.mainClock.advanceTimeBy(300)
-    save("5-dissolving-at-the-top")
+    save("4-dissolving-at-the-top")
   }
 }
