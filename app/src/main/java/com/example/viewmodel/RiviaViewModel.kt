@@ -1479,15 +1479,15 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
       }
     }
 
-    // 5. When a chat opens with Tablet tools enabled (in Labs or Dev/Rivia), fetch tools/list once and cache schemas
+    // 5. When a chat opens with Tablet tools enabled (a Labs setting; always for Rivia since Dec 4), fetch tools/list
+    // once and cache schemas
     viewModelScope.launch(Dispatchers.IO) {
       combine(
           isActiveChatLab,
           currentRunSettings,
-          devTabletToolsEnabled,
           _activeChatId,
-        ) { isLab, settings, devTabletEnabled, _ ->
-          if (isLab) settings.tabletToolsEnabled else devTabletEnabled
+        ) { isLab, settings, _ ->
+          if (isLab) settings.tabletToolsEnabled else true
         }
         .collect { tabletEnabled ->
           if (tabletEnabled) {
@@ -2778,9 +2778,11 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
         settings
       }
 
-    // Load tablet tools if enabled in this chat (Labs RunSettings or Dev Tablet toggle)
+    // Load tablet tools if enabled in this chat. Dec 4 (Jordan: "rivia should have access to all of the tools in any
+    // modality of communication (when we give them to her)"): Rivia always gets every tool the tablet offers her, in
+    // typed chat and Live voice alike; which tools exist is decided on the tablet. Labs keeps its own setting.
     val wantTabletTools =
-      if (isRivia) devTabletToolsEnabled.value else effectiveSettings.tabletToolsEnabled
+      if (isRivia) true else effectiveSettings.tabletToolsEnabled
     val tabletToolsForTurn: List<TabletToolDef>? =
       if (wantTabletTools) {
         withContext(Dispatchers.IO) { ensureTabletToolsLoaded() }
@@ -4967,7 +4969,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
       previousInteractionId = prevId,
       geminiKey = gKey,
       elevenKey = eKey,
-      tabletToolDefs = if (devTabletToolsEnabled.value) _tabletToolsCache.value else null,
+      tabletToolDefs = _tabletToolsCache.value,
     )
   }
 

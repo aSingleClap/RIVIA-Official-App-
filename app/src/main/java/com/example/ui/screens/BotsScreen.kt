@@ -41,8 +41,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -58,7 +56,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -107,7 +104,6 @@ fun BotsScreen(
   val tabletTestRunning by viewModel.tabletTestRunning.collectAsStateWithLifecycle()
   val tabletTestResultText by viewModel.tabletTestResultText.collectAsStateWithLifecycle()
   val tabletTestIsError by viewModel.tabletTestIsError.collectAsStateWithLifecycle()
-  val devTabletToolsEnabled by viewModel.devTabletToolsEnabled.collectAsStateWithLifecycle()
   val tabletToolsUnavailable by viewModel.tabletToolsUnavailable.collectAsStateWithLifecycle()
   val zoneConfigs by viewModel.zoneConfigs.collectAsStateWithLifecycle()
   val pinLocationRunning by viewModel.pinLocationRunning.collectAsStateWithLifecycle()
@@ -402,11 +398,11 @@ fun BotsScreen(
                 fontWeight = FontWeight.SemiBold,
               )
               Text(
-                text = "Let Rivia call eligible tools from your tablet server during chats",
+                text = "Rivia can use every tool your tablet gives her, typed and in voice. Which tools exist is set on the tablet.",
                 color = RiviaMutedText,
                 style = MaterialTheme.typography.bodySmall,
               )
-              if (devTabletToolsEnabled && tabletToolsUnavailable) {
+              if (tabletToolsUnavailable) {
                 Text(
                   text = "Tablet tools unavailable",
                   color = RiviaErrorRed,
@@ -416,21 +412,12 @@ fun BotsScreen(
                 )
               }
             }
-            Switch(
-              checked = devTabletToolsEnabled,
-              onCheckedChange = { enabled ->
-                commitTabletIfChanged()
-                viewModel.setDevTabletToolsEnabled(enabled)
-              },
-              colors =
-                SwitchDefaults.colors(
-                  checkedThumbColor = Color(0xFF0A0A0A),
-                  checkedTrackColor = RiviaMint,
-                  uncheckedThumbColor = RiviaTextSecondary,
-                  uncheckedTrackColor = RiviaSurface3,
-                  uncheckedBorderColor = RiviaBorder,
-                ),
-              modifier = Modifier.testTag("bots_tablet_tools_switch"),
+            Text(
+              text = "Always on",
+              color = RiviaMint,
+              style = MaterialTheme.typography.labelSmall,
+              fontFamily = ChivoMonoFontFamily,
+              modifier = Modifier.testTag("bots_tablet_tools_always_on"),
             )
           }
         }
