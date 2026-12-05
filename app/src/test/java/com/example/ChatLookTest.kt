@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
@@ -118,6 +119,7 @@ class ChatLookTest {
     rule.mainClock.advanceTimeBy(700)
     rule.onNodeWithTag("stop_streaming_button").assertExists()
     rule.onNodeWithTag("dictate_mic_button").assertExists()
+    rule.onAllNodesWithContentDescription("Reply details").assertCountEquals(1) // only the finished reply has a row
     save("1-reply-on-its-way")
   }
 

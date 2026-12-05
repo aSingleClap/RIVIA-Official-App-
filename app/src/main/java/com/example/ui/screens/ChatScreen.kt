@@ -4646,6 +4646,8 @@ internal fun AssistantMessageBubble(
       isStreaming -> OrbState.THINKING
       else -> OrbState.IDLE
     }
+  // Dec 5: no icon row under a reply that has no words yet (the orb's thinking state says she's on it)
+  val waitingForText = isStreaming && message.content.isBlank() && message.errorMessage.isNullOrBlank()
 
   // Dec 5 (the "reply in progress" design): the whole reply, orb included, dissolves at the chat's edges
   Row(
@@ -4786,7 +4788,7 @@ internal fun AssistantMessageBubble(
       }
 
       // Quiet action row below Rivia's reply
-      Row(
+      if (!waitingForText) Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
       ) {
