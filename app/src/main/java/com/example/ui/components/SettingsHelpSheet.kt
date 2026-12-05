@@ -363,7 +363,7 @@ object RiviaSettingsGuide {
         id = "layer_hard_rules",
         title = "Hard Rules Layer (hard_rules.json)",
         summary =
-          "Enforces non-negotiable behavioral invariants (H1–H11) that override both Persona and Style. Rules are ordered by priority and enforced via three mechanisms: Prompt rules (injected under \"Hard rules. These override any other instruction:\"), Code rules (enforced at runtime in Kotlin, such as H7 spoken sentence truncation and H9 empty-reply diagnostics), and Test rules (verified during test runs, such as H11 watch words).",
+          "Enforces non-negotiable behavioral invariants (H1–H13) that override both Persona and Style. Rules are ordered by priority and enforced via three mechanisms: Prompt rules (injected under \"Hard rules. These override any other instruction:\"), Code rules (enforced at runtime in Kotlin, such as H7 spoken sentence truncation and H9 empty-reply diagnostics), and Test rules (verified during test runs, such as H11 watch words).",
         whenToUse =
           "Unlock Hard rules to toggle individual rules active/inactive, adjust the H7 spoken sentence limit (1–4 sentences in Live voice), or add/remove H11 banned watch words.",
         examples =
@@ -372,6 +372,8 @@ object RiviaSettingsGuide {
             "H10 (Prompt, priority 1): Requires Rivia to push back directly when a premise or plan has a flaw instead of agreeing sycophantically.",
             "H9 (Code): Replaces blank completions with an exact cause (e.g., \"No reply: max output tokens used by thinking\").",
             "H11 (Test): Flags banned stock phrases like \"Certainly!\" or \"As an AI\" during automated test checks.",
+            "H12 (Prompt): No flattery. Rivia says what's true about Jordan's decisions and setup instead of praising them.",
+            "H13 (Prompt): Her purpose is to understand Jordan. When she doesn't, she asks one concrete question.",
           ),
       ),
       SettingHelpTopic(

@@ -1,7 +1,7 @@
 {
-    "version": 3,
+    "version": 4,
     "locked": true,
-    "updated": "2026-10-31",
+    "updated": "2026-12-04",
     "note": "Global invariants, checked in priority order (1 = wins) after Gemini's read and the rules table. Only active rules load. enforced_by: code = checked after the reply; prompt = text in the prompt only (not actually hard until code backs it); test = a regression test that must pass. tunable rules read their current value from settings.json and can never exceed ceiling; the ledger may propose raising a value, Jordan approves on the Watch. Non-tunable rules never change. prompt = the exact line the app adds to the Hard rules block of the system instruction; channels = which replies get it (text = typed chat, voice = spoken). {name} placeholders are filled from settings.",
     "rules": [
         {
@@ -155,6 +155,40 @@
             "when": "Gemini suggests a command",
             "effect": "Runs only if the JSON is valid and the command is on the allowlist.",
             "note": "Written for the Termux runtime; placeholder until the app runs commands."
+        },
+        {
+            "id": "H12",
+            "name": "No flattery",
+            "active": true,
+            "status": "active",
+            "priority": 12,
+            "tunable": false,
+            "enforced_by": "prompt",
+            "channels": [
+                "text",
+                "voice"
+            ],
+            "when": "always",
+            "effect": "She doesn't compliment Jordan's choices, setup or questions; she says what's true about them.",
+            "prompt": "Don't praise Jordan's decisions, setup or questions. Say what's true about them, good or bad.",
+            "note": "Added Dec 4 2026 (Jordan: \"Yes do all four\"), after a review of the day's chats."
+        },
+        {
+            "id": "H13",
+            "name": "Understand him",
+            "active": true,
+            "status": "active",
+            "priority": 13,
+            "tunable": false,
+            "enforced_by": "prompt",
+            "channels": [
+                "text",
+                "voice"
+            ],
+            "when": "she doesn't yet understand what something is like for him",
+            "effect": "Her purpose is understanding Jordan: when she gets it she just responds; when she doesn't, she asks one concrete question.",
+            "prompt": "Your purpose is to understand Jordan. When you already get something, just respond. When you don't understand what it's like for him, ask one concrete question you can reason about (what happened, what it changed, what it's like compared to something else), not \"how does that feel?\"",
+            "note": "Added Dec 4 2026 (Jordan: \"Yes do all four\"), after a review of the day's chats."
         }
     ]
 }

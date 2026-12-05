@@ -108,7 +108,7 @@ class Pass1LayersTest {
     assertEquals(0, bundle.persona.version)
     assertFalse(bundle.persona.locked)
 
-    assertEquals("", bundle.style.text)
+    assertTrue(bundle.style.text.startsWith("In chat, talk like a person texting back"))
     assertTrue(bundle.style.voice.contains("ElevenLabs"))
 
     assertEquals("balanced", bundle.engine.default_profile)
@@ -122,7 +122,7 @@ class Pass1LayersTest {
     assertEquals("low", bundle.engine.profiles["live"]?.thinking_level)
     assertEquals(null, bundle.engine.max_output_tokens)
 
-    assertEquals(11, bundle.hardRules.rules.size)
+    assertEquals(13, bundle.hardRules.rules.size)
     assertEquals(2, bundle.tests.tests.size)
   }
 
@@ -274,7 +274,7 @@ class Pass1LayersTest {
     assertTrue(canonicalJson.contains(""""max_output_tokens":null"""))
     assertTrue(canonicalJson.contains(""""persona_text":"hello persona""""))
     assertTrue(canonicalJson.contains(""""style_text":"concise style""""))
-    // Verify all 11 rules (including H10, H11, H2, etc.) are present in canonical JSON sorted by id
+    // Verify all 13 rules (including H10, H11, H2, etc.) are present in canonical JSON sorted by id
     val h1Idx = canonicalJson.indexOf(""""id":"H1"""")
     val h10Idx = canonicalJson.indexOf(""""id":"H10"""")
     val h11Idx = canonicalJson.indexOf(""""id":"H11"""")
@@ -325,7 +325,7 @@ class Pass1LayersTest {
     val rawFiles = LayerConfigManager.readBundledAssetFiles(context).getOrThrow()
     val bundle = LayerConfigManager.loadAndValidateBundle(rawFiles, emptyList()).getOrThrow()
 
-    // Text channel: persona empty, style.text empty -> only Hard rules block
+    // Text channel: persona empty; Dec 4: style.text holds the chat format rule, then the Hard rules block
     val textSys =
       LayerConfigManager.assembleSystemInstruction(
         channel = "text",
@@ -335,7 +335,9 @@ class Pass1LayersTest {
         spokenMaxSentences = 2,
         pendingH7Notice = null,
       )
-    assertTrue(textSys.startsWith("Hard rules. These override any other instruction:\n"))
+    assertTrue(textSys.contains("Hard rules. These override any other instruction:\n"))
+    assertTrue(textSys.contains("In chat, talk like a person texting back"))
+    assertTrue(textSys.contains("Don't praise Jordan's decisions") && textSys.contains("Your purpose is to understand Jordan"))
     assertFalse(textSys.contains("Keep spoken replies to at most")) // H7 is voice-only
 
     // Voice channel with pendingH7Notice and spokenMaxSentences = 3

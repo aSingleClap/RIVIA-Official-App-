@@ -867,7 +867,6 @@ private fun KeysAndBackupTab(
   val tabletArrivalRunning by viewModel.tabletArrivalRunning.collectAsStateWithLifecycle()
   val tabletArrivalResultText by viewModel.tabletArrivalResultText.collectAsStateWithLifecycle()
   val tabletArrivalIsError by viewModel.tabletArrivalIsError.collectAsStateWithLifecycle()
-  val devTabletToolsEnabled by viewModel.devTabletToolsEnabled.collectAsStateWithLifecycle()
   val tabletToolsUnavailable by viewModel.tabletToolsUnavailable.collectAsStateWithLifecycle()
   val cachedModels by viewModel.cachedModels.collectAsStateWithLifecycle()
   val personalVoices by viewModel.personalVoices.collectAsStateWithLifecycle()
@@ -1431,11 +1430,11 @@ private fun KeysAndBackupTab(
                 fontWeight = FontWeight.SemiBold,
               )
               Text(
-                text = "Let Rivia call eligible tools from your tablet server during chats",
+                text = "Rivia can use every tool your tablet gives her, typed and in voice. Which tools exist is set on the tablet.",
                 color = RiviaMutedText,
                 style = MaterialTheme.typography.bodySmall,
               )
-              if (devTabletToolsEnabled && tabletToolsUnavailable) {
+              if (tabletToolsUnavailable) {
                 Text(
                   text = "Tablet tools unavailable",
                   color = RiviaErrorRed,
@@ -1445,14 +1444,12 @@ private fun KeysAndBackupTab(
                 )
               }
             }
-            Switch(
-              checked = devTabletToolsEnabled,
-              onCheckedChange = { enabled ->
-                commitTabletIfChanged()
-                viewModel.setDevTabletToolsEnabled(enabled)
-              },
-              colors = riviaSwitchColors(),
-              modifier = Modifier.testTag("dev_tablet_tools_switch"),
+            Text(
+              text = "Always on",
+              color = RiviaMint,
+              style = MaterialTheme.typography.labelSmall,
+              fontFamily = ChivoMonoFontFamily,
+              modifier = Modifier.testTag("dev_tablet_tools_always_on"),
             )
           }
         }
