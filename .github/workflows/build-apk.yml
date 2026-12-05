@@ -33,6 +33,16 @@ jobs:
           echo "RIVIA_KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
       - name: Run unit tests
         run: gradle testDebugUnitTest
+      - name: Upload screen renders
+        # ChatLookTest saves the typed chat's states as PNGs (Dec 5) so a person can check the look before installing.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rivia-screens
+          path: |
+            app/build/rivia-screens/
+            app/build/test-results/testDebugUnitTest/TEST-com.example.ChatLookTest.xml
+          if-no-files-found: ignore
       - name: Build
         env:
           RIVIA_KEYSTORE_PASSWORD: ${{ secrets.RIVIA_KEYSTORE_PASSWORD }}
