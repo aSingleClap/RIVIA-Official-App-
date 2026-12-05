@@ -14,14 +14,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import com.example.data.MessageEntity
 import com.example.ui.components.ChatEdgeZones
@@ -50,7 +48,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w390dp-h844dp-xxhdpi")
 class ChatLookTest {
-  @get:Rule val rule = createComposeRule()
+  @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
   private fun msg(id: String, role: String, content: String, status: String = "completed", error: String? = null,
                   voice: String? = null, trimmed: Boolean = false) =
@@ -97,7 +95,15 @@ class ChatLookTest {
   private fun save(name: String) {
     try {
       val dir = File(System.getProperty("user.dir"), "build/rivia-screens").apply { mkdirs() }
-      val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
+      // Drawn straight from the window: captureToImage waits for idle, which the orb's endless animation never gives.
+      var drawn: Bitmap? = null
+      rule.runOnUiThread {
+        val v = rule.activity.window.decorView
+        val b = Bitmap.createBitmap(v.width.coerceAtLeast(1), v.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        v.draw(android.graphics.Canvas(b))
+        drawn = b
+      }
+      val bmp = drawn ?: error("nothing drawn")
       File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
       println("ChatLookTest: saved ${File(dir, "$name.png").absolutePath} (${bmp.width}x${bmp.height})")
     } catch (e: Throwable) {
