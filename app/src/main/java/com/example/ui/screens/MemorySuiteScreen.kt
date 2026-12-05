@@ -242,15 +242,18 @@ fun MemorySuiteScreen(viewModel: RiviaViewModel, onNavigateBack: () -> Unit) {
         MemoryLayerCard(
           title = "Dream",
           subtitle =
-            "Each night at 03:30 a stronger model reads the day log and decides what she'd remember. Shadow for now: " +
-              "it writes a report of what it would keep and ask, and saves nothing.",
+            if (card.snapshot?.savesOn == true)
+              "Each night at 03:30 a stronger model reads the day log, saves what she should remember, keeps a " +
+                "3-night safety copy of the day and clears it."
+            else
+              "Each night at 03:30 a stronger model reads the day log and decides what she'd remember. With saving " +
+                "(9.4) off it only writes a report of what it would keep and ask, and saves nothing.",
           tag = "memory_dream",
           layer = null,
           expanded = dreamExpanded,
           onToggleExpanded = { dreamExpanded = !dreamExpanded },
         ) {
-          // The dream's switches: 9.2 runs it; 9.4 (Dec 4, off until Jordan flips it) lets it save memories and clear
-          // the day.
+          // The dream's switches: 9.2 runs it; 9.4 lets it save memories and clear the day (on since Dec 5).
           PieceSwitches("memory_dream_step_9_2")
           PieceSwitches("memory_dream_step_9_4")
           val snap = card.snapshot
@@ -258,7 +261,7 @@ fun MemorySuiteScreen(viewModel: RiviaViewModel, onNavigateBack: () -> Unit) {
           when {
             snap == null -> TrustHint(if (card.isLoading) "Asking the tablet…" else "Shown once the tablet answers.")
             d == null -> TrustHint("No dream yet. The first one runs at 03:30 once the Day Log has something in it.")
-            else -> DreamReportView(d)
+            else -> DreamReportView(d, snap.savesOn)
           }
         }
       }
@@ -280,7 +283,11 @@ fun MemorySuiteScreen(viewModel: RiviaViewModel, onNavigateBack: () -> Unit) {
           val it = card.items
           if (it == null && card.itemsMessage == null) TrustHint("Asking the tablet…")
           if (it != null) {
-            if (it.memories.isEmpty()) TrustHint("No memories yet. They start once the dream saves them (9.4).")
+            if (it.memories.isEmpty())
+              TrustHint(
+                if (card.snapshot?.savesOn == true) "No memories yet. The next dream, at 03:30, saves the first ones."
+                else "No memories yet. They start once the dream saves them (9.4)."
+              )
             it.memories.forEach { m ->
               MemoryItemRow(
                 m,
@@ -325,7 +332,7 @@ fun MemorySuiteScreen(viewModel: RiviaViewModel, onNavigateBack: () -> Unit) {
       item {
         MemoryLayerCard(
           title = "Build steps",
-          subtitle = "What's live and what comes next, from the memory spec.",
+          subtitle = "What each part does and whether it's on.",
           tag = "memory_steps",
           layer = null,
           expanded = stepsExpanded,
@@ -434,10 +441,11 @@ private fun MemoryLayerCard(
 
 /** The newest dream report: which night, how it went, its own plain lines, and a few counts. */
 @Composable
-private fun DreamReportView(d: DreamReport) {
+private fun DreamReportView(d: DreamReport, savesOn: Boolean?) {
+  val saved = d.mode == "live"
   val head =
     when (d.status) {
-      "ok" -> "Night of ${d.night}: what it would keep"
+      "ok" -> "Night of ${d.night}: " + if (saved) "what it kept" else "what it would keep"
       "skipped" -> "Night of ${d.night}: skipped"
       else -> "Night of ${d.night}: didn't finish"
     } + (if (d.manual) " (run by hand)" else "")
@@ -446,13 +454,17 @@ private fun DreamReportView(d: DreamReport) {
   if (d.status == "ok") {
     val cost = d.costUsd?.let { String.format(java.util.Locale.US, ", about \$%.2f", it) } ?: ""
     TrustHint(
-      "Read ${memoryCountLine(d.events, "line", "lines")}; would keep " +
-        memoryCountLine(d.newMemories, "memory", "memories") + " and ask " +
+      "Read ${memoryCountLine(d.events, "line", "lines")}; " + (if (saved) "kept " else "would keep ") +
+        memoryCountLine(d.newMemories, "memory", "memories") + (if (saved) " and will ask " else " and ask ") +
         memoryCountLine(d.questions, "question", "questions") + cost + "."
     )
   }
   TrustHint(
-    "Good nights so far: ${d.okNights}. It goes live (M4) after you've read at least 5 and are happy with them."
+    when (savesOn) {
+      true -> "Saving memories (9.4) is on. Good nights so far: ${d.okNights}."
+      false -> "Saving memories (9.4) is off, so the dream only reports. Good nights so far: ${d.okNights}."
+      null -> "Good nights so far: ${d.okNights}."
+    }
   )
 }
 
@@ -465,13 +477,16 @@ private fun MemoryStepRow(step: MemoryStep) {
   ) {
     Surface(shape = RoundedCornerShape(6.dp), color = RiviaPanelSurface, border = BorderStroke(1.dp, RiviaBorder)) {
       Text(
+        // Dec 5: LIVE or OFF from whether its switch runs now; a tablet that doesn't say falls back to the build state.
         text =
-          when (step.state) {
-            "built" -> "BUILT"
-            "next" -> "NEXT"
+          when {
+            step.on == true -> "LIVE"
+            step.on == false -> "OFF"
+            step.state == "built" -> "BUILT"
+            step.state == "next" -> "NEXT"
             else -> "LATER"
           },
-        color = if (step.state == "built") RiviaTextPrimary else RiviaSecondaryText,
+        color = if (step.on == true || (step.on == null && step.state == "built")) RiviaTextPrimary else RiviaSecondaryText,
         fontFamily = MonoFontFamily,
         fontSize = 10.sp,
         fontWeight = FontWeight.Bold,
