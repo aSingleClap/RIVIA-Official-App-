@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -94,9 +96,10 @@ class ChatLookTest {
 
   private fun save(name: String) {
     try {
-      val dir = File("build/rivia-screens").apply { mkdirs() }
+      val dir = File(System.getProperty("user.dir"), "build/rivia-screens").apply { mkdirs() }
       val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
       File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+      println("ChatLookTest: saved ${File(dir, "$name.png").absolutePath} (${bmp.width}x${bmp.height})")
     } catch (e: Throwable) {
       println("ChatLookTest: couldn't save $name.png (${e.javaClass.simpleName}: ${e.message})")
     }
@@ -125,7 +128,7 @@ class ChatLookTest {
       }
     }
     rule.mainClock.advanceTimeBy(700)
-    rule.onNodeWithTag("user_message_bubble").assertExists()
+    rule.onAllNodesWithTag("user_message_bubble").assertCountEquals(2)
     rule.onNodeWithTag("h7_trimmed_chip", useUnmergedTree = true).assertExists()
     rule.onNodeWithTag("send_message_button").assertExists()
     rule.onNodeWithTag("open_live_mode_button").assertExists()
