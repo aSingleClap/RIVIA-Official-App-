@@ -61,6 +61,28 @@ class MemorySuiteTest {
   }
 
   @Test
+  fun snapshot_readsWhetherEachPartIsOn() {
+    // Dec 5: each step says whether its switch runs now (LIVE or OFF); an older tablet sends no "on" at all.
+    val s =
+      TabletMemoryClient.parseSnapshot(
+        JSONObject(
+          """{"ok": true, "on": true, "saves_on": true,
+            "steps": [{"id": "M4", "title": "Dream saves memories", "state": "built", "switch": "l9.dream_live", "on": true},
+                      {"id": "M5", "title": "Recall", "state": "built", "switch": "l9.recall", "on": false},
+                      {"id": "M6", "title": "Memory screen", "state": "built", "switch": null, "on": true}]}"""
+        )
+      )
+    assertEquals(true, s.savesOn)
+    assertEquals(listOf(true, false, true), s.steps.map { it.on })
+    val old =
+      TabletMemoryClient.parseSnapshot(
+        JSONObject("""{"ok": true, "steps": [{"id": "M1", "title": "Day log", "state": "built", "what": "x"}]}""")
+      )
+    assertNull(old.savesOn)
+    assertNull(old.steps.single().on)
+  }
+
+  @Test
   fun snapshot_withoutCounts_isStillReadable() {
     val s = TabletMemoryClient.parseSnapshot(JSONObject("""{"ok": true, "on": false, "counts": null, "problem": "x"}"""))
     assertFalse(s.on)

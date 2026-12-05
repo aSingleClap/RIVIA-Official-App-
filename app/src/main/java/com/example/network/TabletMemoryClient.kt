@@ -38,12 +38,15 @@ data class DreamReport(
   val questions: Int,
   val costUsd: Double?,
   val manual: Boolean,
-  /** How many nights so far gave a good report (M4 waits for at least 5 that Jordan has read). */
+  /** How many nights so far gave a good report. */
   val okNights: Int,
 )
 
-/** One build step of the memory suite. state: "built", "next" or "later". */
-data class MemoryStep(val id: String, val title: String, val state: String, val what: String)
+/**
+ * One part of the memory suite. state: "built", "next" or "later". on (Dec 5): whether its switch runs right now, so the
+ * screen shows LIVE or OFF; null from a tablet that doesn't send it, which falls back to state.
+ */
+data class MemoryStep(val id: String, val title: String, val state: String, val what: String, val on: Boolean? = null)
 
 data class MemorySnapshot(
   val on: Boolean,
@@ -55,6 +58,8 @@ data class MemorySnapshot(
   val problem: String,
   val dreamOn: Boolean = false,
   val lastDream: DreamReport? = null,
+  /** Dec 5: whether 9.4 (the dream saves memories and clears the day) runs; null from an older tablet. */
+  val savesOn: Boolean? = null,
 )
 
 /** M6 (Dec 4): one memory she keeps, in her words. */
@@ -137,11 +142,17 @@ class TabletMemoryClient {
         steps =
           objects(obj.optJSONArray("steps")).mapNotNull {
             val id = str(it, "id")
-            if (id.isBlank()) null else MemoryStep(id, str(it, "title").ifBlank { id }, str(it, "state"), str(it, "what"))
+            if (id.isBlank()) null
+            else
+              MemoryStep(
+                id, str(it, "title").ifBlank { id }, str(it, "state"), str(it, "what"),
+                on = if (it.has("on") && !it.isNull("on")) it.optBoolean("on") else null,
+              )
           },
         problem = str(obj, "problem"),
         dreamOn = obj.optBoolean("dream_on", false),
         lastDream = if (obj.isNull("last_dream")) null else dream(obj.optJSONObject("last_dream")),
+        savesOn = if (obj.has("saves_on") && !obj.isNull("saves_on")) obj.optBoolean("saves_on") else null,
       )
     }
   }
