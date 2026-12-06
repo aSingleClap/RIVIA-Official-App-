@@ -391,4 +391,37 @@ class ParticleFieldEngineTest {
       assertEquals(snapY[i], engine.currY[i], 0f)
     }
   }
+
+  /** Dec 5 (Jordan: "Tie the particles to her mood"): energy sets the pace, good/bad the glow, sure-of-herself the hold. */
+  @Test
+  fun mood_setsPaceGlowAndHold() {
+    val viewport = ViewportScale.fromPaneDp(390f, 844f)
+    fun settle(v: Float, a: Float, d: Float, seconds: Float = 4f): ParticleFieldEngine {
+      val engine = ParticleFieldEngine(count = 1350)
+      var t = 0f
+      while (t < seconds) {
+        engine.step(dtSec = 0.016f, canvasWidthPx = 780f, canvasHeightPx = 1688f, pxPerDp = 2f, viewportScale = viewport,
+          slotCenterXPx = 390f, slotCenterYPx = 740f, moodV = v, moodA = a, moodD = d)
+        t += 0.016f
+      }
+      return engine
+    }
+    val neutral = settle(0f, 0f, 0f)
+    val sure = settle(0f, 0f, 1f)
+    val unsure = settle(0f, 0f, -1f)
+    assertTrue("sure of herself: a little bigger", sure.sphereVisualScale > neutral.sphereVisualScale * 1.03f)
+    assertTrue("unsure: a little smaller", unsure.sphereVisualScale < neutral.sphereVisualScale * 0.97f)
+
+    fun meanAlpha(e: ParticleFieldEngine) = (0 until e.count).sumOf { e.currAlpha[it].toDouble() } / e.count
+    val good = settle(1f, 0f, 0f)
+    val bad = settle(-1f, 0f, 0f)
+    assertTrue("feels good: brighter than when she feels bad", meanAlpha(good) > meanAlpha(bad) * 1.15)
+
+    // pace: after the same time, a lively sphere has turned further than a calm one
+    val lively = settle(0f, 1f, 0f)
+    val calm = settle(0f, -1f, 0f)
+    var movedApart = 0
+    for (i in 0 until lively.count) if (kotlin.math.abs(lively.rotX[i] - calm.rotX[i]) > 0.05f) movedApart++
+    assertTrue("energy changes how fast she turns", movedApart > lively.count / 4)
+  }
 }

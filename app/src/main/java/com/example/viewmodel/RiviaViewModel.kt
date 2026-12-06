@@ -51,6 +51,7 @@ import com.example.network.GeminiStreamEvent
 import com.example.network.GoogleRiviaAuthHelper
 import com.example.network.MoodLine
 import com.example.network.MoodResult
+import com.example.network.MoodState
 import com.example.network.PhoneUsageReporter
 import com.example.network.TabletCallOutcome
 import com.example.network.TabletMcpClient
@@ -83,7 +84,12 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -1196,6 +1202,40 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
   // Bots Pass 1: Standalone Tablet MCP Client (outside PluginRegistry)
   val tabletMcpClient = TabletMcpClient()
   private val tabletMoodClient = TabletMoodClient()
+
+  // Dec 5 (Jordan: "Tie the particles to her mood"): her current mood (GET /app/emotion) for the particles. Read once a
+  // minute while the app is on screen, and again right after each reply (her mood moves with the conversation).
+  private val particleMoodRefresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+  val particleMood: StateFlow<MoodState?> =
+    merge(
+        flow {
+          while (true) {
+            emit(Unit)
+            delay(60_000L)
+          }
+        },
+        particleMoodRefresh,
+      )
+      .map { fetchParticleMood() }
+      .filterNotNull()
+      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+  private suspend fun fetchParticleMood(): MoodState? {
+    val appToken = keyRepository.getTabletAppToken()
+    if (appToken.isBlank()) return null
+    val serverUrl = keyRepository.getTabletServerUrl()
+    val result = runCatching { tabletMoodClient.getEmotion(serverUrl = serverUrl, appToken = appToken) }.getOrNull()
+    return (result as? MoodResult.Success)?.state
+  }
+
+  /** Read her mood again now, and once more a few seconds later (the tablet weighs her reply after it lands). */
+  fun refreshParticleMood() {
+    particleMoodRefresh.tryEmit(Unit)
+    viewModelScope.launch {
+      delay(5_000L)
+      particleMoodRefresh.tryEmit(Unit)
+    }
+  }
 
   val tabletServerUrl: StateFlow<String> =
     keyRepository.tabletServerUrlFlow.stateIn(
@@ -3501,6 +3541,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
                   isLiveChannel = rawSelectedProfile == "live_typed",
                 )
               }
+              refreshParticleMood()
               onCompleteCallback?.invoke()
             }
             is GeminiStreamEvent.Error -> {

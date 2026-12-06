@@ -181,6 +181,16 @@ fun Modifier.dissolveAtEdges(seed: Int, enabled: Boolean = true): Modifier =
 //   - Speaking (read aloud): the sphere breathes and sparkles a little brighter.
 // With system animations off it's a still sphere and never comes apart.
 
+/**
+ * Her mood, each -1..+1 (valence: feels good or bad; arousal: energy; dominance: sure of herself), from the tablet
+ * (Jordan, Dec 5: "Tie the particles to her mood"). Neutral (all 0) leaves every particle as it was.
+ */
+@androidx.compose.runtime.Immutable
+data class RiviaMood(val v: Float = 0f, val a: Float = 0f, val d: Float = 0f)
+
+/** Provided at the app root from GET /app/emotion; her reply orbs read it. */
+val LocalRiviaMood = compositionLocalOf { RiviaMood() }
+
 /** One point of the orb: its place on the sphere, its own twinkle, and its place in the thinking wave. */
 private class OrbPoint(
   val x: Float,
@@ -247,13 +257,30 @@ fun RiviaParticleOrb(
   removeAnimations: Boolean = false,
 ) {
   val points = remember { orbPoints() }
+  // Dec 5: her mood sets the orb's pace (energy), glow (good or bad) and how firmly it holds (sure of herself)
+  val mood = LocalRiviaMood.current
+  val moodV by animateFloatAsState(mood.v.coerceIn(-1f, 1f), tween(if (removeAnimations) 0 else 1800), label = "mood v")
+  val moodA by animateFloatAsState(mood.a.coerceIn(-1f, 1f), tween(if (removeAnimations) 0 else 1800), label = "mood a")
+  val moodD by animateFloatAsState(mood.d.coerceIn(-1f, 1f), tween(if (removeAnimations) 0 else 1800), label = "mood d")
+  val pace = androidx.compose.runtime.rememberUpdatedState((1f + 0.5f * moodA).coerceIn(0.5f, 1.5f))
   val seconds by
     produceState(0f, removeAnimations) {
       if (removeAnimations) return@produceState
-      // an endless animation: test screens pause these (InfiniteAnimationPolicy) instead of waiting forever
-      val start = withInfiniteAnimationFrameNanos { it }
-      while (true) withInfiniteAnimationFrameNanos { value = (it - start) / 1_000_000_000f }
+      // an endless animation: test screens pause these (InfiniteAnimationPolicy) instead of waiting forever.
+      // The clock runs at her pace, so a change of mood speeds it up or slows it down without a jump.
+      var last = withInfiniteAnimationFrameNanos { it }
+      var acc = 0f
+      while (true) {
+        withInfiniteAnimationFrameNanos { now ->
+          acc += ((now - last) / 1_000_000_000f) * pace.value
+          last = now
+          value = acc
+        }
+      }
     }
+  val moodGlow = (1f + 0.15f * moodV).coerceIn(0.85f, 1.15f)
+  val moodHold = 1f + 0.05f * moodD
+  val moodLoose = (-moodD).coerceAtLeast(0f)
   // Remember the last place the wave had, so the points can fly back from there after the space is gone
   val lastWave = remember { mutableStateOf<Offset?>(null) }
   if (waveOffset != null) lastWave.value = waveOffset
@@ -277,7 +304,7 @@ fun RiviaParticleOrb(
     val cx = this.size.width / 2f
     val cy = this.size.height / 2f
     val breathe = if (speaking && !removeAnimations) 1f + 0.08f * sin(2f * PI.toFloat() * seconds * 1.6f) else 1f
-    val radius = this.size.minDimension * 0.40f * breathe
+    val radius = this.size.minDimension * 0.40f * breathe * moodHold
     val turn = if (removeAnimations) 0.6f else 2f * PI.toFloat() * seconds / ORB_TURN_S
     val cosT = cos(turn)
     val sinT = sin(turn)
@@ -292,8 +319,11 @@ fun RiviaParticleOrb(
       val ry = p.y * cosX - rz0 * sinX
       val rz = p.y * sinX + rz0 * cosX
       val front = (rz + 1f) / 2f // 0 back .. 1 front
-      val sx = cx + rx * radius
-      val sy = cy + ry * radius
+      // unsure: each point wavers in and out a little
+      val loose =
+        if (moodLoose > 0.01f && !removeAnimations) 1f + moodLoose * 0.08f * sin(seconds * 2.3f + p.order * 97f) else 1f
+      val sx = cx + rx * radius * loose
+      val sy = cy + ry * radius * loose
       val twinkle =
         if (removeAnimations) 0.8f
         else 0.55f + 0.45f * sin(2f * PI.toFloat() * (seconds * p.twinkleSpeed + p.twinklePhase))
@@ -304,7 +334,7 @@ fun RiviaParticleOrb(
           s * s * s * s * s * s * s * s * s * s * s * s // a short, sharp flash now and then
         }
       val glowBoost = if (speaking) 1.15f else 1f
-      val sphereAlpha = ((0.30f + 0.70f * front) * twinkle * glowBoost + sparkle * 0.6f).coerceIn(0f, 1f)
+      val sphereAlpha = (((0.30f + 0.70f * front) * twinkle * glowBoost + sparkle * 0.6f) * moodGlow).coerceIn(0f, 1f)
       val sphereCore = (0.55f + 0.45f * front) * (1f + sparkle * 0.9f) * 0.75f
       // each point leaves in turn: the first ones go as soon as she starts, the last a little later
       val mine = ((apart * 1.6f) - p.order * 0.6f).coerceIn(0f, 1f)
@@ -320,7 +350,7 @@ fun RiviaParticleOrb(
       val arc = sin(PI.toFloat() * eased) * (-6f).dp.toPx()
       val px = sx + (wx - sx) * eased
       val py = sy + (wy - sy) * eased + arc
-      val alpha = sphereAlpha + (p.waveAlpha * (0.8f + 0.2f * twinkle) - sphereAlpha) * eased
+      val alpha = sphereAlpha + (p.waveAlpha * (0.8f + 0.2f * twinkle) * moodGlow - sphereAlpha) * eased
       val core = sphereCore + (1f - sphereCore) * eased
       glowDot(Offset(px, py), core.dp.toPx(), alpha.coerceIn(0f, 1f))
     }

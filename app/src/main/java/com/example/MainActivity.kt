@@ -20,7 +20,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ui.components.LocalRiviaMood
 import com.example.ui.components.LocalRiviaParticleFieldController
+import com.example.ui.components.RiviaMood
 import com.example.ui.components.LocationPermissionGate
 import com.example.ui.components.RiviaParticleFieldCanvas
 import com.example.ui.components.rememberRiviaParticleFieldController
@@ -89,6 +91,19 @@ fun RiviaAppRoot(viewModel: RiviaViewModel) {
   var layersFocusTarget by rememberSaveable { mutableStateOf<String?>(null) }
 
   val particleController = rememberRiviaParticleFieldController()
+  // Dec 5 (Jordan: "Tie the particles to her mood"): the home sphere, the outlines and her reply orbs follow her mood
+  val particleMood by viewModel.particleMood.collectAsStateWithLifecycle()
+  val riviaMood =
+    RiviaMood(
+      v = particleMood?.v?.toFloat() ?: 0f,
+      a = particleMood?.a?.toFloat() ?: 0f,
+      d = particleMood?.d?.toFloat() ?: 0f,
+    )
+  LaunchedEffect(riviaMood) {
+    particleController.moodV = riviaMood.v
+    particleController.moodA = riviaMood.a
+    particleController.moodD = riviaMood.d
+  }
   val sphereVisibleOnDestination =
     currentDestination == RiviaDestination.CHAT || currentDestination == RiviaDestination.LIVE_MODE
 
@@ -100,7 +115,10 @@ fun RiviaAppRoot(viewModel: RiviaViewModel) {
   }
 
   RiviaTheme(appUiMode = appUiMode) {
-    CompositionLocalProvider(LocalRiviaParticleFieldController provides particleController) {
+    CompositionLocalProvider(
+      LocalRiviaParticleFieldController provides particleController,
+      LocalRiviaMood provides riviaMood,
+    ) {
       Box(
         modifier = Modifier.fillMaxSize().background(RiviaBackground),
       ) {
