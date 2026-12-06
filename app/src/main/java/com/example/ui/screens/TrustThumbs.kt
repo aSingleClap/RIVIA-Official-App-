@@ -89,10 +89,10 @@ internal class TrustThumbsState(private val viewModel: RiviaViewModel, private v
    * A copy of a message you just typed in a Rivia chat, so your words count (6.3). Quiet: if the tablet can't be
    * reached, the message still goes to Rivia as always and only this copy is lost.
    */
-  fun sendWords(text: String, previousReply: String?, previousReplyAtMs: Long? = null, chatId: String? = null) {
-    if (text.isBlank()) return
+  fun sendWords(text: String, previousReply: String?, previousReplyAtMs: Long? = null, chatId: String? = null): String? {
+    if (text.isBlank()) return null
     // Layer switches: no copy at all while both 6.3 words and Layer 7 are off on the tablet.
-    if (!LayerSwitches.wordsCopyOn()) return
+    if (!LayerSwitches.wordsCopyOn()) return null
     // Step 7.1: the send time is taken here, before the network call, so a slow tablet doesn't skew it.
     val sentAt = System.currentTimeMillis()
     // Line after Flash (Dec 3): the id is made here and handed to her mood line first, so the reply that is about to
@@ -106,7 +106,26 @@ internal class TrustThumbsState(private val viewModel: RiviaViewModel, private v
       val chat = if (LayerSwitches.memoryOnTablet()) chatId else null
       client.sendWords(url(), token(), messageId, text, previousReply, sentAt, previousReplyAtMs, chat)
     }
+    return messageId
   }
+
+  /**
+   * Dec 6 (photos: "Keep everywhere"): the photos he just sent go to the tablet too, which keeps them with the day log
+   * (and its Drive backup), under the same message id as his words. Only to a tablet with the Day Log (l9); quiet:
+   * if the tablet can't be reached, Rivia still sees the photo and the chat keeps it.
+   */
+  fun sendPhotos(paths: List<String>, messageId: String?, chatId: String?) {
+    if (paths.isEmpty() || !LayerSwitches.memoryOnTablet()) return
+    val id = messageId ?: UUID.randomUUID().toString()
+    val at = System.currentTimeMillis()
+    scope.launch {
+      for (path in paths) {
+        photoClient.postImage(url(), token(), id, chatId, at, java.io.File(path))
+      }
+    }
+  }
+
+  private val photoClient = com.example.network.TabletMemoryClient()
 
   private suspend fun url() = viewModel.keyRepository.getTabletServerUrl()
 

@@ -6,9 +6,11 @@ import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
@@ -79,6 +81,19 @@ class TabletMemoryClient {
   companion object {
     const val NOT_INSTALLED_MESSAGE = "The memory suite isn't installed on the tablet yet"
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
+
+    /**
+     * Dec 6 (Jordan: "Let's give rivia the ability you see my screen and images"; photos: "Keep everywhere"): where one
+     * photo goes, /app/memory/image with his message's id, the chat and when he sent it. Null when the address is bad.
+     */
+    fun imageUrl(serverUrl: String, messageId: String, chatId: String?, atMs: Long): String? {
+      val base = buildUrl(serverUrl).getOrNull() ?: return null
+      val b = base.plus("/image").toHttpUrlOrNull()?.newBuilder() ?: return null
+      b.addQueryParameter("message_id", messageId.take(80))
+      if (!chatId.isNullOrBlank() && chatId.length <= 80) b.addQueryParameter("chat_id", chatId)
+      b.addQueryParameter("at", atMs.toString())
+      return b.build().toString()
+    }
 
     fun buildUrl(rawServerUrl: String): Result<String> =
       TabletMcpClient.validateServerUrl(rawServerUrl).map { it.removeSuffix("/app/mcp") + "/app/memory" }
@@ -178,6 +193,25 @@ class TabletMemoryClient {
         }
       } catch (_: IOException) {
         null
+      }
+    }
+
+  private val uploadClient: OkHttpClient =
+    httpClient.newBuilder().writeTimeout(30, TimeUnit.SECONDS).callTimeout(45, TimeUnit.SECONDS).build()
+
+  /** Dec 6: sends one photo to the tablet, which keeps it with the day log. True when the tablet kept it. Quiet. */
+  suspend fun postImage(serverUrl: String, appToken: String, messageId: String, chatId: String?, atMs: Long, file: java.io.File): Boolean =
+    withContext(Dispatchers.IO) {
+      val url = imageUrl(serverUrl, messageId, chatId, atMs) ?: return@withContext false
+      val token = TabletMcpClient.normalizeAppToken(appToken)
+      if (token.isBlank() || !file.isFile) return@withContext false
+      val req =
+        Request.Builder().url(url).header("Authorization", "Bearer $token")
+          .post(file.asRequestBody("image/jpeg".toMediaType())).build()
+      try {
+        uploadClient.newCall(req).execute().use { it.code == 200 && parse(it.body?.string().orEmpty())?.optBoolean("ok") == true }
+      } catch (_: IOException) {
+        false
       }
     }
 

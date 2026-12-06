@@ -561,13 +561,18 @@ fun ChatScreen(
             preferOnDeviceStt = voicePrefs.preferOnDeviceRecognition,
             onSendMessage = { text ->
               // Step 6.3: a copy of your words to the tablet, Rivia chats only, only when it really sends.
-              val sends = text.isNotBlank() && !isStreaming && !isActiveChatLab && layersLoadError == null
+              // Dec 6: and the photos in the message bar (read before sending takes them), with the same message id.
+              val photos = viewModel.pendingImages.value
+              val copies = !isStreaming && !isActiveChatLab && layersLoadError == null
+              val sends = text.isNotBlank() && copies
               val last = messages.lastOrNull { it.role == "assistant" && it.status == "completed" }
               val lastReply = last?.content
               // Step 7.1: when her reply finished (start plus how long it took), for your reply speed.
               val lastReplyAt = last?.let { it.createdAt + it.totalTimeMs.coerceAtLeast(0L) }
               // Line after Flash (Dec 3): the copy goes first, so its id is ready for this reply's mood line.
-              if (sends) trustThumbs.sendWords(text.trim(), lastReply, lastReplyAt, messages.firstOrNull()?.chatId)
+              val chatId = messages.firstOrNull()?.chatId
+              val copyId = if (sends) trustThumbs.sendWords(text.trim(), lastReply, lastReplyAt, chatId) else null
+              if (copies) trustThumbs.sendPhotos(photos, copyId, chatId)
               viewModel.sendUserMessage(text)
             },
             onStopStreaming = viewModel::stopStreaming,
@@ -955,13 +960,18 @@ fun ChatScreen(
           preferOnDeviceStt = voicePrefs.preferOnDeviceRecognition,
           onSendMessage = { text ->
             // Step 6.3: a copy of your words to the tablet, Rivia chats only, only when it really sends.
-            val sends = text.isNotBlank() && !isStreaming && !isActiveChatLab && layersLoadError == null
+            // Dec 6: and the photos in the message bar (read before sending takes them), with the same message id.
+            val photos = viewModel.pendingImages.value
+            val copies = !isStreaming && !isActiveChatLab && layersLoadError == null
+            val sends = text.isNotBlank() && copies
             val last = messages.lastOrNull { it.role == "assistant" && it.status == "completed" }
             val lastReply = last?.content
             // Step 7.1: when her reply finished (start plus how long it took), for your reply speed.
             val lastReplyAt = last?.let { it.createdAt + it.totalTimeMs.coerceAtLeast(0L) }
             // Line after Flash (Dec 3): the copy goes first, so its id is ready for this reply's mood line.
-            if (sends) trustThumbs.sendWords(text.trim(), lastReply, lastReplyAt, messages.firstOrNull()?.chatId)
+            val chatId = messages.firstOrNull()?.chatId
+            val copyId = if (sends) trustThumbs.sendWords(text.trim(), lastReply, lastReplyAt, chatId) else null
+            if (copies) trustThumbs.sendPhotos(photos, copyId, chatId)
             viewModel.sendUserMessage(text)
           },
           onStopStreaming = viewModel::stopStreaming,
