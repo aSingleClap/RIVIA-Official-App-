@@ -198,6 +198,8 @@ class ParticleFieldEngine(
     const val TARGET_DICTATE_SCATTER = 3
     const val TARGET_DICTATE_WAVEFORM = 4
     const val TARGET_DRAWER_OUTLINE = 5
+    /** Dec 5: a sphere particle the bar outline doesn't need flies into a spot on it and fades out as it lands. */
+    const val TARGET_CHAT_MERGE = 6
 
     private val TWO_PI = (2.0 * PI).toFloat()
     private val PI_F = PI.toFloat()
@@ -494,6 +496,7 @@ class ParticleFieldEngine(
             particleDuration[m] = 0.26f
           }
         }
+        assignChatMerge()
         assignReleaseTimingsForClearedParticles(prevTargetKind, prevTargetSlot)
       }
 
@@ -513,6 +516,7 @@ class ParticleFieldEngine(
           particleDelay[idx] = u * 0.44f
           particleDuration[idx] = 0.26f
         }
+        assignChatMerge()
         assignReleaseTimingsForClearedParticles(prevTargetKind, prevTargetSlot)
       }
 
@@ -574,6 +578,29 @@ class ParticleFieldEngine(
     }
   }
 
+  /**
+   * Dec 5 (Jordan: "Get rid of the background orb when in chat all of the particles from that orb should be used for
+   * the transitions"): in the chat modes every particle the bar outline doesn't use streams into a spot on the outline,
+   * spread evenly around it, and fades out as it lands, a little after the outline sweep starts. Nothing stays in the
+   * sphere behind the chat; leaving the chat, the same particles stream back out of the bar and re-form the sphere.
+   */
+  private fun assignChatMerge() {
+    val cCount = chatOutlineCount.coerceAtLeast(1)
+    var remaining = 0
+    for (i in 0 until count) if (targetKind[i] == TARGET_NONE) remaining++
+    if (remaining == 0) return
+    var k = 0
+    for (i in 0 until count) {
+      if (targetKind[i] != TARGET_NONE) continue
+      val u = k.toFloat() / remaining.toFloat()
+      targetKind[i] = TARGET_CHAT_MERGE
+      targetSlot[i] = ((k.toLong() * cCount) / remaining).toInt().coerceIn(0, cCount - 1)
+      particleDelay[i] = 0.10f + u * 0.50f
+      particleDuration[i] = 0.34f
+      k++
+    }
+  }
+
   private fun assignReleaseTimings(prevKind: IntArray, prevSlot: IntArray) {
     for (i in 0 until count) {
       if (startDetached[i] > 0.001f) {
@@ -606,7 +633,7 @@ class ParticleFieldEngine(
     if (slot < 0) return (fallbackIdx.toFloat() / count.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
     val denom =
       when (kind) {
-        TARGET_CHAT_OUTLINE -> chatOutlineCount
+        TARGET_CHAT_OUTLINE, TARGET_CHAT_MERGE -> chatOutlineCount
         TARGET_DICTATE_OUTLINE -> dictateOutlineCount
         TARGET_DICTATE_SCATTER -> dictateScatterCount
         TARGET_DICTATE_WAVEFORM -> dictateWaveformCount
@@ -622,7 +649,7 @@ class ParticleFieldEngine(
       ParticleSceneMode.HOME -> floatArrayOf(0f, 1.00f, 1.00f, 0.0f)
       ParticleSceneMode.CHAT_BAR,
       ParticleSceneMode.CHAT_BAR_AFTER_DICTATION_ERROR ->
-        floatArrayOf(-110f, 0.75f, 0.12f, 1.0f)
+        floatArrayOf(-110f, 0.75f, 0.0f, 1.0f) // Dec 5: no sphere behind the chat (its particles are in the bar)
       ParticleSceneMode.DICTATION_PANEL -> floatArrayOf(-110f, 0.75f, 0.22f, 0.85f)
       ParticleSceneMode.LIVE -> floatArrayOf(-50f, 1.05f, 1.00f, 0.0f)
       ParticleSceneMode.DRAWER_OUTLINE -> targetSphereParamsForMode(underlyingModeBeforeDrawer)
@@ -1028,6 +1055,14 @@ class ParticleFieldEngine(
             // Faint twinkling border on the message bar
             destAlpha = (frontBaseOpacity[i] * twinkleFactor * 0.58f).coerceIn(0f, 1f)
             destRadius = radiusDp[i] * safePxPerDp * 0.95f
+          }
+          TARGET_CHAT_MERGE -> {
+            val s = slot.coerceIn(0, (chatOutlineCount - 1).coerceAtLeast(0))
+            destX = chatOutlineXY[s * 2]
+            destY = chatOutlineXY[s * 2 + 1]
+            // Fades out as it reaches the bar: it joins the outline rather than adding to it
+            destAlpha = 0f
+            destRadius = radiusDp[i] * safePxPerDp * 0.8f
           }
           TARGET_DICTATE_OUTLINE -> {
             val s = slot.coerceIn(0, (dictateOutlineCount - 1).coerceAtLeast(0))
