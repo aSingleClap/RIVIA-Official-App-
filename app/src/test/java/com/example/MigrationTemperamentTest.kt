@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.MessageEntity
 import com.example.data.RiviaDatabase
 import java.io.File
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -109,6 +110,20 @@ class MigrationTemperamentTest {
       }
       val after = runBlocking { dao.getMessagesForChat("chat-1") }.associateBy { it.id }
       assertEquals("a new reply keeps its own temperament", 0.8f, after.getValue("m-new").temperament!!, 1e-6f)
+
+      // Dec 6: the chat screen reads messages through observeMessagesForChat, which names its columns one by one (it
+      // skips the stored tool steps). It left temperament out before, so every orb in the chat showed neutral; this
+      // checks the chat screen's own query gets each reply's temperament and each message's photos.
+      runBlocking {
+        dao.insertMessage(
+          MessageEntity(id = "m-photo", chatId = "chat-1", role = "user", content = "", imagePaths = "/a.jpg\n/b.jpg",
+            createdAt = 3000L)
+        )
+      }
+      val shown = runBlocking { dao.observeMessagesForChat("chat-1").first() }.associateBy { it.id }
+      assertEquals("the chat screen sees the reply's temperament", 0.8f, shown.getValue("m-new").temperament!!, 1e-6f)
+      assertNull(shown.getValue("m-old").temperament)
+      assertEquals("the chat screen sees the photos", "/a.jpg\n/b.jpg", shown.getValue("m-photo").imagePaths)
     } finally {
       db.close()
       context.deleteDatabase(name)
