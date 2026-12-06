@@ -352,11 +352,12 @@ class ParticleFieldEngine(
   private var smoothedLiveMicLevel = 0f
   private var smoothedPlaybackLevel = 0f
 
-  // Dec 5 (Jordan: "Tie the particles to her mood"): her mood from the tablet, eased in over ~2 s.
-  // Arousal sets the pace (spin, twinkle, breath), valence the glow, dominance how firmly the sphere holds together.
-  private var smoothedMoodV = 0f
-  private var smoothedMoodA = 0f
-  private var smoothedMoodD = 0f
+  // Dec 5 (Rivia's idea, passed on by Jordan: "Tying mood to structure and tension makes more sense ... It communicates
+  // temperament through how the sphere holds itself together rather than treating it like an indicator light"): her
+  // temperament, -1 loose (light, casual) .. +1 tight (serious, analytical), eased in over ~1.5 s. No brightness or
+  // speed changes: tight draws the sphere into a denser, steadier lattice with damped ripples; loose relaxes the
+  // boundary so each point floats and drifts, and the spin turns irregular.
+  private var smoothedTemper = 0f
   private var smoothedDictateMicLevel = 0f
 
   private var hasInitializedPositions = false
@@ -712,29 +713,17 @@ class ParticleFieldEngine(
     liveMicLevel: Float = 0f,
     livePlaybackLevel: Float = 0f,
     isLiveSpeakingFallback: Boolean = false,
-    /** Her mood, each -1..+1 (valence, arousal, dominance); 0 = neutral, which leaves everything as before. */
-    moodV: Float = 0f,
-    moodA: Float = 0f,
-    moodD: Float = 0f,
+    /** Her temperament, -1 loose (light, casual) .. +1 tight (serious, analytical); 0 leaves everything as before. */
+    temperament: Float = 0f,
   ) {
     val dt = if (removeAnimations) 0f else dtSec.coerceIn(0f, 0.1f)
     if (removeAnimations) {
-      smoothedMoodV = moodV.coerceIn(-1f, 1f)
-      smoothedMoodA = moodA.coerceIn(-1f, 1f)
-      smoothedMoodD = moodD.coerceIn(-1f, 1f)
+      smoothedTemper = temperament.coerceIn(-1f, 1f)
     } else {
-      val moodBlend = (dt * 1.2f).coerceIn(0f, 1f)
-      smoothedMoodV += (moodV.coerceIn(-1f, 1f) - smoothedMoodV) * moodBlend
-      smoothedMoodA += (moodA.coerceIn(-1f, 1f) - smoothedMoodA) * moodBlend
-      smoothedMoodD += (moodD.coerceIn(-1f, 1f) - smoothedMoodD) * moodBlend
+      smoothedTemper += (temperament.coerceIn(-1f, 1f) - smoothedTemper) * (dt * 1.4f).coerceIn(0f, 1f)
     }
-    // pace: about half speed when she's low on energy, about 1.5x when she's lively
-    val moodPace = (1f + 0.5f * smoothedMoodA).coerceIn(0.5f, 1.5f)
-    // glow: dimmer when she feels bad, brighter when she feels good
-    val moodGlow = (1f + 0.15f * smoothedMoodV).coerceIn(0.85f, 1.15f)
-    // hold: a touch bigger and steady when she's sure of herself, smaller with loose edges when she isn't
-    val moodHold = 1f + 0.05f * smoothedMoodD
-    val moodLoose = (-smoothedMoodD).coerceAtLeast(0f)
+    val tight = smoothedTemper.coerceAtLeast(0f)
+    val loose = (-smoothedTemper).coerceAtLeast(0f)
     val safePxPerDp = pxPerDp.coerceAtLeast(0.5f)
     val wPx = canvasWidthPx.coerceAtLeast(1f)
     val hPx = canvasHeightPx.coerceAtLeast(1f)
@@ -818,9 +807,12 @@ class ParticleFieldEngine(
     // Advance continuous clocks
     if (!removeAnimations) {
       val baseOmega = TWO_PI / rotationPeriodSec.coerceAtLeast(1f)
-      spinAngleRad = (spinAngleRad + dt * baseOmega * smoothedSpinSpeedMult * moodPace) % TWO_PI
-      twinkleClockSec += dt * smoothedTwinkleSpeedMult * moodPace
-      breathClockSec += dt * moodPace
+      // loose: the spin speeds up and eases off irregularly (two slow, unrelated waves); tight: steady
+      val irregularSpin =
+        1f + loose * 0.55f * sin(breathClockSec * 0.53f) * sin(breathClockSec * 0.21f + 1.3f)
+      spinAngleRad = (spinAngleRad + dt * baseOmega * smoothedSpinSpeedMult * irregularSpin) % TWO_PI
+      twinkleClockSec += dt * smoothedTwinkleSpeedMult
+      breathClockSec += dt
       liveCycleSec += dt
       ripplePhaseRad = (ripplePhaseRad + dt * 6.5f) % TWO_PI
       waveformPhaseRad = (waveformPhaseRad + dt * 7.8f) % TWO_PI
@@ -876,7 +868,7 @@ class ParticleFieldEngine(
       } else {
         (0.5f - 0.5f * cos(TWO_PI * (breathClockSec / 6.0f))) * smoothedIdleBreathWeight
       }
-    val breathScale = 1.0f + 0.015f * breathEase
+    val breathScale = 1.0f + 0.015f * (1f - 0.7f * tight) * breathEase // tight: barely breathes
 
     val coreGlowBreath =
       if (removeAnimations) {
@@ -906,7 +898,8 @@ class ParticleFieldEngine(
     val modeAndLiveScale = sphereCurrModeScale * smoothedLivePulseScale
     val effectiveModeScale = modeAndLiveScale + (1f - modeAndLiveScale) * dsp
     val radiusViewportFactor = viewportScale.geomScale.coerceIn(0.84f, 1.22f)
-    sphereVisualScale = breathScale * effectiveModeScale * (1f - 0.65f * dsp) * moodHold
+    // tight: a denser lattice (drawn in 6%); loose: a relaxed boundary (5% wider)
+    sphereVisualScale = breathScale * effectiveModeScale * (1f - 0.65f * dsp) * (1f - 0.06f * tight + 0.05f * loose)
 
     val modeAndLiveAlpha = (sphereCurrModeAlpha * smoothedLiveBrightnessMult).coerceIn(0f, 1f)
     sphereBrightness = (modeAndLiveAlpha + (0.35f - modeAndLiveAlpha) * dsp).coerceIn(0f, 1f)
@@ -1035,34 +1028,37 @@ class ParticleFieldEngine(
       val rippleMult =
         if (hasMicRipple) {
           1f +
-            smoothedLiveMicLevel *
+            smoothedLiveMicLevel * (1f - 0.65f * tight) * // tight: ripples damped
               (0.032f + 0.030f * sin(ripplePhaseRad - uy[i] * 5.2f))
         } else {
           1f
         }
 
+      // loose: each point floats in and out on its own slow beat
+      val floatPhase = ((i * 0.6180339f) % 1f) * TWO_PI
+      val floatFreq = 0.22f + ((i * 0.7548777f) % 1f) * 0.33f
       val looseMult =
-        if (moodLoose > 0.01f && !removeAnimations) {
-          1f + moodLoose * 0.06f * sin(twinkleClockSec * 2.3f + i * 1.7f)
-        } else {
-          1f
-        }
+        if (loose > 0.01f && !removeAnimations) 1f + loose * 0.10f * sin(breathClockSec * floatFreq + floatPhase) else 1f
       val effRadius = sphereRadiusPx * rippleMult * looseMult
       val wx = rx * effRadius
       val wy = ry * effRadius
       val wz = rz * effRadius
       val persp = cameraDistancePx / (cameraDistancePx - wz).coerceAtLeast(50f)
 
-      val sphereSx = sphereCenterX + wx * persp
-      val sphereSy = sphereCenterY - wy * persp
+      // loose: and drifts sideways a little, each on its own path (a wider, softer boundary)
+      val driftPx =
+        if (loose > 0.01f && !removeAnimations) loose * 7f * safePxPerDp * viewportScale.geomScale else 0f
+      val sphereSx = sphereCenterX + wx * persp + driftPx * sin(breathClockSec * (floatFreq * 0.8f) + floatPhase * 1.3f)
+      val sphereSy = sphereCenterY - wy * persp + driftPx * cos(breathClockSec * (floatFreq * 0.7f) + floatPhase * 0.7f)
       val sphereRPx = radiusDp[i] * safePxPerDp * sphereVisualScale * persp * defocusRadiusMult
 
       val twinkleFactor =
         (if (removeAnimations) {
           1.0f
         } else {
-          0.70f + 0.30f * sin(twinkleClockSec * twinkleOmega[i] + twinklePhase[i])
-        }) * moodGlow
+          // tight: steadier twinkle (same average brightness)
+          0.70f + 0.30f * (1f - 0.6f * tight) * sin(twinkleClockSec * twinkleOmega[i] + twinklePhase[i])
+        })
 
       val rawSphereAlpha =
         if (rz >= 0f) {

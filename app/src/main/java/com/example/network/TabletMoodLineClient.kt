@@ -2,6 +2,7 @@ package com.example.network
 
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.IOException
@@ -179,6 +180,32 @@ object MoodLine {
     private set
 
   /**
+   * Dec 5 (Rivia's idea, passed on by Jordan): her temperament for the particles, from the style the tablet chose for
+   * her latest reply: -1 loose (light, casual) .. +1 tight (serious, analytical); 0 for plain or none yet.
+   */
+  var temperament by mutableFloatStateOf(0f)
+    private set
+
+  /** crisp (focused) and gentle (careful) hold tight; dry, deadpan and playful loosen; strength 0-3 sets how far. */
+  fun temperamentOf(style: String?): Float? {
+    val s = style?.lowercase()?.trim().orEmpty()
+    if (s.isEmpty()) return null
+    val base =
+      when {
+        "crisp" in s -> 1.0f
+        "gentle" in s -> 0.6f
+        "playful" in s -> -1.0f
+        "dry" in s -> -0.35f
+        "deadpan" in s -> -0.3f
+        "plain" in s -> 0f
+        else -> return null
+      }
+    val strength = Regex("""strength (\d)""").find(s)?.groupValues?.get(1)?.toIntOrNull()
+    val scale = if (strength == null) 0.7f else (0.4f + 0.2f * strength).coerceIn(0.4f, 1f)
+    return (base * scale).coerceIn(-1f, 1f)
+  }
+
+  /**
    * The words Gemini gets, or "" for none. The tablet's words go in unchanged, between a fixed start and end.
    * The scale matches the tablet's: faint 1, mild 2, moderate 3, strong 4.
    */
@@ -250,6 +277,7 @@ object MoodLine {
         return ""
       }
       val style = cleanStyle(fetch.style)
+      if (record) temperamentOf(fetch.style)?.let { temperament = it }
       val styleNote = if (style != null) " Her style went too." else ""
       if (fetch.line.isBlank()) {
         if (record) {
