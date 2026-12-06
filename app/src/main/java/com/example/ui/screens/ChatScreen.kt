@@ -193,6 +193,7 @@ import com.example.ui.components.ParticleSceneMode
 import com.example.ui.components.RiviaHomeParticleSphere
 import com.example.ui.components.RiviaOrb
 import com.example.ui.components.RiviaParticleFieldController
+import com.example.ui.components.RiviaParticleOrb
 import com.example.ui.components.RiviaSharedSphereSlot
 import com.example.ui.components.SimpleRectPx
 import com.example.ui.components.StatusShape
@@ -4638,16 +4639,19 @@ internal fun AssistantMessageBubble(
   thumbs: TrustThumbsState? = null,
 ) {
   val context = LocalContext.current
-  var thinkingExpanded by rememberSaveable(message.id) { mutableStateOf(false) }
 
-  val orbState =
-    when {
-      isSpeaking -> OrbState.SPEAKING
-      isStreaming -> OrbState.THINKING
-      else -> OrbState.IDLE
-    }
-  // Dec 5: no icon row under a reply that has no words yet (the orb's thinking state says she's on it)
+  // Dec 5: no icon row under a reply that has no words yet; her orb comes apart into the thinking wave instead
   val waitingForText = isStreaming && message.content.isBlank() && message.errorMessage.isNullOrBlank()
+  val removeAnimations = isSystemRemoveAnimationsEnabled(context)
+  // Where the wave goes: the free space where her text will appear, measured relative to the orb
+  var orbTopLeft by remember { mutableStateOf<Offset?>(null) }
+  var waveSlotTopLeft by remember { mutableStateOf<Offset?>(null) }
+  val waveOffset =
+    if (waitingForText) {
+      val o = orbTopLeft
+      val w = waveSlotTopLeft
+      if (o != null && w != null) Offset(w.x - o.x, w.y - o.y) else null
+    } else null
 
   // Dec 5 (the "reply in progress" design): the whole reply, orb included, dissolves at the chat's edges
   Row(
@@ -4655,10 +4659,17 @@ internal fun AssistantMessageBubble(
     horizontalArrangement = Arrangement.Start,
     verticalAlignment = Alignment.Top,
   ) {
-    RiviaOrb(
-      state = orbState,
-      size = 28.dp,
-      modifier = Modifier.padding(top = 4.dp),
+    // Dec 5 (Jordan: "The orb thats currently there needs to be replaced by an orb made out of particles that are
+    // sparkling"): a small sphere of sparkling points; while she thinks it comes apart into the wave and comes back
+    RiviaParticleOrb(
+      thinking = waitingForText,
+      speaking = isSpeaking,
+      waveOffset = waveOffset,
+      removeAnimations = removeAnimations,
+      modifier =
+        Modifier.padding(top = 4.dp)
+          .onGloballyPositioned { orbTopLeft = it.positionInRoot() }
+          .testTag("rivia_particle_orb"),
     )
     Spacer(modifier = Modifier.width(12.dp))
 
@@ -4666,80 +4677,15 @@ internal fun AssistantMessageBubble(
       modifier = Modifier.weight(1f).widthIn(max = 640.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      // Soft tonal collapsible "Thinking" pill above the reply
-      if (message.thoughtSummary.isNotBlank()) {
-        Surface(
-          shape = RoundedCornerShape(14.dp),
-          color = RiviaSurface2,
-          border = BorderStroke(1.dp, RiviaBorder),
-          modifier =
-            Modifier.fillMaxWidth()
-              .clip(RoundedCornerShape(14.dp))
-              .clickable { thinkingExpanded = !thinkingExpanded },
-        ) {
-          Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-              ) {
-                StatusShape(status = StatusType.OK, size = 7.dp)
-                Text(
-                  text = "Thinking",
-                  style = MaterialTheme.typography.labelLarge,
-                  color = RiviaTextSecondary,
-                )
-              }
-              Icon(
-                imageVector =
-                  if (thinkingExpanded) Icons.Outlined.ExpandLess
-                  else Icons.Outlined.ExpandMore,
-                contentDescription =
-                  if (thinkingExpanded) "Collapse Thinking" else "Expand Thinking",
-                tint = RiviaIconDefault,
-                modifier = Modifier.size(18.dp),
-              )
-            }
-            AnimatedVisibility(visible = thinkingExpanded) {
-              Text(
-                text = message.thoughtSummary,
-                style = MaterialTheme.typography.bodySmall,
-                color = RiviaTextSecondary,
-                modifier = Modifier.padding(top = 4.dp),
-              )
-            }
-          }
-        }
-      }
+      // Dec 5 (Jordan: "Make sure to get rid of the amber pop ups and thinking box"): no "Thinking" box and no
+      // amber "Still working on it" pill; her orb's wave shows she's working, and her thinking is in Details.
 
-      // Background polling progress indicator
-      if (message.status.startsWith("polling")) {
-        Surface(
-          shape = RoundedCornerShape(12.dp),
-          color = RiviaSurface2,
-          border = BorderStroke(1.dp, RiviaBorder),
-        ) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-          ) {
-            StatusShape(status = StatusType.WARNING, size = 8.dp)
-            Text(
-              text = "Still working on it…",
-              style = MaterialTheme.typography.labelMedium,
-              fontFamily = ChivoMonoFontFamily,
-              color = RiviaWarningAmber,
-            )
-          }
-        }
+      // The space her orb's thinking wave fills until her words arrive (the design's 150 x 34 dp cloud)
+      if (waitingForText) {
+        Spacer(
+          modifier =
+            Modifier.size(150.dp, 34.dp).onGloballyPositioned { waveSlotTopLeft = it.positionInRoot() }
+        )
       }
 
       // Borderless full-width assistant markdown prose (never rendered when content is empty)
@@ -5057,6 +5003,13 @@ private fun MessageDetailsDialog(
         DetailMonoRow("Thought Tokens", message.thoughtTokens.toString())
         DetailMonoRow("Time to First Token", "${message.ttftMs} ms")
         DetailMonoRow("Total Time", "${message.totalTimeMs} ms")
+        // Dec 5: her thought summary lives here now, not in a box above her reply
+        if (message.thoughtSummary.isNotBlank()) {
+          HorizontalDivider(color = RiviaBorder)
+          Text("Her thinking", style = MaterialTheme.typography.labelMedium, color = RiviaTextSecondary)
+          Text(message.thoughtSummary, style = MaterialTheme.typography.bodySmall, color = RiviaTextPrimary)
+          HorizontalDivider(color = RiviaBorder)
+        }
         if (message.h7TrimmedFrom != null && message.h7TrimmedTo != null) {
           DetailMonoRow(
             "H7 Spoken Limit",
