@@ -177,6 +177,7 @@ object MoodLine {
 
   /** One plain sentence about the last Rivia reply, shown on the 1.6 row. */
   var lastStatus by mutableStateOf("No Rivia reply since the app opened.")
+    private set
 
   /**
    * Dec 5 (Rivia's idea, passed on by Jordan): her temperament for the particles, from the style the tablet chose for
@@ -203,7 +204,6 @@ object MoodLine {
     val scale = if (strength == null) 0.7f else (0.4f + 0.2f * strength).coerceIn(0.4f, 1f)
     return (base * scale).coerceIn(-1f, 1f)
   }
-    private set
 
   /**
    * The words Gemini gets, or "" for none. The tablet's words go in unchanged, between a fixed start and end.
