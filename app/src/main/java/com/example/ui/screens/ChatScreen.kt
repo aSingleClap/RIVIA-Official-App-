@@ -4601,15 +4601,25 @@ internal fun UserMessageBubble(
       val images = ImageStore.pathsOf(message.imagePaths)
       var viewing by remember(message.id) { mutableStateOf<String?>(null) }
       for (path in images) {
+        // its exact shape is known before it loads, so the chat doesn't jump when the picture appears
+        val px = remember(path) { ImageStore.pixelSize(path) }
+        val boxW = minOf(maxBubble, 260.dp)
+        val (w, h) =
+          if (px == null) boxW to 180.dp
+          else {
+            val ratio = px.first.toFloat() / px.second
+            val hAtFull = boxW / ratio
+            if (hAtFull <= 300.dp) boxW to hAtFull else (300.dp * ratio) to 300.dp
+          }
         AsyncImage(
           model = java.io.File(path),
           contentDescription = "Photo you showed Rivia",
-          contentScale = ContentScale.Fit,
+          contentScale = ContentScale.Crop,
           modifier =
-            Modifier.widthIn(max = minOf(maxBubble, 260.dp))
-              .heightIn(max = 300.dp)
+            Modifier.size(w, h)
               .dissolveAtEdges(seed = (message.id + path).hashCode())
               .clip(RoundedCornerShape(16.dp))
+              .background(RiviaSurface2)
               .combinedClickable(onClick = { viewing = path }, onLongClick = { menuOpen = true })
               .testTag("user_message_image"),
         )

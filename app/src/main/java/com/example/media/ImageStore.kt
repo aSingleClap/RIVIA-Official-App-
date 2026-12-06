@@ -67,6 +67,14 @@ object ImageStore {
     return out
   }
 
+  /** Width and height in pixels, read from the file's header only (cheap); null when it isn't a readable image. */
+  fun pixelSize(path: String): Pair<Int, Int>? =
+    runCatching {
+      val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+      android.graphics.BitmapFactory.decodeFile(path, o)
+      if (o.outWidth > 0 && o.outHeight > 0) o.outWidth to o.outHeight else null
+    }.getOrNull()
+
   /** A message keeps its images as one path per line ("" for none). */
   fun pathsOf(joined: String?): List<String> = joined.orEmpty().split('\n').map { it.trim() }.filter { it.isNotEmpty() }
 

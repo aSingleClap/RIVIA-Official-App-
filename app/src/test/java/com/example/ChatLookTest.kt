@@ -350,7 +350,16 @@ class ChatLookTest {
       }
     }
     rule.mainClock.advanceTimeBy(800)
+    // let Coil finish reading the photo off disk (its own threads), then draw
+    repeat(20) {
+      Thread.sleep(50)
+      org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+      rule.mainClock.advanceTimeByFrame()
+    }
     rule.onNodeWithTag("user_message_image", useUnmergedTree = true).assertExists()
+    val shown = rule.onNodeWithTag("user_message_image", useUnmergedTree = true).fetchSemanticsNode().size
+    org.junit.Assert.assertEquals("the photo keeps its shape (4:3) before and after it loads", 4f / 3f,
+      shown.width.toFloat() / shown.height, 0.02f)
     rule.onNodeWithTag("add_photo_button").assertExists()
     rule.onNodeWithTag("send_message_button").assertExists() // a photo alone can be sent
     save("11-photos-in-the-chat")
