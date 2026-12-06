@@ -294,6 +294,8 @@ class ChatLookTest {
     streaming = false
     rule.mainClock.advanceTimeBy(1500)
     save("9c-words-in")
-    rule.onNodeWithContentDescription("Copy reply").assertExists() // the icon row comes back once the words are in
+    // both replies have their icon row again once the words are in (and no Share anywhere)
+    rule.onAllNodesWithContentDescription("Copy reply").assertCountEquals(2)
+    rule.onAllNodesWithContentDescription("Share reply").assertCountEquals(0)
   }
 }
