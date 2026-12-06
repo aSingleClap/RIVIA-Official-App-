@@ -780,6 +780,37 @@ private fun RiviaBackupTab(
       }
     }
 
+    // Dec 6 (Jordan: "Let's give rivia the ability you see my screen and images")
+    item {
+      SettingsCardSection(title = "Show Rivia your screen") {
+        Text(
+          text =
+            "Add the Show Rivia tile to your quick settings. In any app, swipe down and tap it, then allow Android's " +
+              "prompt: Rivia opens with that screen in the message bar. It takes one picture, then stops.",
+          style = MaterialTheme.typography.bodySmall,
+          color = RiviaMutedText,
+        )
+        OutlinedButton(
+          onClick = {
+            com.example.capture.ShowRiviaTileService.askToAdd(context) { viewModel.showNotice(it) }
+          },
+          shape = RoundedCornerShape(14.dp),
+          border = BorderStroke(1.dp, RiviaBorder),
+          colors =
+            ButtonDefaults.outlinedButtonColors(
+              containerColor = RiviaSurface2,
+              contentColor = RiviaTextPrimary,
+            ),
+          modifier = Modifier.minimumInteractiveComponentSize().testTag("add_show_rivia_tile_button"),
+        ) {
+          Text(
+            if (com.example.capture.ShowRiviaTileService.canAskToAdd()) "Add the tile" else "How to add it",
+            color = RiviaTextPrimary,
+          )
+        }
+      }
+    }
+
     item {
       SettingsCardSection(
         title = "Back up chats",

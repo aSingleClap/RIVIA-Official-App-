@@ -90,7 +90,14 @@ class MainActivity : ComponentActivity() {
    * from another app goes straight into the message bar (copied into app storage first).
    */
   private fun takeSharedImages(intent: Intent?) {
-    if (intent == null || intent.type?.startsWith("image/") != true) return
+    if (intent == null) return
+    // Dec 6: "Show Rivia" (the quick-settings tile) captured the screen; it's already saved in app storage
+    if (intent.action == com.example.capture.ScreenCaptureActivity.ACTION_SHOW_RIVIA) {
+      intent.getStringExtra(com.example.capture.ScreenCaptureActivity.EXTRA_IMAGE_PATH)?.let { viewModel.addPendingImagePath(it) }
+      intent.removeExtra(com.example.capture.ScreenCaptureActivity.EXTRA_IMAGE_PATH)
+      return
+    }
+    if (intent.type?.startsWith("image/") != true) return
     val uris =
       when (intent.action) {
         Intent.ACTION_SEND ->
@@ -122,6 +129,16 @@ fun RiviaAppRoot(viewModel: RiviaViewModel) {
   val temperamentNow = MoodLine.temperament
   LaunchedEffect(temperamentNow) {
     particleController.temperament = temperamentNow
+  }
+  // Dec 6: a photo shared to Rivia or a "Show Rivia" screen capture waits in the chat's message bar, so open the chat
+  // if he was in Settings, Memory or another page (Live keeps going; the picture waits for typed chat)
+  val pendingImageCount by viewModel.pendingImages.collectAsStateWithLifecycle()
+  LaunchedEffect(pendingImageCount.size) {
+    if (pendingImageCount.isNotEmpty() &&
+      currentDestination != RiviaDestination.CHAT && currentDestination != RiviaDestination.LIVE_MODE
+    ) {
+      currentDestination = RiviaDestination.CHAT
+    }
   }
   val sphereVisibleOnDestination =
     currentDestination == RiviaDestination.CHAT || currentDestination == RiviaDestination.LIVE_MODE

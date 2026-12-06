@@ -2341,6 +2341,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
 
   /** Adds an image already saved in app storage (a screen capture). */
   fun addPendingImagePath(path: String) {
+    if (!ImageStore.isOurs(getApplication(), path) || path in _pendingImages.value) return
     _pendingImages.value = (_pendingImages.value + path).take(ImageStore.MAX_PER_MESSAGE)
   }
 

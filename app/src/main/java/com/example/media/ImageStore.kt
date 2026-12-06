@@ -26,6 +26,16 @@ object ImageStore {
 
   fun folder(context: Context): File = File(context.filesDir, "images").apply { mkdirs() }
 
+  /**
+   * True only for a .jpg Rivia saved in her own image folder. The "Show Rivia" hand-off arrives through MainActivity,
+   * which other apps can open too, so a path from an intent is checked here before it's read, sent or deleted.
+   */
+  fun isOurs(context: Context, path: String): Boolean =
+    runCatching {
+      val f = File(path).canonicalFile
+      f.parentFile == folder(context).canonicalFile && f.name.endsWith(".jpg") && f.isFile
+    }.getOrDefault(false)
+
   /** Copies the image at [uri] in, downsized; null when it can't be read as an image. */
   suspend fun import(context: Context, uri: Uri): File? =
     withContext(Dispatchers.IO) {
