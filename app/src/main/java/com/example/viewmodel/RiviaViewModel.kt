@@ -2877,7 +2877,6 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
     var currentOverrideInputSteps: JSONArray? = null
     var fnCallRound = 0
     var continueFnLoop = true
-    var pendingRadiusResizeFallbackText: String? = null
     val accumulatedRawSteps = JSONArray()
 
     try {
@@ -3115,52 +3114,6 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
                       showError("Exact alarm permission is off in system settings; leave-by alarm saved to Room.")
                     }
 
-                    // JOB-007 Step 2: After a change_schedule_setting or undo_schedule_change reply
-                    // that is ok and whose data.key ends in ".radius_m", pull app_places again right
-                    // away and re-register the geofences, and speak the reply's fallback_text.
-                    if (
-                      (fnCall.name == "change_schedule_setting" ||
-                        fnCall.name == "undo_schedule_change") &&
-                        outcome.value.optBoolean("ok", true)
-                    ) {
-                      val dataObj = outcome.value.optJSONObject("data")
-                      val dataKey = dataObj?.optString("key", "")?.trim().orEmpty()
-                      if (dataKey.endsWith(".radius_m")) {
-                        val fallbackText =
-                          outcome.value.optString("fallback_text", "").trim().ifBlank {
-                            outcome.value
-                              .optJSONObject("message")
-                              ?.optString("fallback_text", "")
-                              ?.trim()
-                              .orEmpty()
-                          }
-                        pendingRadiusResizeFallbackText = fallbackText.takeIf { it.isNotBlank() }
-
-                        viewModelScope.launch(Dispatchers.IO) {
-                          val appCtx = getApplication<Application>()
-                          val syncOutcome =
-                            ZoneLocationCoordinator.syncPlacesAndRegisterGeofences(
-                              context = appCtx,
-                              reason = fnCall.name,
-                            )
-                          _zoneSyncStatusText.value = keyRepository.redact(syncOutcome.summary)
-                        }
-
-                        if (
-                          fallbackText.isNotBlank() &&
-                            channel != RiviaChannel.LIVE_VOICE &&
-                            !(channel == RiviaChannel.TYPED_CHAT && settings.autoReadAloud)
-                        ) {
-                          viewModelScope.launch(Dispatchers.IO) {
-                            ZoneLocationCoordinator.speakFallbackTextAloud(
-                              context = getApplication(),
-                              fallbackText = fallbackText,
-                              messageIdPrefix = fnCall.name,
-                            )
-                          }
-                        }
-                      }
-                    }
                   }
 
                   val toolResultJsonString =
@@ -3210,16 +3163,6 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
                 fnCallRound++
                 continueFnLoop = true
                 return@sendTurn
-              }
-
-              if (
-                assistantMsg.content.isBlank() &&
-                  !pendingRadiusResizeFallbackText.isNullOrBlank()
-              ) {
-                val fb = pendingRadiusResizeFallbackText!!
-                assistantMsg = assistantMsg.copy(content = fb)
-                _streamingMessageOverlay.value = assistantMsg
-                onDeltaCallback?.invoke(fb)
               }
 
               val fullUntrimmedReply = assistantMsg.content
@@ -4279,10 +4222,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
           val names = allTools.map { it.name }
           val geminiExposed =
             allTools.filter {
-              it.name != "ask_bot" &&
-                it.name != "check_reply" &&
-                it.name != "post_reply" &&
-                !it.name.startsWith("app_") &&
+              !it.name.startsWith("app_") &&
                 it.description.isNotBlank() &&
                 it.inputSchemaJson.isNotBlank()
             }
@@ -4661,7 +4601,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
 
   /**
    * Ensures exposed tablet tool schemas (every tool from tools/list with a description and input schema,
-   * except ask_bot, check_reply, post_reply, and any tool whose name starts with app_) are cached in memory for the session.
+   * except any tool whose name starts with app_) are cached in memory for the session.
    */
   private suspend fun ensureTabletToolsLoaded(): List<TabletToolDef>? {
     val cached = _tabletToolsCache.value
@@ -4694,10 +4634,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
         )
         val filtered =
           allTools.filter {
-            it.name != "ask_bot" &&
-              it.name != "check_reply" &&
-              it.name != "post_reply" &&
-              !it.name.startsWith("app_") &&
+            !it.name.startsWith("app_") &&
               it.description.isNotBlank() &&
               it.inputSchemaJson.isNotBlank()
           }
