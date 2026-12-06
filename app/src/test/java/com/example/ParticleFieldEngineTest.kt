@@ -240,7 +240,8 @@ class ParticleFieldEngineTest {
       if (engine.detached[i] > 0.01f) midFlightCount++ else stillOnSphereCount++
     }
     assertTrue("Expected detached particles mid-sweep at ~240ms", midFlightCount > 50)
-    assertTrue("Expected un-departed particles still on sphere at ~240ms", stillOnSphereCount > 900)
+    // Dec 5: every particle now heads for the bar (outline or merge), so fewer are still waiting at ~240 ms
+    assertTrue("Expected un-departed particles still on sphere at ~240ms", stillOnSphereCount > 300)
 
     // Snapshot positions right before interrupting CHAT_BAR -> DICTATION_PANEL
     val preX = engine.currX.clone()
@@ -290,8 +291,8 @@ class ParticleFieldEngineTest {
     }
 
     // 2. Enter DICTATION_PANEL, let all 724 panel particles (600 edge + 60 scatter + 64 waveform)
-    // settle, then trigger CHAT_BAR_AFTER_DICTATION_ERROR and verify all 724 return to sphere
-    // while 460 disjoint particles form the Chat bar outline!
+    // settle, then trigger CHAT_BAR_AFTER_DICTATION_ERROR: 460 disjoint particles form the Chat bar
+    // outline and, since Dec 5, every other particle (the 724 included) merges into the bar and fades.
     engine.setMode(ParticleSceneMode.DICTATION_PANEL)
     repeat(75) { stepFrame(0.016f) }
 
@@ -313,33 +314,32 @@ class ParticleFieldEngineTest {
     }
     for (i in 0 until dictateTotal) {
       assertEquals(
-        "Former dictation panel particle $i must be released back to sphere on dictation error",
-        ParticleFieldEngine.TARGET_NONE,
+        "Former dictation panel particle $i must merge into the bar on dictation error (no sphere in chat)",
+        ParticleFieldEngine.TARGET_CHAT_MERGE,
         engine.targetKind[i],
       )
+    }
+    for (i in 0 until engine.count) {
+      assertTrue("No particle stays in the sphere in chat", engine.targetKind[i] != ParticleFieldEngine.TARGET_NONE)
     }
 
     // Step until settled on Chat end state
     repeat(80) { stepFrame(0.016f) }
     var settledChatOutlineCount = 0
+    var mergedCount = 0
     for (i in 0 until engine.count) {
-      if (i < dictateTotal) {
-        assertEquals(
-          "Released dictation particle $i must finish back on sphere",
-          0f,
-          engine.detached[i],
-          1e-3f,
-        )
-      }
+      assertEquals("Particle $i has landed on the bar", 1f, engine.detached[i], 1e-3f)
       if (engine.targetKind[i] == ParticleFieldEngine.TARGET_CHAT_OUTLINE) {
         settledChatOutlineCount++
-        assertEquals(1f, engine.detached[i], 1e-3f)
       } else {
-        assertEquals(0f, engine.detached[i], 1e-3f)
+        assertEquals(ParticleFieldEngine.TARGET_CHAT_MERGE, engine.targetKind[i])
+        assertEquals("Merged particle $i has faded into the bar", 0f, engine.currAlpha[i], 1e-3f)
+        mergedCount++
       }
     }
     assertEquals(460, settledChatOutlineCount)
-    assertEquals(0.12f, engine.sphereBrightness, 0.015f)
+    assertEquals(engine.count - 460, mergedCount)
+    assertEquals(0f, engine.sphereBrightness, 0.015f)
   }
 
   @Test
@@ -363,7 +363,7 @@ class ParticleFieldEngineTest {
     )
 
     assertEquals(0.75f, engine.sphereVisualScale, 1e-3f)
-    assertEquals(0.12f, engine.sphereBrightness, 1e-3f)
+    assertEquals(0f, engine.sphereBrightness, 1e-3f) // Dec 5: no sphere behind the chat
 
     val snapX = engine.currX.clone()
     val snapY = engine.currY.clone()
