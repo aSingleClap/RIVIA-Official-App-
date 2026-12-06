@@ -78,12 +78,12 @@ object RiviaNotificationLook {
       val (x, y, z) = p
       val front = ((z + 1.0) / 2.0).toFloat() // 0 back .. 1 front
       val sparkle = if ((i * 7919) % 11 == 0) 1.6f else 1f
-      val pr = s * (0.0040f + 0.0060f * front) * sparkle
+      val pr = s * (0.0030f + 0.0050f * front) * sparkle
       val alpha = (0.16f + 0.80f * front * front).coerceIn(0f, 1f)
       val px = cx + (x * radius).toFloat()
       val py = cy + (y * radius).toFloat()
-      dot.alpha = (alpha * 70).toInt()
-      c.drawCircle(px, py, pr * 2.6f, dot)
+      dot.alpha = (alpha * 38).toInt()
+      c.drawCircle(px, py, pr * 1.8f, dot)
       dot.alpha = (alpha * 255).toInt()
       c.drawCircle(px, py, pr, dot)
     }
