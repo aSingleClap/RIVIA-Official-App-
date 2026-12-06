@@ -240,8 +240,11 @@ class ParticleFieldEngineTest {
       if (engine.detached[i] > 0.01f) midFlightCount++ else stillOnSphereCount++
     }
     assertTrue("Expected detached particles mid-sweep at ~240ms", midFlightCount > 50)
-    // Dec 5: every particle now heads for the bar (outline or merge), so fewer are still waiting at ~240 ms
-    assertTrue("Expected un-departed particles still on sphere at ~240ms", stillOnSphereCount > 300)
+    // Dec 5 (scatter and gravitate): particles leave at random moments within ~220 ms and take 0.55-0.9 s each, so
+    // at ~240 ms the swarm is in the air: plenty have left, none has landed yet (no single-file sweep)
+    var landedCount = 0
+    for (i in 0 until engine.count) if (engine.detached[i] > 0.999f) landedCount++
+    assertEquals("Nothing has landed at ~240ms: they're scattering, not filing in one by one", 0, landedCount)
 
     // Snapshot positions right before interrupting CHAT_BAR -> DICTATION_PANEL
     val preX = engine.currX.clone()
@@ -292,7 +295,7 @@ class ParticleFieldEngineTest {
 
     // 2. Enter DICTATION_PANEL, let all 724 panel particles (600 edge + 60 scatter + 64 waveform)
     // settle, then trigger CHAT_BAR_AFTER_DICTATION_ERROR: 460 disjoint particles form the Chat bar
-    // outline and, since Dec 5, every other particle (the 724 included) merges into the bar and fades.
+    // outline and, since Dec 5, every other particle (the 724 included) gathers around it as a soft band.
     engine.setMode(ParticleSceneMode.DICTATION_PANEL)
     repeat(75) { stepFrame(0.016f) }
 
@@ -314,10 +317,11 @@ class ParticleFieldEngineTest {
     }
     for (i in 0 until dictateTotal) {
       assertEquals(
-        "Former dictation panel particle $i must merge into the bar on dictation error (no sphere in chat)",
-        ParticleFieldEngine.TARGET_CHAT_MERGE,
+        "Former dictation panel particle $i must gather on the bar on dictation error (no sphere in chat)",
+        ParticleFieldEngine.TARGET_CHAT_OUTLINE,
         engine.targetKind[i],
       )
+      assertTrue("...as part of its soft band", engine.isBand[i])
     }
     for (i in 0 until engine.count) {
       assertTrue("No particle stays in the sphere in chat", engine.targetKind[i] != ParticleFieldEngine.TARGET_NONE)
@@ -325,20 +329,23 @@ class ParticleFieldEngineTest {
 
     // Step until settled on Chat end state
     repeat(80) { stepFrame(0.016f) }
-    var settledChatOutlineCount = 0
-    var mergedCount = 0
+    var crispOutlineCount = 0
+    var bandCount = 0
+    var bandAlphaSum = 0f
     for (i in 0 until engine.count) {
       assertEquals("Particle $i has landed on the bar", 1f, engine.detached[i], 1e-3f)
-      if (engine.targetKind[i] == ParticleFieldEngine.TARGET_CHAT_OUTLINE) {
-        settledChatOutlineCount++
+      assertEquals(ParticleFieldEngine.TARGET_CHAT_OUTLINE, engine.targetKind[i])
+      if (engine.isBand[i]) {
+        bandCount++
+        bandAlphaSum += engine.currAlpha[i]
       } else {
-        assertEquals(ParticleFieldEngine.TARGET_CHAT_MERGE, engine.targetKind[i])
-        assertEquals("Merged particle $i has faded into the bar", 0f, engine.currAlpha[i], 1e-3f)
-        mergedCount++
+        crispOutlineCount++
       }
     }
-    assertEquals(460, settledChatOutlineCount)
-    assertEquals(engine.count - 460, mergedCount)
+    // the whole pool is on the bar: the crisp 460-point outline and every other particle glowing softly around it
+    assertEquals(460, crispOutlineCount)
+    assertEquals(engine.count - 460, bandCount)
+    assertTrue("The band is visible, not faded out", bandAlphaSum / bandCount > 0.02f)
     assertEquals(0f, engine.sphereBrightness, 0.015f)
   }
 

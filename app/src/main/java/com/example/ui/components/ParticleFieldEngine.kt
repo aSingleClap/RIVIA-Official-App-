@@ -168,6 +168,12 @@ fun generateRoundedRectOutlinePoints(
   return outXY
 }
 
+/** Slow start, quick middle, soft landing: a particle drifts off, is pulled in, then settles (Dec 5). */
+internal fun easeInOutCubic(t: Float): Float {
+  val c = t.coerceIn(0f, 1f)
+  return if (c < 0.5f) 4f * c * c * c else 1f - (-2f * c + 2f).let { it * it * it } / 2f
+}
+
 internal fun easeOutCubic(t: Float): Float {
   val clamped = t.coerceIn(0f, 1f)
   val inv = 1f - clamped
@@ -198,8 +204,6 @@ class ParticleFieldEngine(
     const val TARGET_DICTATE_SCATTER = 3
     const val TARGET_DICTATE_WAVEFORM = 4
     const val TARGET_DRAWER_OUTLINE = 5
-    /** Dec 5: a sphere particle the bar outline doesn't need flies into a spot on it and fades out as it lands. */
-    const val TARGET_CHAT_MERGE = 6
 
     private val TWO_PI = (2.0 * PI).toFloat()
     private val PI_F = PI.toFloat()
@@ -274,6 +278,19 @@ class ParticleFieldEngine(
   private val particleElapsed = FloatArray(count)
   private val particleDelay = FloatArray(count)
   private val particleDuration = FloatArray(count) { 0.3f }
+
+  // Dec 5 (Jordan: "the particals from the main rivia screen will stay the same amount just move around the screen to
+  // the ui elements that use particles ... they should scatter and gravitate towards the element, not wrap in a
+  // cohesive single file line like a rope"):
+  //   - every move bends through a random scatter point (ctrl), so particles burst outward, then are pulled in;
+  //   - each particle leaves at its own random moment and lands on a random spot, so a shape fills in everywhere at once;
+  //   - particles an element's outline doesn't need sit around it as a soft band (isBand, offset along the normal),
+  //     so the whole pool is always on whatever uses particles and nothing is left in a sphere behind it.
+  private val ctrlDxDp = FloatArray(count)
+  private val ctrlDyDp = FloatArray(count)
+  private val bandOffsetDp = FloatArray(count)
+  val isBand = BooleanArray(count)
+  private var modeSeed = 0
 
   // Cached outline lookup tables (recomputed only when measured Rect changes)
   private val chatOutlineXY = FloatArray((chatOutlineCount.coerceAtLeast(1)) * 2)
@@ -466,6 +483,16 @@ class ParticleFieldEngine(
     targetKind.fill(TARGET_NONE)
     targetSlot.fill(-1)
 
+    // Fresh scatter points for this move: each particle bends out 22-72 dp in its own direction on the way
+    modeSeed++
+    for (i in 0 until count) {
+      val ang = rnd(i, 1) * 2f * PI_F
+      val mag = 22f + rnd(i, 2) * 50f
+      ctrlDxDp[i] = cos(ang) * mag
+      ctrlDyDp[i] = sin(ang) * mag
+      isBand[i] = false
+    }
+
     when (newMode) {
       ParticleSceneMode.HOME,
       ParticleSceneMode.LIVE -> {
@@ -475,8 +502,7 @@ class ParticleFieldEngine(
       ParticleSceneMode.CHAT_BAR -> {
         val cCount = chatOutlineCount
         if (prevMode == ParticleSceneMode.DICTATION_PANEL && dictateOutlineCount >= cCount && cCount > 0) {
-          // Done from Dictation: slide 460 evenly spaced dictation-edge particles straight down
-          // into the corresponding perimeter positions on the 52 dp message bar outline!
+          // Done from Dictation: the panel's edge particles drop straight down onto the message bar outline
           for (m in 0 until cCount) {
             val idx = ((m * dictateOutlineCount) / cCount).coerceIn(0, count - 1)
             val u = m.toFloat() / cCount.toFloat()
@@ -486,89 +512,50 @@ class ParticleFieldEngine(
             particleDuration[idx] = 0.36f
           }
         } else {
-          // Sweep ~460 particles clockwise starting at top-left over ~700 ms
-          val denom = cCount.coerceAtLeast(1).toFloat()
-          for (m in 0 until cCount) {
-            val u = m.toFloat() / denom
-            targetKind[m] = TARGET_CHAT_OUTLINE
-            targetSlot[m] = m
-            particleDelay[m] = u * 0.44f
-            particleDuration[m] = 0.26f
-          }
+          for (m in 0 until cCount) assignGather(m, TARGET_CHAT_OUTLINE, scatterSlot(m, cCount))
         }
-        assignChatMerge()
+        assignBand(TARGET_CHAT_OUTLINE, cCount)
         assignReleaseTimingsForClearedParticles(prevTargetKind, prevTargetSlot)
       }
 
       ParticleSceneMode.CHAT_BAR_AFTER_DICTATION_ERROR -> {
-        // Dictation error: release ALL dictation panel particles [0 .. dictateTotal) back to the
-        // sphere while landing on the Chat end state using a disjoint slice of sphere particles!
+        // Dictation error: a disjoint slice of particles forms the Chat bar outline; every other particle, the panel's
+        // included, gathers around it as the soft band
         val dictateTotal = dictateOutlineCount + dictateScatterCount + dictateWaveformCount
         val cCount = chatOutlineCount
-        val denom = cCount.coerceAtLeast(1).toFloat()
         val canBeDisjoint = (dictateTotal + cCount) <= count
         val baseOffset = if (canBeDisjoint) dictateTotal else (count - cCount).coerceAtLeast(0)
-        for (m in 0 until cCount) {
-          val idx = (baseOffset + m) % count
-          val u = m.toFloat() / denom
-          targetKind[idx] = TARGET_CHAT_OUTLINE
-          targetSlot[idx] = m
-          particleDelay[idx] = u * 0.44f
-          particleDuration[idx] = 0.26f
-        }
-        assignChatMerge()
+        for (m in 0 until cCount) assignGather((baseOffset + m) % count, TARGET_CHAT_OUTLINE, scatterSlot(m, cCount))
+        assignBand(TARGET_CHAT_OUTLINE, cCount)
         assignReleaseTimingsForClearedParticles(prevTargetKind, prevTargetSlot)
       }
 
       ParticleSceneMode.DICTATION_PANEL -> {
-        // 1. ~600 clockwise edge outline particles over ~750 ms
+        // 1. the panel's edge outline
         val eCount = dictateOutlineCount
-        val eDenom = eCount.coerceAtLeast(1).toFloat()
-        for (m in 0 until eCount) {
-          val u = m.toFloat() / eDenom
-          targetKind[m] = TARGET_DICTATE_OUTLINE
-          targetSlot[m] = m
-          particleDelay[m] = u * 0.47f
-          particleDuration[m] = 0.28f
-        }
-        // 2. ~60 interior scatter particles at 30% brightness
-        val sStart = eCount
-        val sDenom = dictateScatterCount.coerceAtLeast(1).toFloat()
-        for (s in 0 until dictateScatterCount) {
-          val idx = sStart + s
+        for (m in 0 until eCount) assignGather(m, TARGET_DICTATE_OUTLINE, scatterSlot(m, eCount))
+        // 2. faint interior scatter
+        for (sIdx in 0 until dictateScatterCount) {
+          val idx = eCount + sIdx
           if (idx >= count) break
-          val u = s.toFloat() / sDenom
-          targetKind[idx] = TARGET_DICTATE_SCATTER
-          targetSlot[idx] = s
-          particleDelay[idx] = 0.12f + u * 0.35f
-          particleDuration[idx] = 0.28f
+          assignGather(idx, TARGET_DICTATE_SCATTER, sIdx)
         }
-        // 3. 64 horizontal voice-waveform particles across the panel
-        val wStart = sStart + dictateScatterCount
-        val wDenom = (dictateWaveformCount - 1).coerceAtLeast(1).toFloat()
+        // 3. the voice waveform across the panel
+        val wStart = eCount + dictateScatterCount
         for (w in 0 until dictateWaveformCount) {
           val idx = wStart + w
           if (idx >= count) break
-          val u = w.toFloat() / wDenom
-          targetKind[idx] = TARGET_DICTATE_WAVEFORM
-          targetSlot[idx] = w
-          particleDelay[idx] = 0.14f + u * 0.33f
-          particleDuration[idx] = 0.28f
+          assignGather(idx, TARGET_DICTATE_WAVEFORM, w)
         }
+        // 4. everything else: the soft band around the panel's edge
+        assignBand(TARGET_DICTATE_OUTLINE, eCount)
         assignReleaseTimingsForClearedParticles(prevTargetKind, prevTargetSlot)
       }
 
       ParticleSceneMode.DRAWER_OUTLINE -> {
-        // ~1,000 particles sweep clockwise around the drawer's rounded rectangle over ~750 ms
         val dCount = drawerOutlineCount
-        val dDenom = dCount.coerceAtLeast(1).toFloat()
-        for (m in 0 until dCount) {
-          val u = m.toFloat() / dDenom
-          targetKind[m] = TARGET_DRAWER_OUTLINE
-          targetSlot[m] = m
-          particleDelay[m] = u * 0.48f
-          particleDuration[m] = 0.27f
-        }
+        for (m in 0 until dCount) assignGather(m, TARGET_DRAWER_OUTLINE, scatterSlot(m, dCount))
+        assignBand(TARGET_DRAWER_OUTLINE, dCount)
         assignReleaseTimingsForClearedParticles(prevTargetKind, prevTargetSlot)
       }
     }
@@ -578,25 +565,67 @@ class ParticleFieldEngine(
     }
   }
 
-  /**
-   * Dec 5 (Jordan: "Get rid of the background orb when in chat all of the particles from that orb should be used for
-   * the transitions"): in the chat modes every particle the bar outline doesn't use streams into a spot on the outline,
-   * spread evenly around it, and fades out as it lands, a little after the outline sweep starts. Nothing stays in the
-   * sphere behind the chat; leaving the chat, the same particles stream back out of the bar and re-form the sphere.
-   */
-  private fun assignChatMerge() {
-    val cCount = chatOutlineCount.coerceAtLeast(1)
-    var remaining = 0
-    for (i in 0 until count) if (targetKind[i] == TARGET_NONE) remaining++
-    if (remaining == 0) return
+  /** Unit normal of an outline at slot [s] (from its neighbours); the band sits along it. */
+  private fun outlineNormalX(xy: FloatArray, n: Int, s: Int): Float {
+    if (n < 3) return 0f
+    val a = (s - 1 + n) % n
+    val b = (s + 1) % n
+    val tx = xy[b * 2] - xy[a * 2]
+    val ty = xy[b * 2 + 1] - xy[a * 2 + 1]
+    val len = sqrt(tx * tx + ty * ty)
+    return if (len < 1e-4f) 0f else ty / len
+  }
+
+  private fun outlineNormalY(xy: FloatArray, n: Int, s: Int): Float {
+    if (n < 3) return 0f
+    val a = (s - 1 + n) % n
+    val b = (s + 1) % n
+    val tx = xy[b * 2] - xy[a * 2]
+    val ty = xy[b * 2 + 1] - xy[a * 2 + 1]
+    val len = sqrt(tx * tx + ty * ty)
+    return if (len < 1e-4f) 0f else -tx / len
+  }
+
+  /** A deterministic 0..1 value per particle, move and purpose (no allocation, no java.util.Random). */
+  private fun rnd(i: Int, salt: Int): Float {
+    var h = i * -0x61c88647 + modeSeed * 0x27d4eb2d + salt * 0x165667b1
+    h = h xor (h ushr 15)
+    h *= 0x2c1b3c6d
+    h = h xor (h ushr 12)
+    h *= 0x297a2d39
+    h = h xor (h ushr 15)
+    return (h ushr 8).toFloat() / 16777216f
+  }
+
+  /** Spreads consecutive particles across the whole outline (a coprime stride), so it fills in everywhere at once. */
+  private fun scatterSlot(m: Int, slots: Int): Int {
+    if (slots <= 1) return 0
+    var stride = 7919
+    while (gcd(stride, slots) != 1) stride += 2
+    return ((m.toLong() * stride + modeSeed * 31L) % slots).toInt()
+  }
+
+  /** Particle [i] gathers onto [kind] at [slot]: leaves at its own random moment and takes its own time. */
+  private fun assignGather(i: Int, kind: Int, slot: Int) {
+    targetKind[i] = kind
+    targetSlot[i] = slot
+    particleDelay[i] = rnd(i, 3) * 0.22f
+    particleDuration[i] = 0.55f + rnd(i, 4) * 0.35f
+  }
+
+  /** Every particle still without a target joins [kind]'s outline as the soft band (1.5-5 dp off it, either side). */
+  private fun assignBand(kind: Int, slots: Int) {
+    if (slots <= 0) return
     var k = 0
     for (i in 0 until count) {
       if (targetKind[i] != TARGET_NONE) continue
-      val u = k.toFloat() / remaining.toFloat()
-      targetKind[i] = TARGET_CHAT_MERGE
-      targetSlot[i] = ((k.toLong() * cCount) / remaining).toInt().coerceIn(0, cCount - 1)
-      particleDelay[i] = 0.10f + u * 0.50f
-      particleDuration[i] = 0.34f
+      targetKind[i] = kind
+      targetSlot[i] = scatterSlot(k + 101, slots)
+      isBand[i] = true
+      val side = if (rnd(i, 7) < 0.5f) -1f else 1f
+      bandOffsetDp[i] = side * (1.5f + rnd(i, 8) * 3.5f)
+      particleDelay[i] = rnd(i, 9) * 0.20f
+      particleDuration[i] = 0.60f + rnd(i, 10) * 0.30f
       k++
     }
   }
@@ -604,9 +633,8 @@ class ParticleFieldEngine(
   private fun assignReleaseTimings(prevKind: IntArray, prevSlot: IntArray) {
     for (i in 0 until count) {
       if (startDetached[i] > 0.001f) {
-        val norm = normalizedSlotForRelease(prevKind[i], prevSlot[i], i)
-        particleDelay[i] = (1f - norm) * 0.14f
-        particleDuration[i] = 0.38f
+        particleDelay[i] = rnd(i, 5) * 0.18f
+        particleDuration[i] = 0.55f + rnd(i, 6) * 0.30f
       } else {
         particleDelay[i] = 0f
         particleDuration[i] = 0.01f
@@ -618,9 +646,8 @@ class ParticleFieldEngine(
     for (i in 0 until count) {
       if (targetKind[i] == TARGET_NONE) {
         if (startDetached[i] > 0.001f) {
-          val norm = normalizedSlotForRelease(prevKind[i], prevSlot[i], i)
-          particleDelay[i] = (1f - norm) * 0.14f
-          particleDuration[i] = 0.38f
+          particleDelay[i] = rnd(i, 5) * 0.18f
+          particleDuration[i] = 0.55f + rnd(i, 6) * 0.30f
         } else {
           particleDelay[i] = 0f
           particleDuration[i] = 0.01f
@@ -633,7 +660,7 @@ class ParticleFieldEngine(
     if (slot < 0) return (fallbackIdx.toFloat() / count.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
     val denom =
       when (kind) {
-        TARGET_CHAT_OUTLINE, TARGET_CHAT_MERGE -> chatOutlineCount
+        TARGET_CHAT_OUTLINE -> chatOutlineCount
         TARGET_DICTATE_OUTLINE -> dictateOutlineCount
         TARGET_DICTATE_SCATTER -> dictateScatterCount
         TARGET_DICTATE_WAVEFORM -> dictateWaveformCount
@@ -650,7 +677,7 @@ class ParticleFieldEngine(
       ParticleSceneMode.CHAT_BAR,
       ParticleSceneMode.CHAT_BAR_AFTER_DICTATION_ERROR ->
         floatArrayOf(-110f, 0.75f, 0.0f, 1.0f) // Dec 5: no sphere behind the chat (its particles are in the bar)
-      ParticleSceneMode.DICTATION_PANEL -> floatArrayOf(-110f, 0.75f, 0.22f, 0.85f)
+      ParticleSceneMode.DICTATION_PANEL -> floatArrayOf(-110f, 0.75f, 0.0f, 0.85f) // Dec 5: all particles on the panel
       ParticleSceneMode.LIVE -> floatArrayOf(-50f, 1.05f, 1.00f, 0.0f)
       ParticleSceneMode.DRAWER_OUTLINE -> targetSphereParamsForMode(underlyingModeBeforeDrawer)
     }
@@ -1034,9 +1061,13 @@ class ParticleFieldEngine(
           val p =
             ((particleElapsed[i] - particleDelay[i]) / particleDuration[i].coerceAtLeast(1e-4f))
               .coerceIn(0f, 1f)
-          val e = easeOutCubic(p)
-          currX[i] = startX[i] + (sphereSx - startX[i]) * e
-          currY[i] = startY[i] + (sphereSy - startY[i]) * e
+          val e = easeInOutCubic(p)
+          // Dec 5: back to the sphere through its own scatter point, not in a line
+          val cx = startX[i] + ctrlDxDp[i] * safePxPerDp
+          val cy = startY[i] + ctrlDyDp[i] * safePxPerDp
+          val om = 1f - e
+          currX[i] = om * om * startX[i] + 2f * om * e * cx + e * e * sphereSx
+          currY[i] = om * om * startY[i] + 2f * om * e * cy + e * e * sphereSy
           currRadiusPx[i] = startRadiusPx[i] + (sphereRPx - startRadiusPx[i]) * e
           currAlpha[i] = (startAlpha[i] + (rawSphereAlpha - startAlpha[i]) * e).coerceIn(0f, 1f)
           detached[i] = if (p >= 1f) 0f else startDetached[i] * (1f - e)
@@ -1052,24 +1083,26 @@ class ParticleFieldEngine(
             val s = slot.coerceIn(0, (chatOutlineCount - 1).coerceAtLeast(0))
             destX = chatOutlineXY[s * 2]
             destY = chatOutlineXY[s * 2 + 1]
-            // Faint twinkling border on the message bar
-            destAlpha = (frontBaseOpacity[i] * twinkleFactor * 0.58f).coerceIn(0f, 1f)
-            destRadius = radiusDp[i] * safePxPerDp * 0.95f
-          }
-          TARGET_CHAT_MERGE -> {
-            val s = slot.coerceIn(0, (chatOutlineCount - 1).coerceAtLeast(0))
-            destX = chatOutlineXY[s * 2]
-            destY = chatOutlineXY[s * 2 + 1]
-            // Fades out as it reaches the bar: it joins the outline rather than adding to it
-            destAlpha = 0f
-            destRadius = radiusDp[i] * safePxPerDp * 0.8f
+            // Faint twinkling border on the message bar; the band glows softly around it
+            destAlpha = (frontBaseOpacity[i] * twinkleFactor * (if (isBand[i]) 0.20f else 0.58f)).coerceIn(0f, 1f)
+            destRadius = radiusDp[i] * safePxPerDp * (if (isBand[i]) 0.85f else 0.95f)
+            if (isBand[i]) {
+              val off = bandOffsetDp[i] * safePxPerDp
+              destX += outlineNormalX(chatOutlineXY, chatOutlineCount, s) * off
+              destY += outlineNormalY(chatOutlineXY, chatOutlineCount, s) * off
+            }
           }
           TARGET_DICTATE_OUTLINE -> {
             val s = slot.coerceIn(0, (dictateOutlineCount - 1).coerceAtLeast(0))
             destX = dictateOutlineXY[s * 2]
             destY = dictateOutlineXY[s * 2 + 1]
-            destAlpha = (frontBaseOpacity[i] * twinkleFactor * 0.72f).coerceIn(0f, 1f)
-            destRadius = radiusDp[i] * safePxPerDp
+            destAlpha = (frontBaseOpacity[i] * twinkleFactor * (if (isBand[i]) 0.25f else 0.72f)).coerceIn(0f, 1f)
+            destRadius = radiusDp[i] * safePxPerDp * (if (isBand[i]) 0.85f else 1f)
+            if (isBand[i]) {
+              val off = bandOffsetDp[i] * safePxPerDp
+              destX += outlineNormalX(dictateOutlineXY, dictateOutlineCount, s) * off
+              destY += outlineNormalY(dictateOutlineXY, dictateOutlineCount, s) * off
+            }
           }
           TARGET_DICTATE_SCATTER -> {
             val s = slot.coerceIn(0, (dictateScatterCount - 1).coerceAtLeast(0))
@@ -1108,8 +1141,13 @@ class ParticleFieldEngine(
             val s = slot.coerceIn(0, (drawerOutlineCount - 1).coerceAtLeast(0))
             destX = drawerOutlineXY[s * 2]
             destY = drawerOutlineXY[s * 2 + 1]
-            destAlpha = (frontBaseOpacity[i] * twinkleFactor).coerceIn(0f, 1f)
-            destRadius = radiusDp[i] * safePxPerDp
+            destAlpha = (frontBaseOpacity[i] * twinkleFactor * (if (isBand[i]) 0.30f else 1f)).coerceIn(0f, 1f)
+            destRadius = radiusDp[i] * safePxPerDp * (if (isBand[i]) 0.85f else 1f)
+            if (isBand[i]) {
+              val off = bandOffsetDp[i] * safePxPerDp
+              destX += outlineNormalX(drawerOutlineXY, drawerOutlineCount, s) * off
+              destY += outlineNormalY(drawerOutlineXY, drawerOutlineCount, s) * off
+            }
           }
         }
 
@@ -1133,13 +1171,17 @@ class ParticleFieldEngine(
           val p =
             ((particleElapsed[i] - particleDelay[i]) / particleDuration[i].coerceAtLeast(1e-4f))
               .coerceIn(0f, 1f)
-          val e = easeOutCubic(p)
+          val e = easeInOutCubic(p)
           val originX = if (wasDetachedOnRetarget[i]) startX[i] else sphereSx
           val originY = if (wasDetachedOnRetarget[i]) startY[i] else sphereSy
           val originR = if (wasDetachedOnRetarget[i]) startRadiusPx[i] else sphereRPx
           val originA = if (wasDetachedOnRetarget[i]) startAlpha[i] else rawSphereAlpha
-          currX[i] = originX + (destX - originX) * e
-          currY[i] = originY + (destY - originY) * e
+          // Dec 5: scatter out through this particle's own point, then gravitate onto the element
+          val cx = originX + ctrlDxDp[i] * safePxPerDp
+          val cy = originY + ctrlDyDp[i] * safePxPerDp
+          val om = 1f - e
+          currX[i] = om * om * originX + 2f * om * e * cx + e * e * destX
+          currY[i] = om * om * originY + 2f * om * e * cy + e * e * destY
           currRadiusPx[i] = originR + (destRadius - originR) * e
           currAlpha[i] = (originA + (destAlpha - originA) * e).coerceIn(0f, 1f)
           detached[i] = startDetached[i] + (1f - startDetached[i]) * e

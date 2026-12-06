@@ -38,6 +38,7 @@ import com.example.ui.screens.UserMessageBubble
 import com.example.ui.theme.AppUiMode
 import com.example.ui.theme.RiviaTheme
 import java.io.File
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -227,5 +228,48 @@ class ChatLookTest {
     save("6-orb-coming-apart")
     rule.mainClock.advanceTimeBy(1200)
     save("7-orb-as-the-wave")
+  }
+
+  /** Dec 5: the home sphere gathering onto the message bar, drawn at five moments side by side (scatter, not rope). */
+  @Test
+  fun sphereGathersOntoTheBar_scatterNotRope() {
+    val engine = com.example.ui.components.ParticleFieldEngine(count = 1350)
+    val viewport = com.example.ui.components.ViewportScale.fromPaneDp(390f, 844f)
+    val w = 390f
+    val h = 844f
+    val bar = com.example.ui.components.SimpleRectPx(left = 8f, top = 844f - 88f, width = 312f, height = 52f, cornerRadius = 26f)
+    fun stepFor(seconds: Float) {
+      var t = 0f
+      while (t < seconds - 1e-4f) {
+        engine.step(dtSec = 0.016f, canvasWidthPx = w, canvasHeightPx = h, pxPerDp = 1f, viewportScale = viewport,
+          slotCenterXPx = w * 0.5f, slotCenterYPx = h * 0.44f, chatBarRect = bar)
+        t += 0.016f
+      }
+    }
+    stepFor(0.05f)
+    engine.setMode(com.example.ui.components.ParticleSceneMode.CHAT_BAR)
+    val moments = listOf(0f, 0.25f, 0.45f, 0.65f, 1.30f)
+    val strip = Bitmap.createBitmap((w * moments.size).toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(strip)
+    canvas.drawColor(android.graphics.Color.BLACK)
+    val paint = android.graphics.Paint().apply { isAntiAlias = true; color = android.graphics.Color.WHITE }
+    var elapsed = 0f
+    moments.forEachIndexed { k, at ->
+      stepFor(at - elapsed)
+      elapsed = at
+      for (i in 0 until engine.count) {
+        paint.alpha = (engine.currAlpha[i].coerceIn(0f, 1f) * 255).toInt()
+        canvas.drawCircle(k * w + engine.currX[i], engine.currY[i], engine.currRadiusPx[i].coerceAtLeast(0.6f), paint)
+      }
+      paint.alpha = 90
+      canvas.drawLine((k + 1) * w - 1f, 0f, (k + 1) * w - 1f, h, paint)
+    }
+    try {
+      val dir = File(System.getProperty("user.dir"), "build/rivia-screens").apply { mkdirs() }
+      File(dir, "8-gather-onto-bar-0-25-45-65-130ms.png").outputStream().use { strip.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    } catch (e: Throwable) {
+      println("ChatLookTest: couldn't save the gather strip (${e.javaClass.simpleName})")
+    }
+    for (i in 0 until engine.count) assertTrue("particle $i is on the bar", engine.detached[i] > 0.999f)
   }
 }
