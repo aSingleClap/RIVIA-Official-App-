@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -20,11 +22,14 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import com.example.data.MessageEntity
 import com.example.ui.components.ChatEdgeZones
 import com.example.ui.components.LocalChatEdgeZones
+import com.example.ui.components.RiviaParticleOrb
+import androidx.compose.ui.geometry.Offset
 import com.example.ui.screens.AssistantMessageBubble
 import com.example.ui.screens.ChatComposerBar
 import com.example.ui.screens.UserMessageBubble
@@ -116,7 +121,8 @@ class ChatLookTest {
   fun replyOnItsWay_keepsTheOrb_andStopButton() {
     rule.mainClock.autoAdvance = false
     rule.setContent { Screen { Conversation(msg("a2", "assistant", "", status = "streaming"), streaming = true) } }
-    rule.mainClock.advanceTimeBy(700)
+    rule.mainClock.advanceTimeBy(1800) // the orb's points have flown into the thinking wave
+    rule.onNodeWithContentDescription("Rivia is working on a reply").assertExists()
     rule.onNodeWithTag("stop_streaming_button").assertExists()
     rule.onNodeWithTag("dictate_mic_button").assertExists()
     rule.onAllNodesWithContentDescription("Reply details").assertCountEquals(1) // only the finished reply has a row
@@ -186,5 +192,32 @@ class ChatLookTest {
     }
     rule.mainClock.advanceTimeBy(300)
     save("4-dissolving-at-the-top")
+  }
+
+  @Test
+  fun particleOrb_closeUp_andComingApart() {
+    rule.mainClock.autoAdvance = false
+    var thinking by androidx.compose.runtime.mutableStateOf(false)
+    rule.setContent {
+      val density = LocalDensity.current
+      Screen {
+        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(48.dp)) {
+          // idle, big enough to see the sparkle
+          RiviaParticleOrb(thinking = false, speaking = false, waveOffset = null, size = 200.dp)
+          // the real 28 dp orb, its wave 40 dp to the right
+          RiviaParticleOrb(
+            thinking = thinking, speaking = false, size = 28.dp,
+            waveOffset = with(density) { Offset(40.dp.toPx(), -3.dp.toPx()) },
+          )
+        }
+      }
+    }
+    rule.mainClock.advanceTimeBy(1200)
+    save("5-orb-close-up")
+    thinking = true
+    rule.mainClock.advanceTimeBy(450)
+    save("6-orb-coming-apart")
+    rule.mainClock.advanceTimeBy(1200)
+    save("7-orb-as-the-wave")
   }
 }

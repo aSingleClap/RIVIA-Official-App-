@@ -193,6 +193,7 @@ import com.example.ui.components.ParticleSceneMode
 import com.example.ui.components.RiviaHomeParticleSphere
 import com.example.ui.components.RiviaOrb
 import com.example.ui.components.RiviaParticleFieldController
+import com.example.ui.components.RiviaParticleOrb
 import com.example.ui.components.RiviaSharedSphereSlot
 import com.example.ui.components.SimpleRectPx
 import com.example.ui.components.StatusShape
@@ -4640,14 +4641,18 @@ internal fun AssistantMessageBubble(
   val context = LocalContext.current
   var thinkingExpanded by rememberSaveable(message.id) { mutableStateOf(false) }
 
-  val orbState =
-    when {
-      isSpeaking -> OrbState.SPEAKING
-      isStreaming -> OrbState.THINKING
-      else -> OrbState.IDLE
-    }
-  // Dec 5: no icon row under a reply that has no words yet (the orb's thinking state says she's on it)
+  // Dec 5: no icon row under a reply that has no words yet; her orb comes apart into the thinking wave instead
   val waitingForText = isStreaming && message.content.isBlank() && message.errorMessage.isNullOrBlank()
+  val removeAnimations = isSystemRemoveAnimationsEnabled(context)
+  // Where the wave goes: the free space where her text will appear, measured relative to the orb
+  var orbTopLeft by remember { mutableStateOf<Offset?>(null) }
+  var waveSlotTopLeft by remember { mutableStateOf<Offset?>(null) }
+  val waveOffset =
+    if (waitingForText) {
+      val o = orbTopLeft
+      val w = waveSlotTopLeft
+      if (o != null && w != null) Offset(w.x - o.x, w.y - o.y) else null
+    } else null
 
   // Dec 5 (the "reply in progress" design): the whole reply, orb included, dissolves at the chat's edges
   Row(
@@ -4655,10 +4660,17 @@ internal fun AssistantMessageBubble(
     horizontalArrangement = Arrangement.Start,
     verticalAlignment = Alignment.Top,
   ) {
-    RiviaOrb(
-      state = orbState,
-      size = 28.dp,
-      modifier = Modifier.padding(top = 4.dp),
+    // Dec 5 (Jordan: "The orb thats currently there needs to be replaced by an orb made out of particles that are
+    // sparkling"): a small sphere of sparkling points; while she thinks it comes apart into the wave and comes back
+    RiviaParticleOrb(
+      thinking = waitingForText,
+      speaking = isSpeaking,
+      waveOffset = waveOffset,
+      removeAnimations = removeAnimations,
+      modifier =
+        Modifier.padding(top = 4.dp)
+          .onGloballyPositioned { orbTopLeft = it.positionInRoot() }
+          .testTag("rivia_particle_orb"),
     )
     Spacer(modifier = Modifier.width(12.dp))
 
@@ -4740,6 +4752,14 @@ internal fun AssistantMessageBubble(
             )
           }
         }
+      }
+
+      // The space her orb's thinking wave fills until her words arrive (the design's 150 x 34 dp cloud)
+      if (waitingForText) {
+        Spacer(
+          modifier =
+            Modifier.size(150.dp, 34.dp).onGloballyPositioned { waveSlotTopLeft = it.positionInRoot() }
+        )
       }
 
       // Borderless full-width assistant markdown prose (never rendered when content is empty)
