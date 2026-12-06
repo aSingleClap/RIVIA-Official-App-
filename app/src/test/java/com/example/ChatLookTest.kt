@@ -38,6 +38,7 @@ import com.example.ui.screens.UserMessageBubble
 import com.example.ui.theme.AppUiMode
 import com.example.ui.theme.RiviaTheme
 import java.io.File
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
