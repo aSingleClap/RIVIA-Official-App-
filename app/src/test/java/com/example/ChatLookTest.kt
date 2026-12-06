@@ -272,4 +272,28 @@ class ChatLookTest {
     }
     for (i in 0 until engine.count) assertTrue("particle $i is on the bar", engine.detached[i] > 0.999f)
   }
+
+  /** Dec 5: her words wait for the orb's points to settle back into the sphere, then fade in from the top down. */
+  @Test
+  fun replyFadesInTopToBottom_afterTheOrbSettles() {
+    rule.mainClock.autoAdvance = false
+    var last by androidx.compose.runtime.mutableStateOf(msg("a2", "assistant", "", status = "streaming"))
+    var streaming by androidx.compose.runtime.mutableStateOf(true)
+    rule.setContent { Screen { Conversation(last, streaming = streaming) } }
+    rule.mainClock.advanceTimeBy(1800) // the orb is the wave
+    last = msg(
+      "a2", "assistant",
+      "Done. Leave the farm by 13:50 and you'll make the gym on time. I moved the gym to after your shift so the " +
+        "morning stays easy, and I left a note to pack your work shoes the night before.",
+      status = "streaming",
+    )
+    rule.mainClock.advanceTimeBy(400)
+    save("9a-words-held-while-the-orb-returns")
+    rule.mainClock.advanceTimeBy(900)
+    save("9b-orb-settled-words-fading-in")
+    streaming = false
+    rule.mainClock.advanceTimeBy(1500)
+    save("9c-words-in")
+    rule.onNodeWithContentDescription("Copy reply").assertExists() // the icon row comes back once the words are in
+  }
 }

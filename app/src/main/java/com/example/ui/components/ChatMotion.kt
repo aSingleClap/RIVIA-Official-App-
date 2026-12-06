@@ -255,6 +255,8 @@ fun RiviaParticleOrb(
   modifier: Modifier = Modifier,
   size: Dp = 28.dp,
   removeAnimations: Boolean = false,
+  /** Dec 5: true once every point is back at rest in the sphere (false while any is out in the wave or flying). */
+  onResting: (Boolean) -> Unit = {},
 ) {
   val points = remember { orbPoints() }
   // Dec 5: her mood sets the orb's pace (energy), glow (good or bad) and how firmly it holds (sure of herself)
@@ -294,6 +296,8 @@ fun RiviaParticleOrb(
         ),
       label = "orb apart",
     )
+  val resting by remember { androidx.compose.runtime.derivedStateOf { apart <= 0.001f } }
+  androidx.compose.runtime.LaunchedEffect(resting) { onResting(resting) }
   val label = if (thinking) "Rivia is working on a reply" else "Rivia"
   Canvas(
     modifier.size(size).semantics {
@@ -356,3 +360,27 @@ fun RiviaParticleOrb(
     }
   }
 }
+
+/**
+ * Dec 5 (Jordan: "Id also like for text to appear by fading in from top to bottom when the particles reach the resting
+ * point on the sphere"): shows its content from the top down as [progress] goes 0 to 1, under a soft 48 dp edge.
+ * At 0 nothing shows; at 1 it draws normally (no extra layer).
+ */
+fun Modifier.revealTopToBottom(progress: () -> Float): Modifier =
+  this.drawWithContent {
+    val p = progress()
+    if (p >= 1f) {
+      drawContent()
+      return@drawWithContent
+    }
+    val band = 48.dp.toPx()
+    val edge = p.coerceIn(0f, 1f) * (size.height + band)
+    val canvas = drawContext.canvas
+    canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint())
+    drawContent()
+    drawRect(
+      brush = Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = edge - band, endY = edge),
+      blendMode = BlendMode.DstIn,
+    )
+    canvas.restore()
+  }

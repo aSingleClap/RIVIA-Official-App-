@@ -202,6 +202,7 @@ import com.example.ui.components.StatusType
 import com.example.ui.components.ViewportScale
 import com.example.ui.components.copyToClipboard
 import com.example.ui.components.dissolveAtEdges
+import com.example.ui.components.revealTopToBottom
 import com.example.ui.components.isSystemRemoveAnimationsEnabled
 import com.example.ui.theme.AppUiMode
 import com.example.ui.theme.ChivoFontFamily
@@ -4653,6 +4654,20 @@ internal fun AssistantMessageBubble(
       val w = waveSlotTopLeft
       if (o != null && w != null) Offset(w.x - o.x, w.y - o.y) else null
     } else null
+  // Dec 5 (Jordan: "Id also like for text to appear by fading in from top to bottom when the particles reach the
+  // resting point on the sphere"): a reply that was on its way holds its words until her orb's points are back at
+  // rest, then fades them in from the top down. Replies already there (history, scrolling back) just show.
+  var revealArmed by remember(message.id) { mutableStateOf(waitingForText) }
+  LaunchedEffect(waitingForText) { if (waitingForText) revealArmed = true }
+  var orbResting by remember { mutableStateOf(true) }
+  val reveal = remember(message.id) { Animatable(if (waitingForText) 0f else 1f) }
+  val hasWords = message.content.isNotBlank() || !message.errorMessage.isNullOrBlank()
+  LaunchedEffect(revealArmed, hasWords, orbResting) {
+    if (revealArmed && hasWords && orbResting && reveal.value < 1f) {
+      reveal.animateTo(1f, tween(durationMillis = if (removeAnimations) 0 else 900))
+    }
+  }
+  val revealDone = !revealArmed || reveal.value >= 1f
 
   // Dec 5 (the "reply in progress" design): the whole reply, orb included, dissolves at the chat's edges
   Row(
@@ -4667,6 +4682,7 @@ internal fun AssistantMessageBubble(
       speaking = isSpeaking,
       waveOffset = waveOffset,
       removeAnimations = removeAnimations,
+      onResting = { orbResting = it },
       modifier =
         Modifier.padding(top = 4.dp)
           .onGloballyPositioned { orbTopLeft = it.positionInRoot() }
@@ -4693,7 +4709,7 @@ internal fun AssistantMessageBubble(
       if (message.content.isNotBlank()) {
         MarkdownText(
           rawText = message.content,
-          modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+          modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).revealTopToBottom { reveal.value },
         )
       }
 
@@ -4708,12 +4724,13 @@ internal fun AssistantMessageBubble(
           modifier =
             Modifier.fillMaxWidth()
               .padding(vertical = 2.dp)
+              .revealTopToBottom { reveal.value }
               .testTag(if (isH9NoReplyNotice) "h9_no_reply_notice" else "error_message_text"),
         )
       }
 
-      // Quiet action row below Rivia's reply
-      if (!waitingForText) Row(
+      // Quiet action row below Rivia's reply (after her words have faded in)
+      if (!waitingForText && revealDone) Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
       ) {
@@ -4760,28 +4777,6 @@ internal fun AssistantMessageBubble(
           Icon(
             imageVector = Icons.Outlined.ContentCopy,
             contentDescription = "Copy reply",
-            tint = RiviaIconDefault,
-            modifier = Modifier.size(16.dp),
-          )
-        }
-
-        IconButton(
-          onClick = {
-            val sendIntent =
-              Intent(Intent.ACTION_SEND).apply {
-                putExtra(
-                  Intent.EXTRA_TEXT,
-                  TextAudioTagProcessor.stripAudioTagsForScreen(message.content),
-                )
-                type = "text/plain"
-              }
-            context.startActivity(Intent.createChooser(sendIntent, "Share Rivia's reply"))
-          },
-          modifier = Modifier.size(38.dp).minimumInteractiveComponentSize(),
-        ) {
-          Icon(
-            imageVector = Icons.Outlined.Share,
-            contentDescription = "Share reply",
             tint = RiviaIconDefault,
             modifier = Modifier.size(16.dp),
           )
