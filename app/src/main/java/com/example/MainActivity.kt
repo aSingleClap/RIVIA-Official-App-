@@ -1,6 +1,9 @@
 package com.example
 
 import android.os.Bundle
+import androidx.core.content.IntentCompat
+import android.net.Uri
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -57,6 +60,7 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    if (savedInstanceState == null) takeSharedImages(intent)
     enableEdgeToEdge(
       statusBarStyle = SystemBarStyle.dark(0xFF0A0E0D.toInt()),
       navigationBarStyle = SystemBarStyle.dark(0xFF0A0E0D.toInt()),
@@ -73,6 +77,29 @@ class MainActivity : ComponentActivity() {
         }
       }
     }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    takeSharedImages(intent)
+  }
+
+  /**
+   * Dec 6 (Jordan: "Let's give rivia the ability you see my screen and images"): a photo or screenshot shared to Rivia
+   * from another app goes straight into the message bar (copied into app storage first).
+   */
+  private fun takeSharedImages(intent: Intent?) {
+    if (intent == null || intent.type?.startsWith("image/") != true) return
+    val uris =
+      when (intent.action) {
+        Intent.ACTION_SEND ->
+          listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+        Intent.ACTION_SEND_MULTIPLE ->
+          IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+        else -> emptyList()
+      }
+    if (uris.isNotEmpty()) viewModel.addPendingImages(uris)
   }
 
   override fun onResume() {

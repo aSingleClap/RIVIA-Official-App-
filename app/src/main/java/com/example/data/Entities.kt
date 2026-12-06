@@ -65,6 +65,11 @@ data class MessageEntity(
    * tight, from the style the tablet chose for it; null for replies from before (their orb shows neutral).
    */
   val temperament: Float? = null,
+  /**
+   * Dec 6 (Jordan: "Let's give rivia the ability you see my screen and images"): photos or screenshots sent with this
+   * message, one file path per line in the app's images folder; "" for none.
+   */
+  @ColumnInfo(defaultValue = "''") val imagePaths: String = "",
 )
 
 @Entity(tableName = "cached_models")

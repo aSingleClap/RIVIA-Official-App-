@@ -27,7 +27,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
       ZoneEventEntity::class,
       PendingArrivalCallEntity::class,
     ],
-  version = 11,
+  version = 12,
   exportSchema = true,
 )
 abstract class RiviaDatabase : RoomDatabase() {
@@ -340,6 +340,14 @@ abstract class RiviaDatabase : RoomDatabase() {
         }
       }
 
+    /** Dec 6: messages can carry photos and screenshots (file paths, one per line; "" for none). */
+    val MIGRATION_11_12: Migration =
+      object : Migration(11, 12) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL("ALTER TABLE `messages` ADD COLUMN `imagePaths` TEXT NOT NULL DEFAULT ''")
+        }
+      }
+
     // Future schema changes must add explicit Migration(from, to) objects here;
     // fallbackToDestructiveMigration is never used so chats are never wiped.
     private val ALL_MIGRATIONS: Array<Migration> =
@@ -354,6 +362,7 @@ abstract class RiviaDatabase : RoomDatabase() {
         MIGRATION_8_9,
         MIGRATION_9_10,
         MIGRATION_10_11,
+        MIGRATION_11_12,
       )
 
     fun getInstance(context: Context): RiviaDatabase {
