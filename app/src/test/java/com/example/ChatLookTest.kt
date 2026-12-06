@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import com.example.data.MessageEntity
 import com.example.ui.components.ChatEdgeZones
@@ -168,7 +169,8 @@ class ChatLookTest {
     }
     rule.mainClock.advanceTimeBy(700)
     rule.onNodeWithTag("h9_no_reply_notice", useUnmergedTree = true).assertExists()
-    save("3-no-reply-notice")
+    rule.onNodeWithText("I spent so long thinking", substring = true).assertExists()
+    save("3-failure-in-her-words")
   }
 
   @Test

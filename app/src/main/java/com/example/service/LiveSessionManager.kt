@@ -1,5 +1,7 @@
 package com.example.service
 
+import com.example.model.FailureVoice
+
 import android.content.Context
 import android.content.Intent
 import android.media.AudioDeviceInfo
@@ -1614,14 +1616,13 @@ object LiveSessionManager {
                 }
               }
             },
-            /* onTurnError = */ { apiErr, speakH9Fallback ->
+            /* onTurnError = */ { apiErr, _ ->
               turnHadError = true
               userTurnFinalizingOrExecuting = false
               player.stopPlayback()
-              handleNonSilenceError(
-                errorMessage = apiErr,
-                speakFixedLineInVoice = if (speakH9Fallback) H9_SPOKEN_FALLBACK_LINE else null,
-              )
+              // Dec 5: she says what went wrong herself (FailureVoice), for every failed turn, as her own caption
+              val herLine = FailureVoice.line(apiErr)
+              handleNonSilenceError(errorMessage = herLine, speakFixedLineInVoice = herLine, asHerLine = true)
             },
           )
         } catch (e: CancellationException) {
@@ -1631,7 +1632,8 @@ object LiveSessionManager {
           turnHadError = true
           userTurnFinalizingOrExecuting = false
           player.stopPlayback()
-          handleNonSilenceError(e.message ?: "Something went wrong. Try again.")
+          val herLine = FailureVoice.line(e.message)
+          handleNonSilenceError(errorMessage = herLine, speakFixedLineInVoice = herLine, asHerLine = true)
         }
       }
     if (MicSharingRecorder.bargeInEnabled) {
@@ -1645,6 +1647,8 @@ object LiveSessionManager {
   private fun handleNonSilenceError(
     errorMessage: String,
     speakFixedLineInVoice: String? = null,
+    /** Dec 5: a failed turn told in her own words: shown as her caption, not a red error caption. */
+    asHerLine: Boolean = false,
   ) {
     scope.launch {
       userSpeechStartedInTurn = false
@@ -1658,8 +1662,13 @@ object LiveSessionManager {
           consecutiveErrors = newCount,
           stoppedAfterThreeErrors = stopAfterThree,
           orbState = OrbState.IDLE,
+          riviaCaption =
+            if (!asHerLine) _uiState.value.riviaCaption
+            else if (stopAfterThree) "$errorMessage I've paused after three tries; tap the orb when you want me to try again."
+            else errorMessage,
           errorCaption =
-            if (stopAfterThree) {
+            if (asHerLine) null
+            else if (stopAfterThree) {
               "$errorMessage Paused after 3 tries. Tap the orb to try again."
             } else {
               errorMessage

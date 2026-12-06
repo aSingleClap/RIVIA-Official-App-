@@ -184,6 +184,7 @@ import com.example.model.LoadedLayersBundle
 import com.example.model.ModePreset
 import com.example.model.ProfileTestState
 import com.example.model.RunSettings
+import com.example.model.FailureVoice
 import com.example.ui.components.ChatEdgeZones
 import com.example.ui.components.LocalChatEdgeZones
 import com.example.ui.components.LocalRiviaParticleFieldController
@@ -566,7 +567,7 @@ fun ChatScreen(
             onListenMessage = { msg ->
               viewModel.audioPlayerManager.speakMarkdownMessage(
                 messageId = msg.id,
-                rawMarkdown = msg.content,
+                rawMarkdown = msg.content.ifBlank { msg.errorMessage?.let { FailureVoice.line(it) }.orEmpty() },
                 isLiveChannel = false,
               )
             },
@@ -957,7 +958,7 @@ fun ChatScreen(
           onListenMessage = { msg ->
             viewModel.audioPlayerManager.speakMarkdownMessage(
               messageId = msg.id,
-              rawMarkdown = msg.content,
+              rawMarkdown = msg.content.ifBlank { msg.errorMessage?.let { FailureVoice.line(it) }.orEmpty() },
               isLiveChannel = false,
             )
           },
@@ -4696,41 +4697,19 @@ internal fun AssistantMessageBubble(
         )
       }
 
-      // Plain API Error / H9 "No reply" Notice Display
+      // Dec 5 (Jordan: "rivia should let me know when there are failures and what they are herself"): a failed reply
+      // is her own words about what went wrong, as plain text like any reply. The raw error is in Details.
       if (!message.errorMessage.isNullOrBlank()) {
         val isH9NoReplyNotice = message.errorMessage.startsWith("No reply")
-        val statusColor = if (isH9NoReplyNotice) RiviaWarningAmber else RiviaErrorRed
-        val statusShapeType = if (isH9NoReplyNotice) StatusType.WARNING else StatusType.ERROR
-        Surface(
-          shape = RoundedCornerShape(14.dp),
-          color = Color.Transparent,
-          border = BorderStroke(1.dp, Color(0xFF3A3A3A)),
+        Text(
+          text = FailureVoice.line(message.errorMessage),
+          style = MaterialTheme.typography.bodyLarge,
+          color = RiviaTextPrimary,
           modifier =
             Modifier.fillMaxWidth()
-              .testTag(if (isH9NoReplyNotice) "h9_no_reply_surface" else "error_message_surface"),
-        ) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(12.dp),
-          ) {
-            StatusShape(status = statusShapeType, size = 12.dp)
-            Text(
-              text =
-                if (isH9NoReplyNotice) {
-                  val detail = message.errorMessage.removePrefix("No reply").trimStart(':', ' ')
-                  if (detail.isBlank()) "No reply came back. Try again."
-                  else "No reply came back ($detail). Try again."
-                } else message.errorMessage,
-              style = MaterialTheme.typography.bodySmall,
-              color = statusColor,
-              modifier =
-                Modifier.testTag(
-                  if (isH9NoReplyNotice) "h9_no_reply_notice" else "error_message_text"
-                ),
-            )
-          }
-        }
+              .padding(vertical = 2.dp)
+              .testTag(if (isH9NoReplyNotice) "h9_no_reply_notice" else "error_message_text"),
+        )
       }
 
       // Quiet action row below Rivia's reply
@@ -5003,6 +4982,9 @@ private fun MessageDetailsDialog(
         DetailMonoRow("Thought Tokens", message.thoughtTokens.toString())
         DetailMonoRow("Time to First Token", "${message.ttftMs} ms")
         DetailMonoRow("Total Time", "${message.totalTimeMs} ms")
+        if (!message.errorMessage.isNullOrBlank()) {
+          DetailMonoRow("Error", message.errorMessage)
+        }
         // Dec 5: her thought summary lives here now, not in a box above her reply
         if (message.thoughtSummary.isNotBlank()) {
           HorizontalDivider(color = RiviaBorder)
