@@ -182,6 +182,11 @@ class RiviaParticleFieldController(
   var livePlaybackLevel: Float = 0f
   var isLiveSpeakingFallback: Boolean = false
 
+  /** Dec 5: her mood (valence, arousal, dominance, each -1..+1), set from the tablet; 0 = neutral. */
+  var moodV: Float = 0f
+  var moodA: Float = 0f
+  var moodD: Float = 0f
+
   fun requestRedraw() {
     invalidationTick++
   }
@@ -386,6 +391,9 @@ fun RiviaParticleFieldCanvas(
       liveMicLevel = controller.liveMicLevel,
       livePlaybackLevel = controller.livePlaybackLevel,
       isLiveSpeakingFallback = controller.isLiveSpeakingFallback,
+      moodV = controller.moodV,
+      moodA = controller.moodA,
+      moodD = controller.moodD,
     )
 
     val n = engine.count

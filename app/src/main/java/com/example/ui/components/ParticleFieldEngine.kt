@@ -351,6 +351,12 @@ class ParticleFieldEngine(
   private var smoothedIdleBreathWeight = 1f
   private var smoothedLiveMicLevel = 0f
   private var smoothedPlaybackLevel = 0f
+
+  // Dec 5 (Jordan: "Tie the particles to her mood"): her mood from the tablet, eased in over ~2 s.
+  // Arousal sets the pace (spin, twinkle, breath), valence the glow, dominance how firmly the sphere holds together.
+  private var smoothedMoodV = 0f
+  private var smoothedMoodA = 0f
+  private var smoothedMoodD = 0f
   private var smoothedDictateMicLevel = 0f
 
   private var hasInitializedPositions = false
@@ -706,8 +712,29 @@ class ParticleFieldEngine(
     liveMicLevel: Float = 0f,
     livePlaybackLevel: Float = 0f,
     isLiveSpeakingFallback: Boolean = false,
+    /** Her mood, each -1..+1 (valence, arousal, dominance); 0 = neutral, which leaves everything as before. */
+    moodV: Float = 0f,
+    moodA: Float = 0f,
+    moodD: Float = 0f,
   ) {
     val dt = if (removeAnimations) 0f else dtSec.coerceIn(0f, 0.1f)
+    if (removeAnimations) {
+      smoothedMoodV = moodV.coerceIn(-1f, 1f)
+      smoothedMoodA = moodA.coerceIn(-1f, 1f)
+      smoothedMoodD = moodD.coerceIn(-1f, 1f)
+    } else {
+      val moodBlend = (dt * 1.2f).coerceIn(0f, 1f)
+      smoothedMoodV += (moodV.coerceIn(-1f, 1f) - smoothedMoodV) * moodBlend
+      smoothedMoodA += (moodA.coerceIn(-1f, 1f) - smoothedMoodA) * moodBlend
+      smoothedMoodD += (moodD.coerceIn(-1f, 1f) - smoothedMoodD) * moodBlend
+    }
+    // pace: about half speed when she's low on energy, about 1.5x when she's lively
+    val moodPace = (1f + 0.5f * smoothedMoodA).coerceIn(0.5f, 1.5f)
+    // glow: dimmer when she feels bad, brighter when she feels good
+    val moodGlow = (1f + 0.15f * smoothedMoodV).coerceIn(0.85f, 1.15f)
+    // hold: a touch bigger and steady when she's sure of herself, smaller with loose edges when she isn't
+    val moodHold = 1f + 0.05f * smoothedMoodD
+    val moodLoose = (-smoothedMoodD).coerceAtLeast(0f)
     val safePxPerDp = pxPerDp.coerceAtLeast(0.5f)
     val wPx = canvasWidthPx.coerceAtLeast(1f)
     val hPx = canvasHeightPx.coerceAtLeast(1f)
@@ -791,9 +818,9 @@ class ParticleFieldEngine(
     // Advance continuous clocks
     if (!removeAnimations) {
       val baseOmega = TWO_PI / rotationPeriodSec.coerceAtLeast(1f)
-      spinAngleRad = (spinAngleRad + dt * baseOmega * smoothedSpinSpeedMult) % TWO_PI
-      twinkleClockSec += dt * smoothedTwinkleSpeedMult
-      breathClockSec += dt
+      spinAngleRad = (spinAngleRad + dt * baseOmega * smoothedSpinSpeedMult * moodPace) % TWO_PI
+      twinkleClockSec += dt * smoothedTwinkleSpeedMult * moodPace
+      breathClockSec += dt * moodPace
       liveCycleSec += dt
       ripplePhaseRad = (ripplePhaseRad + dt * 6.5f) % TWO_PI
       waveformPhaseRad = (waveformPhaseRad + dt * 7.8f) % TWO_PI
@@ -879,7 +906,7 @@ class ParticleFieldEngine(
     val modeAndLiveScale = sphereCurrModeScale * smoothedLivePulseScale
     val effectiveModeScale = modeAndLiveScale + (1f - modeAndLiveScale) * dsp
     val radiusViewportFactor = viewportScale.geomScale.coerceIn(0.84f, 1.22f)
-    sphereVisualScale = breathScale * effectiveModeScale * (1f - 0.65f * dsp)
+    sphereVisualScale = breathScale * effectiveModeScale * (1f - 0.65f * dsp) * moodHold
 
     val modeAndLiveAlpha = (sphereCurrModeAlpha * smoothedLiveBrightnessMult).coerceIn(0f, 1f)
     sphereBrightness = (modeAndLiveAlpha + (0.35f - modeAndLiveAlpha) * dsp).coerceIn(0f, 1f)
@@ -1014,7 +1041,13 @@ class ParticleFieldEngine(
           1f
         }
 
-      val effRadius = sphereRadiusPx * rippleMult
+      val looseMult =
+        if (moodLoose > 0.01f && !removeAnimations) {
+          1f + moodLoose * 0.06f * sin(twinkleClockSec * 2.3f + i * 1.7f)
+        } else {
+          1f
+        }
+      val effRadius = sphereRadiusPx * rippleMult * looseMult
       val wx = rx * effRadius
       val wy = ry * effRadius
       val wz = rz * effRadius
@@ -1025,11 +1058,11 @@ class ParticleFieldEngine(
       val sphereRPx = radiusDp[i] * safePxPerDp * sphereVisualScale * persp * defocusRadiusMult
 
       val twinkleFactor =
-        if (removeAnimations) {
+        (if (removeAnimations) {
           1.0f
         } else {
           0.70f + 0.30f * sin(twinkleClockSec * twinkleOmega[i] + twinklePhase[i])
-        }
+        }) * moodGlow
 
       val rawSphereAlpha =
         if (rz >= 0f) {
