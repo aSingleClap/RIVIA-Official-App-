@@ -241,6 +241,9 @@ object ScheduleAlarmCoordinator {
       val notification =
         NotificationCompat.Builder(context.applicationContext, SCHEDULE_ALERTS_CHANNEL_ID)
           .setSmallIcon(R.drawable.ic_notification_orb)
+          // Dec 6: her orb and her black, like every Rivia notification
+          .setLargeIcon(com.example.notify.RiviaNotificationLook.orb(context.applicationContext))
+          .setColor(com.example.notify.RiviaNotificationLook.COLOR)
           .setContentTitle(title)
           .setContentText(text)
           .setStyle(NotificationCompat.BigTextStyle().bigText(text))

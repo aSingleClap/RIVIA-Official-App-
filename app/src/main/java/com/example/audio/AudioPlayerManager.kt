@@ -38,6 +38,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -127,6 +129,20 @@ class AudioPlayerManager(
   private val liveSentenceChannel = Channel<String>(Channel.UNLIMITED)
   private var liveQueueJob: Job? = null
   private val pendingQueuedLines = mutableListOf<QueuedSpokenLine>()
+
+  // Dec 6 (Jordan: "a playback navigation bar ... giving the option to skip around spoken playback", and a notification
+  // to control it when he leaves the app): where she is in a read-aloud, and his pause.
+  private var timeline: PlaybackTimeline? = null
+  private var playbackTitle = ""
+  private var playbackMessageId: String? = null
+  private var playbackFinished = false
+  private var tickerJob: Job? = null
+  private val _isPausedByUser = MutableStateFlow(false)
+  /** He paused her (bar, notification); a new clip arriving doesn't start her again. Typed read-aloud and Live. */
+  val isPausedByUser: StateFlow<Boolean> = _isPausedByUser.asStateFlow()
+  private val _playback = MutableStateFlow<SpokenPlayback?>(null)
+  /** Her typed read-aloud, for the playback bar and the notification; null when nothing is loaded (and during Live). */
+  val playback: StateFlow<SpokenPlayback?> = _playback.asStateFlow()
 
   @Volatile var shouldHoldLiveQueuedLineProvider: (() -> Boolean)? = null
   @Volatile var onLiveTurnStreamSentencesCompleted: (() -> Unit)? = null
@@ -343,7 +359,7 @@ class AudioPlayerManager(
       }
       player.setMediaItem(mediaItem)
       player.prepare()
-      if (!pausedByTransientFocusLoss) {
+      if (!pausedByTransientFocusLoss && !_isPausedByUser.value) {
         player.play()
       }
       return true
@@ -357,7 +373,7 @@ class AudioPlayerManager(
       if (player.playbackState == Player.STATE_IDLE) {
         player.prepare()
       }
-      if (!pausedByTransientFocusLoss && !player.isPlaying) {
+      if (!pausedByTransientFocusLoss && !_isPausedByUser.value && !player.isPlaying) {
         player.play()
       }
       return true
@@ -508,6 +524,13 @@ class AudioPlayerManager(
             _isSpeaking.value = true
             if (currentPlaybackIsLive) {
               MicSharingRecorder.setLivePlaybackActive(true)
+            } else {
+              timeline = PlaybackTimeline(sentences.map { it.length })
+              playbackTitle = speakable.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(90).orEmpty()
+              playbackMessageId = messageId
+              playbackFinished = false
+              publishPlayback()
+              startPlaybackTicker()
             }
 
             var prevText: String? = null
@@ -534,12 +557,19 @@ class AudioPlayerManager(
                   }
                   if (!chunk.skippedEmpty && chunk.audioFile != null) {
                     tempFiles.add(chunk.audioFile)
+                    val clipMs =
+                      if (timeline != null) withContext(Dispatchers.IO) { clipDurationMs(chunk.audioFile) } else null
                     firstChunkStarted =
                       enqueueAudioFileOnMain(chunk.audioFile, firstChunkStarted)
+                    timeline?.addReady(clipMs)
+                    publishPlayback()
                     prevText = sentence
+                  } else {
+                    timeline?.dropNext()
                   }
                 },
                 onFailure = { err ->
+                  timeline?.truncateToReady()
                   Log.e("AudioPlayerManager", "ElevenLabs synthesis failed: ${err.message}", err)
                   val msg =
                     err.message ?: "Rivia's voice service didn't answer. Check your internet."
@@ -904,6 +934,7 @@ class AudioPlayerManager(
     if (clearPendingQueue) {
       pendingQueuedLines.clear()
     }
+    clearPlayback()
     synthesisJob?.cancel()
     synthesisJob = null
     liveQueueJob?.cancel()
@@ -973,7 +1004,17 @@ class AudioPlayerManager(
         MicSharingRecorder.setLivePlaybackActive(false, tailMs = 0L)
       }
     }
-    cleanupTempFiles()
+    // Dec 6: a finished read-aloud stays loaded (its clips kept) so the bar can play it again or go back to a part,
+    // until something else plays; Live and failed starts are cleared as before
+    val keepForReplay = !wasLive && hadAudioStarted && timeline != null && (exoPlayer?.mediaItemCount ?: 0) > 0
+    if (keepForReplay) {
+      playbackFinished = true
+      _isPausedByUser.value = false
+      publishPlayback()
+    } else {
+      clearPlayback()
+      cleanupTempFiles()
+    }
     if (!liveSessionHoldsFocus) {
       abandonTransientFocus()
     }
@@ -984,6 +1025,150 @@ class AudioPlayerManager(
       onAllLivePlaybackDrained?.invoke()
     }
   }
+
+  /** Dec 6: pause her (the playback bar, the notification). Play goes on from the same place. */
+  fun pausePlayback() {
+    scope.launch(Dispatchers.Main.immediate) {
+      val p = exoPlayer ?: return@launch
+      if (_playback.value == null && !_isSpeaking.value) return@launch
+      _isPausedByUser.value = true
+      p.pause()
+      publishPlayback()
+    }
+  }
+
+  /** Dec 6: go on from where she was paused; a finished read-aloud plays again from the start. */
+  fun resumePlayback() {
+    scope.launch(Dispatchers.Main.immediate) {
+      val p = exoPlayer ?: return@launch
+      if (playbackFinished) {
+        restartFinishedAt(0, 0L)
+        return@launch
+      }
+      if (_playback.value == null && !_isSpeaking.value) return@launch
+      _isPausedByUser.value = false
+      if (!liveSessionHoldsFocus) requestTransientFocus()
+      if (p.playbackState == Player.STATE_IDLE) p.prepare()
+      p.play()
+      publishPlayback()
+    }
+  }
+
+  fun togglePausePlayback() {
+    scope.launch(Dispatchers.Main.immediate) {
+      val playing = exoPlayer?.isPlaying == true && !_isPausedByUser.value
+      if (playing) pausePlayback() else resumePlayback()
+    }
+  }
+
+  /** Dec 6: jump to a point in the whole read-aloud (kept within the part that's made so far). */
+  fun seekPlayback(overallMs: Long) {
+    scope.launch(Dispatchers.Main.immediate) {
+      val t = timeline ?: return@launch
+      val (index, offset) = t.locate(overallMs) ?: return@launch
+      if (playbackFinished) {
+        restartFinishedAt(index, offset)
+        return@launch
+      }
+      exoPlayer?.seekTo(index, offset)
+      publishPlayback()
+    }
+  }
+
+  /** Dec 6: the next sentence (+1) or back one (-1; more than 1.5 s into a sentence, back to its start). */
+  fun skipSentence(delta: Int) {
+    scope.launch(Dispatchers.Main.immediate) {
+      val t = timeline ?: return@launch
+      val p = exoPlayer ?: return@launch
+      if (playbackFinished) {
+        if (delta < 0) t.skipTarget(t.readyCount - 1, Long.MAX_VALUE, delta)?.let { restartFinishedAt(it, 0L) }
+        return@launch
+      }
+      val index = p.currentMediaItemIndex
+      val target = t.skipTarget(index, p.currentPosition, delta) ?: return@launch
+      if (delta > 0 && target <= index) return@launch
+      p.seekTo(target, 0L)
+      publishPlayback()
+    }
+  }
+
+  private fun restartFinishedAt(index: Int, offsetMs: Long) {
+    val p = exoPlayer ?: return
+    playbackFinished = false
+    _isPausedByUser.value = false
+    if (!liveSessionHoldsFocus) requestTransientFocus()
+    _speakingMessageId.value = playbackMessageId
+    _isSpeaking.value = true
+    if (p.playbackState == Player.STATE_IDLE) p.prepare()
+    p.seekTo(index, offsetMs)
+    p.play()
+    startPlaybackTicker()
+    publishPlayback()
+  }
+
+  private fun publishPlayback() {
+    val t = timeline
+    if (t == null) {
+      _playback.value = null
+      return
+    }
+    val p = exoPlayer
+    val last = (t.readyCount - 1).coerceAtLeast(0)
+    val index = if (playbackFinished) last else (p?.currentMediaItemIndex ?: 0).coerceIn(0, last)
+    val position =
+      when {
+        playbackFinished -> t.readyMs()
+        t.readyCount == 0 -> 0L
+        else -> t.overall(index, p?.currentPosition ?: 0L)
+      }
+    _playback.value =
+      SpokenPlayback(
+        messageId = playbackMessageId,
+        title = playbackTitle,
+        sentenceCount = t.sentenceCount,
+        readyCount = t.readyCount,
+        currentIndex = index,
+        positionMs = position.coerceIn(0L, t.totalMs()),
+        readyMs = t.readyMs(),
+        totalMs = t.totalMs(),
+        isPlaying = p?.isPlaying == true,
+        isPaused = _isPausedByUser.value,
+        finished = playbackFinished,
+      )
+  }
+
+  private fun startPlaybackTicker() {
+    if (tickerJob?.isActive == true) return
+    tickerJob =
+      scope.launch(Dispatchers.Main) {
+        while (isActive && timeline != null && !playbackFinished) {
+          publishPlayback()
+          delay(200L)
+        }
+      }
+  }
+
+  private fun clearPlayback() {
+    tickerJob?.cancel()
+    tickerJob = null
+    timeline = null
+    playbackTitle = ""
+    playbackMessageId = null
+    playbackFinished = false
+    _isPausedByUser.value = false
+    _playback.value = null
+  }
+
+  private fun clipDurationMs(file: File): Long? =
+    runCatching {
+      val r = android.media.MediaMetadataRetriever()
+      try {
+        r.setDataSource(file.absolutePath)
+        r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+      } finally {
+        r.release()
+      }
+    }.getOrNull()
 
   private fun cleanupTempFiles() {
     val copy = tempFiles.toList()
