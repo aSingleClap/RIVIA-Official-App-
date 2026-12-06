@@ -314,4 +314,54 @@ class ChatLookTest {
     rule.mainClock.advanceTimeBy(2000)
     save("10-orb-tight-top-loose-bottom")
   }
+
+  /** Dec 6: a photo he showed her in his bubble, a photo waiting in the bar, and the bar's photo button. */
+  @Test
+  fun photosInTheChat() {
+    rule.mainClock.autoAdvance = false
+    val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+    val bmp = android.graphics.Bitmap.createBitmap(1200, 900, android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    c.drawColor(android.graphics.Color.rgb(30, 60, 90))
+    val pnt = android.graphics.Paint().apply { color = android.graphics.Color.rgb(240, 200, 120) }
+    c.drawCircle(600f, 450f, 260f, pnt)
+    val path = kotlinx.coroutines.runBlocking { com.example.media.ImageStore.save(ctx, bmp) }!!.absolutePath
+    rule.setContent {
+      Screen {
+        Column(Modifier.size(390.dp, 844.dp)) {
+          Column(
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 52.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp, androidx.compose.ui.Alignment.Bottom),
+          ) {
+            UserMessageBubble(msg("u1", "user", "What do you make of this?").copy(imagePaths = path), onEdit = {})
+            AssistantMessageBubble(
+              msg("a1", "assistant", "A warm sun over a deep blue evening sky, very simple, like a poster."),
+              isLastAssistantReply = true, isSpeaking = false, isStreaming = false,
+              onListen = {}, onRegenerate = {}, onShowDetails = {},
+            )
+          }
+          com.example.ui.screens.PendingImagesRow(paths = listOf(path), onRemove = {})
+          ChatComposerBar(
+            text = "", onTextChange = {}, isStreaming = false, onSend = {}, onStop = {}, onOpenLive = {},
+            onOpenDictation = {}, hasAttachments = true,
+          )
+          Spacer(Modifier.size(28.dp))
+        }
+      }
+    }
+    rule.mainClock.advanceTimeBy(800)
+    // let Coil finish reading the photo off disk (its own threads), then draw
+    repeat(20) {
+      Thread.sleep(50)
+      org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+      rule.mainClock.advanceTimeByFrame()
+    }
+    rule.onNodeWithTag("user_message_image", useUnmergedTree = true).assertExists()
+    val shown = rule.onNodeWithTag("user_message_image", useUnmergedTree = true).fetchSemanticsNode().size
+    org.junit.Assert.assertEquals("the photo keeps its shape (4:3) before and after it loads", 4f / 3f,
+      shown.width.toFloat() / shown.height, 0.02f)
+    rule.onNodeWithTag("add_photo_button").assertExists()
+    rule.onNodeWithTag("send_message_button").assertExists() // a photo alone can be sent
+    save("11-photos-in-the-chat")
+  }
 }

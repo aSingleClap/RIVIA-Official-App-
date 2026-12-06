@@ -1,5 +1,7 @@
 package com.example.network
 
+import com.example.media.ImageStore
+
 import com.example.data.CachedModelEntity
 import com.example.data.MessageEntity
 import com.example.model.RunSettings
@@ -157,15 +159,20 @@ class GeminiInteractionsClient {
   fun buildFullConversationSteps(
     priorMessages: List<MessageEntity>,
     newUserText: String,
+    newUserImages: List<String> = emptyList(),
   ): JSONArray {
     val steps = JSONArray()
+    // Dec 6: earlier photos go back in too, newest first, up to a budget; older ones become a short note
+    val keepImages = recentImageBudget(priorMessages, newUserImages)
     for (msg in priorMessages) {
       if (msg.status == "error") continue
       if (msg.role == "user") {
+        val paths = ImageStore.pathsOf(msg.imagePaths)
         steps.put(
           JSONObject().apply {
             put("type", "user_input")
-            put("content", msg.content)
+            if (paths.isEmpty()) put("content", msg.content)
+            else put("content", userContentParts(msg.content, paths.filter { it in keepImages }, paths.count { it !in keepImages }))
           }
         )
       } else if (msg.role == "assistant") {
@@ -203,21 +210,55 @@ class GeminiInteractionsClient {
     steps.put(
       JSONObject().apply {
         put("type", "user_input")
-        put("content", newUserText)
+        if (newUserImages.isEmpty()) put("content", newUserText)
+        else put("content", userContentParts(newUserText, newUserImages, 0))
       }
     )
     return steps
   }
 
-  fun buildSingleTurnInput(userText: String): JSONArray {
+  fun buildSingleTurnInput(userText: String, userImages: List<String> = emptyList()): JSONArray {
     return JSONArray().apply {
       put(
         JSONObject().apply {
           put("type", "user_input")
-          put("content", userText)
+          if (userImages.isEmpty()) put("content", userText)
+          else put("content", userContentParts(userText, userImages, 0))
         }
       )
     }
+  }
+
+  /**
+   * Dec 6 (Jordan: "Let's give rivia the ability you see my screen and images"): a user turn with images is a list of
+   * parts, the Interactions API's documented shape: {"type":"text","text":...} then {"type":"image","data":<base64>,
+   * "mime_type":"image/jpeg"} per image. [left] earlier images that didn't fit are named in a short note instead.
+   */
+  fun userContentParts(text: String, imagePaths: List<String>, left: Int): JSONArray =
+    JSONArray().apply {
+      val note = if (left > 0) "(${if (left == 1) "an earlier photo" else "$left earlier photos"} not resent)" else ""
+      val words = listOf(text.trim(), note).filter { it.isNotEmpty() }.joinToString(" ")
+      if (words.isNotEmpty()) put(JSONObject().apply { put("type", "text"); put("text", words) })
+      for (path in imagePaths) {
+        val data = ImageStore.base64(path) ?: continue
+        put(JSONObject().apply { put("type", "image"); put("data", data); put("mime_type", "image/jpeg") })
+      }
+    }
+
+  /** The earlier image paths to resend in a full conversation: newest first while they fit in ~8 MB of base64. */
+  private fun recentImageBudget(priorMessages: List<MessageEntity>, newUserImages: List<String>): Set<String> {
+    var budget = 8_000_000L - newUserImages.sumOf { (java.io.File(it).length() * 4 / 3) }
+    val keep = mutableSetOf<String>()
+    for (msg in priorMessages.asReversed()) {
+      if (msg.role != "user" || msg.status == "error") continue
+      for (path in ImageStore.pathsOf(msg.imagePaths)) {
+        val cost = java.io.File(path).length() * 4 / 3
+        if (cost <= 0 || cost > budget) continue
+        budget -= cost
+        keep.add(path)
+      }
+    }
+    return keep
   }
 
   fun buildFunctionResultInput(
@@ -681,6 +722,8 @@ class GeminiInteractionsClient {
     priorMessages: List<MessageEntity>,
     newUserText: String,
     previousInteractionId: String?,
+    /** Dec 6: photos or screenshots sent with this message (file paths). */
+    newUserImages: List<String> = emptyList(),
     customBodyBuilder:
       ((inputSteps: JSONArray, prevInteractionId: String?, stream: Boolean) -> JSONObject)? =
       null,
@@ -736,9 +779,9 @@ class GeminiInteractionsClient {
       fun resolveInputStepsForAttempt(prevId: String?): JSONArray {
         if (overrideInputSteps != null) return overrideInputSteps
         return if (prevId != null) {
-          buildSingleTurnInput(newUserText)
+          buildSingleTurnInput(newUserText, newUserImages)
         } else {
-          buildFullConversationSteps(priorMessages, newUserText)
+          buildFullConversationSteps(priorMessages, newUserText, newUserImages)
         }
       }
 

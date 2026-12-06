@@ -11,6 +11,7 @@ import android.speech.SpeechRecognizer
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -67,6 +68,7 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
@@ -149,6 +151,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
@@ -170,6 +173,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -185,6 +189,8 @@ import com.example.model.ModePreset
 import com.example.model.ProfileTestState
 import com.example.model.RunSettings
 import com.example.model.FailureVoice
+import coil.compose.AsyncImage
+import com.example.media.ImageStore
 import com.example.ui.components.ChatEdgeZones
 import com.example.ui.components.LocalChatEdgeZones
 import com.example.ui.components.LocalRiviaParticleFieldController
@@ -264,6 +270,7 @@ fun ChatScreen(
   val runSettings by viewModel.currentRunSettings.collectAsStateWithLifecycle()
   val modePresets by viewModel.modePresets.collectAsStateWithLifecycle()
   val isStreaming by viewModel.isStreaming.collectAsStateWithLifecycle()
+  val pendingImages by viewModel.pendingImages.collectAsStateWithLifecycle()
   val searchQuery by viewModel.drawerSearchQuery.collectAsStateWithLifecycle()
   val geminiKey by viewModel.geminiKey.collectAsStateWithLifecycle()
   val elevenKey by viewModel.elevenLabsKey.collectAsStateWithLifecycle()
@@ -554,13 +561,18 @@ fun ChatScreen(
             preferOnDeviceStt = voicePrefs.preferOnDeviceRecognition,
             onSendMessage = { text ->
               // Step 6.3: a copy of your words to the tablet, Rivia chats only, only when it really sends.
-              val sends = text.isNotBlank() && !isStreaming && !isActiveChatLab && layersLoadError == null
+              // Dec 6: and the photos in the message bar (read before sending takes them), with the same message id.
+              val photos = viewModel.pendingImages.value
+              val copies = !isStreaming && !isActiveChatLab && layersLoadError == null
+              val sends = text.isNotBlank() && copies
               val last = messages.lastOrNull { it.role == "assistant" && it.status == "completed" }
               val lastReply = last?.content
               // Step 7.1: when her reply finished (start plus how long it took), for your reply speed.
               val lastReplyAt = last?.let { it.createdAt + it.totalTimeMs.coerceAtLeast(0L) }
               // Line after Flash (Dec 3): the copy goes first, so its id is ready for this reply's mood line.
-              if (sends) trustThumbs.sendWords(text.trim(), lastReply, lastReplyAt, messages.firstOrNull()?.chatId)
+              val chatId = messages.firstOrNull()?.chatId
+              val copyId = if (sends) trustThumbs.sendWords(text.trim(), lastReply, lastReplyAt, chatId) else null
+              if (copies) trustThumbs.sendPhotos(photos, copyId, chatId)
               viewModel.sendUserMessage(text)
             },
             onStopStreaming = viewModel::stopStreaming,
@@ -574,6 +586,9 @@ fun ChatScreen(
             },
             onRegenerateLast = viewModel::regenerateLastReply,
             onShowDetails = { messageForDetails = it },
+            pendingImages = pendingImages,
+            onPickImages = viewModel::addPendingImages,
+            onRemovePendingImage = viewModel::removePendingImage,
             onEditUserMessage = { msg ->
               messageForEdit = msg
               editDraftText = msg.content
@@ -945,13 +960,18 @@ fun ChatScreen(
           preferOnDeviceStt = voicePrefs.preferOnDeviceRecognition,
           onSendMessage = { text ->
             // Step 6.3: a copy of your words to the tablet, Rivia chats only, only when it really sends.
-            val sends = text.isNotBlank() && !isStreaming && !isActiveChatLab && layersLoadError == null
+            // Dec 6: and the photos in the message bar (read before sending takes them), with the same message id.
+            val photos = viewModel.pendingImages.value
+            val copies = !isStreaming && !isActiveChatLab && layersLoadError == null
+            val sends = text.isNotBlank() && copies
             val last = messages.lastOrNull { it.role == "assistant" && it.status == "completed" }
             val lastReply = last?.content
             // Step 7.1: when her reply finished (start plus how long it took), for your reply speed.
             val lastReplyAt = last?.let { it.createdAt + it.totalTimeMs.coerceAtLeast(0L) }
             // Line after Flash (Dec 3): the copy goes first, so its id is ready for this reply's mood line.
-            if (sends) trustThumbs.sendWords(text.trim(), lastReply, lastReplyAt, messages.firstOrNull()?.chatId)
+            val chatId = messages.firstOrNull()?.chatId
+            val copyId = if (sends) trustThumbs.sendWords(text.trim(), lastReply, lastReplyAt, chatId) else null
+            if (copies) trustThumbs.sendPhotos(photos, copyId, chatId)
             viewModel.sendUserMessage(text)
           },
           onStopStreaming = viewModel::stopStreaming,
@@ -965,6 +985,9 @@ fun ChatScreen(
           },
           onRegenerateLast = viewModel::regenerateLastReply,
           onShowDetails = { messageForDetails = it },
+          pendingImages = pendingImages,
+          onPickImages = viewModel::addPendingImages,
+          onRemovePendingImage = viewModel::removePendingImage,
           onEditUserMessage = { msg ->
             messageForEdit = msg
             editDraftText = msg.content
@@ -2308,6 +2331,10 @@ private fun ChatConversationPane(
   onShowDetails: (MessageEntity) -> Unit,
   onEditUserMessage: (MessageEntity) -> Unit,
   thumbs: TrustThumbsState? = null,
+  /** Dec 6: photos and screenshots waiting in the message bar (app-storage paths). */
+  pendingImages: List<String> = emptyList(),
+  onPickImages: (List<android.net.Uri>) -> Unit = {},
+  onRemovePendingImage: (String) -> Unit = {},
 ) {
   val context = LocalContext.current
   val view = LocalView.current
@@ -2316,6 +2343,11 @@ private fun ChatConversationPane(
   val keyboardController = LocalSoftwareKeyboardController.current
   val focusManager = LocalFocusManager.current
   val removeAnimations = isSystemRemoveAnimationsEnabled(context)
+  // Dec 6 (Jordan: "Let's give rivia the ability you see my screen and images"): pick up to 4 photos for her
+  val pickImages =
+    rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(ImageStore.MAX_PER_MESSAGE)) { uris ->
+      if (uris.isNotEmpty()) onPickImages(uris)
+    }
 
   val liveState by LiveSessionManager.uiState.collectAsStateWithLifecycle()
   val liveMicLevel by LiveSessionManager.liveMicLevel.collectAsStateWithLifecycle()
@@ -2341,6 +2373,10 @@ private fun ChatConversationPane(
   var requestKeyboardFocusNow by remember { mutableStateOf(false) }
   var sphereColumnTopPx by remember { mutableIntStateOf(0) }
   val listState = rememberLazyListState()
+  // Dec 6: a photo shared in from another app (or a screen capture) opens the message bar with it attached
+  LaunchedEffect(pendingImages.isNotEmpty()) {
+    if (pendingImages.isNotEmpty()) showComposerInEmptyChat = true
+  }
 
   val isInTypedChat =
     !isInLiveMode &&
@@ -3723,11 +3759,11 @@ private fun ChatConversationPane(
           if (composerAlpha.value > 0f || isInTypedChat) {
             val drawFillInSharedCanvas =
               particleController != null && !particleController.elevateAboveDrawerScrim
+            Column(modifier = Modifier.graphicsLayer { alpha = composerAlpha.value }) {
+            if (pendingImages.isNotEmpty()) {
+              PendingImagesRow(paths = pendingImages, onRemove = onRemovePendingImage)
+            }
             ChatComposerBar(
-              modifier =
-                Modifier.graphicsLayer {
-                  alpha = composerAlpha.value
-                },
               viewportScale = viewportScale,
               drawFillInSharedCanvas = drawFillInSharedCanvas,
               controlsEnabled = isInTypedChat && composerAlpha.value > 0.01f,
@@ -3761,7 +3797,12 @@ private fun ChatConversationPane(
               },
               focusOnLaunch = requestKeyboardFocusNow,
               onFocusConsumed = { requestKeyboardFocusNow = false },
+              hasAttachments = pendingImages.isNotEmpty(),
+              onPickImages = {
+                pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+              },
             )
+            }
           }
 
           if (dictationContentAlpha.value > 0f || isInDictationPanel) {
@@ -4566,8 +4607,45 @@ internal fun UserMessageBubble(
       horizontalAlignment = Alignment.End,
       verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+      // Dec 6: photos and screenshots he showed her, above his words; tap one to see it full screen
+      val images = ImageStore.pathsOf(message.imagePaths)
+      var viewing by remember(message.id) { mutableStateOf<String?>(null) }
+      for (path in images) {
+        // its exact shape is known before it loads, so the chat doesn't jump when the picture appears
+        val px = remember(path) { ImageStore.pixelSize(path) }
+        val boxW = minOf(maxBubble, 260.dp)
+        val (w, h) =
+          if (px == null) boxW to 180.dp
+          else {
+            val ratio = px.first.toFloat() / px.second
+            val hAtFull = boxW / ratio
+            if (hAtFull <= 300.dp) boxW to hAtFull else (300.dp * ratio) to 300.dp
+          }
+        AsyncImage(
+          model = java.io.File(path),
+          contentDescription = "Photo you showed Rivia",
+          contentScale = ContentScale.Crop,
+          modifier =
+            Modifier.size(w, h)
+              .dissolveAtEdges(seed = (message.id + path).hashCode())
+              .clip(RoundedCornerShape(16.dp))
+              .background(RiviaSurface2)
+              .combinedClickable(onClick = { viewing = path }, onLongClick = { menuOpen = true })
+              .testTag("user_message_image"),
+        )
+      }
+      viewing?.let { path ->
+        Dialog(onDismissRequest = { viewing = null }) {
+          AsyncImage(
+            model = java.io.File(path),
+            contentDescription = "Photo you showed Rivia, full screen",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxWidth().clickable { viewing = null },
+          )
+        }
+      }
       Box {
-        Surface(
+        if (message.content.isNotBlank()) Surface(
           shape = RoundedCornerShape(20.dp),
           color = RiviaSurface3,
           modifier =
@@ -5142,6 +5220,9 @@ internal fun ChatComposerBar(
   onOpenDictation: () -> Unit,
   focusOnLaunch: Boolean = false,
   onFocusConsumed: () -> Unit = {},
+  /** Dec 6: photos are waiting, so Send works without words. */
+  hasAttachments: Boolean = false,
+  onPickImages: () -> Unit = {},
 ) {
   val density = LocalDensity.current
   val focusRequester = remember { FocusRequester() }
@@ -5202,10 +5283,22 @@ internal fun ChatComposerBar(
         modifier =
           Modifier.fillMaxWidth()
             .heightIn(min = barMinHeightDp)
-            .padding(start = 18.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+            .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
       ) {
+        // Dec 6: show her a photo or screenshot
+        IconButton(
+          enabled = controlsEnabled,
+          onClick = onPickImages,
+          modifier = Modifier.size(actionButtonSize).minimumInteractiveComponentSize().testTag("add_photo_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Outlined.AddPhotoAlternate,
+            contentDescription = "Show Rivia a photo",
+            tint = RiviaIconDefault,
+          )
+        }
         BasicTextField(
           value = text,
           onValueChange = onTextChange,
@@ -5269,7 +5362,7 @@ internal fun ChatComposerBar(
               )
             }
           }
-          text.isNotBlank() -> {
+          text.isNotBlank() || hasAttachments -> {
             IconButton(
               enabled = controlsEnabled,
               onClick = onSend,
@@ -5327,3 +5420,41 @@ fun riviaTextFieldColors() =
     focusedLabelColor = RiviaTextPrimary,
     unfocusedLabelColor = RiviaTextSecondary,
   )
+
+/** Dec 6: the photos waiting to go with the next message, each with an x to take it back out. */
+@Composable
+internal fun PendingImagesRow(paths: List<String>, onRemove: (String) -> Unit) {
+  Row(
+    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp).testTag("pending_images_row"),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    for (path in paths) {
+      Box {
+        AsyncImage(
+          model = java.io.File(path),
+          contentDescription = "Photo waiting to send",
+          contentScale = ContentScale.Crop,
+          modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(RiviaSurface2),
+        )
+        Surface(
+          shape = CircleShape,
+          color = RiviaSurface1.copy(alpha = 0.85f),
+          modifier =
+            Modifier.align(Alignment.TopEnd)
+              .padding(2.dp)
+              .size(22.dp)
+              .clip(CircleShape)
+              .clickable { onRemove(path) }
+              .testTag("remove_pending_image"),
+        ) {
+          Icon(
+            imageVector = Icons.Default.Close,
+            contentDescription = "Remove this photo",
+            tint = RiviaTextPrimary,
+            modifier = Modifier.padding(4.dp),
+          )
+        }
+      }
+    }
+  }
+}

@@ -65,7 +65,8 @@ interface RiviaDao {
            previousInteractionId, model, serviceTier, inputTokens, outputTokens,
            thoughtTokens, ttftMs, totalTimeMs, status, errorMessage, voiceLabel,
            '[]' AS rawStepsJson, createdAt,
-           chatKind, profile, channel, fingerprint, ruleEventsSummary, h7TrimmedFrom, h7TrimmedTo
+           chatKind, profile, channel, fingerprint, ruleEventsSummary, h7TrimmedFrom, h7TrimmedTo,
+           temperament, imagePaths
     FROM messages
     WHERE chatId = :chatId
     ORDER BY createdAt ASC

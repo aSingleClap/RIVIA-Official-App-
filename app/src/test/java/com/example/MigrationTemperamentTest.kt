@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.MessageEntity
 import com.example.data.RiviaDatabase
 import java.io.File
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -18,7 +19,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Dec 6 (Jordan: "Keep each orb's temperament from its own reply"): database 10 -> 11 adds messages.temperament.
+ * Dec 6 (Jordan: "Keep each orb's temperament from its own reply"): database 10 -> 11 adds messages.temperament;
+ * Dec 6 (Jordan: "Let's give rivia the ability you see my screen and images"): 11 -> 12 adds messages.imagePaths.
  * Builds a real version-10 database from the exported schema (app/schemas/.../10.json) with a chat and a reply in it,
  * then lets Room open it at version 11 the way the phone will: Room runs MIGRATION_10_11 and checks every table against
  * the app's entities, so a wrong migration fails here instead of on the phone. The old reply is kept, with no
@@ -90,7 +92,7 @@ class MigrationTemperamentTest {
 
     val db =
       Room.databaseBuilder(context, RiviaDatabase::class.java, name)
-        .addMigrations(RiviaDatabase.MIGRATION_10_11)
+        .addMigrations(RiviaDatabase.MIGRATION_10_11, RiviaDatabase.MIGRATION_11_12)
         .allowMainThreadQueries()
         .build()
     try {
@@ -98,6 +100,7 @@ class MigrationTemperamentTest {
       val before = runBlocking { dao.getMessagesForChat("chat-1") }
       assertEquals("the older reply is still there", listOf("An older reply"), before.map { it.content })
       assertNull("an older reply has no temperament (its orb shows neutral)", before.single().temperament)
+      assertEquals("and no photos (Dec 6, database 12)", "", before.single().imagePaths)
 
       runBlocking {
         dao.insertMessage(
@@ -107,6 +110,20 @@ class MigrationTemperamentTest {
       }
       val after = runBlocking { dao.getMessagesForChat("chat-1") }.associateBy { it.id }
       assertEquals("a new reply keeps its own temperament", 0.8f, after.getValue("m-new").temperament!!, 1e-6f)
+
+      // Dec 6: the chat screen reads messages through observeMessagesForChat, which names its columns one by one (it
+      // skips the stored tool steps). It left temperament out before, so every orb in the chat showed neutral; this
+      // checks the chat screen's own query gets each reply's temperament and each message's photos.
+      runBlocking {
+        dao.insertMessage(
+          MessageEntity(id = "m-photo", chatId = "chat-1", role = "user", content = "", imagePaths = "/a.jpg\n/b.jpg",
+            createdAt = 3000L)
+        )
+      }
+      val shown = runBlocking { dao.observeMessagesForChat("chat-1").first() }.associateBy { it.id }
+      assertEquals("the chat screen sees the reply's temperament", 0.8f, shown.getValue("m-new").temperament!!, 1e-6f)
+      assertNull(shown.getValue("m-old").temperament)
+      assertEquals("the chat screen sees the photos", "/a.jpg\n/b.jpg", shown.getValue("m-photo").imagePaths)
     } finally {
       db.close()
       context.deleteDatabase(name)

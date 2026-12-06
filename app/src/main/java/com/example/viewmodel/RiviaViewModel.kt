@@ -1,5 +1,6 @@
 package com.example.viewmodel
 
+import com.example.media.ImageStore
 import com.example.model.FailureVoice
 
 import android.app.Application
@@ -2322,9 +2323,39 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
   /**
    * Sends a new typed chat turn.
    */
+  // Dec 6 (Jordan: "Let's give rivia the ability you see my screen and images"): photos and screenshots waiting in the
+  // message bar until he sends (picked, shared in from another app, or captured). Already copied into app storage.
+  private val _pendingImages = MutableStateFlow<List<String>>(emptyList())
+  val pendingImages: StateFlow<List<String>> = _pendingImages.asStateFlow()
+
+  /** Copies the images in (downsized) and adds them to the message bar, up to 4. */
+  fun addPendingImages(uris: List<android.net.Uri>) {
+    if (uris.isEmpty()) return
+    viewModelScope.launch {
+      val room = (ImageStore.MAX_PER_MESSAGE - _pendingImages.value.size).coerceAtLeast(0)
+      val files = uris.take(room).mapNotNull { ImageStore.import(getApplication(), it) }
+      if (files.size < uris.take(room).size) showError("Couldn't read one of those images.")
+      _pendingImages.value = (_pendingImages.value + files.map { it.absolutePath }).take(ImageStore.MAX_PER_MESSAGE)
+    }
+  }
+
+  /** Adds an image already saved in app storage (a screen capture). */
+  fun addPendingImagePath(path: String) {
+    if (!ImageStore.isOurs(getApplication(), path) || path in _pendingImages.value) return
+    _pendingImages.value = (_pendingImages.value + path).take(ImageStore.MAX_PER_MESSAGE)
+  }
+
+  /** Takes an image back out of the message bar before sending (and deletes the copy). */
+  fun removePendingImage(path: String) {
+    _pendingImages.value = _pendingImages.value - path
+    runCatching { java.io.File(path).delete() }
+  }
+
   fun sendUserMessage(text: String) {
     val trimmed = text.trim()
-    if (trimmed.isEmpty() || _isStreaming.value) return
+    val images = _pendingImages.value
+    if ((trimmed.isEmpty() && images.isEmpty()) || _isStreaming.value) return
+    _pendingImages.value = emptyList()
 
     // Fail closed if this is a Rivia chat and layers didn't load
     val willBeLab = activeChat.value?.isLabChat ?: _pendingNewChatIsLab.value
@@ -2337,7 +2368,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
       viewModelScope.launch {
         activeTurnCompletionJob?.join()
         val settings = currentRunSettings.value
-        val initialChat = ensureActiveChatForFirstMessage(trimmed, settings)
+        val initialChat = ensureActiveChatForFirstMessage(trimmed.ifEmpty { "Photo" }, settings)
 
         getChatTurnMutex(initialChat.id).withLock {
           val chat = dao.getChatById(initialChat.id) ?: initialChat
@@ -2383,6 +2414,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
               channel =
                 if (isRivia) LayerConfigManager.channelForProfile(effectiveRiviaProfile) else "text",
               fingerprint = if (isRivia) (_profileFingerprints.value[normProf] ?: "") else "",
+              imagePaths = ImageStore.join(images),
             )
           dao.insertMessage(userMsg)
 
@@ -2392,6 +2424,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
             channel = RiviaChannel.TYPED_CHAT,
             priorMessagesBeforeUserTurn = priorMessages,
             userText = trimmed,
+            userImages = images,
             previousInteractionId = prevInteractionId,
             requestId = reqId,
           )
@@ -2486,6 +2519,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
                 if (isRivia) LayerConfigManager.channelForProfile(effectiveRiviaProfile)
                 else "text",
               fingerprint = if (isRivia) (_profileFingerprints.value[normProf] ?: "") else "",
+              imagePaths = targetMsg.imagePaths,
             )
           dao.insertMessage(newUserMsg)
 
@@ -2495,6 +2529,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
             channel = RiviaChannel.TYPED_CHAT,
             priorMessagesBeforeUserTurn = messagesBeforeEditedTurn,
             userText = trimmed,
+            userImages = ImageStore.pathsOf(targetMsg.imagePaths),
             previousInteractionId = branchPreviousInteractionId,
             requestId = reqId,
           )
@@ -2553,6 +2588,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
             channel = RiviaChannel.TYPED_CHAT,
             priorMessagesBeforeUserTurn = priorMessagesBeforeUserTurn,
             userText = userMsg.content,
+            userImages = ImageStore.pathsOf(userMsg.imagePaths),
             previousInteractionId = branchPreviousInteractionId,
             requestId = newReqId,
           )
@@ -2610,6 +2646,8 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
     userText: String,
     previousInteractionId: String?,
     requestId: String,
+    /** Dec 6: photos or screenshots sent with this message (file paths). */
+    userImages: List<String> = emptyList(),
     onDeltaCallback: ((String) -> Unit)? = null,
     onCompleteCallback: (() -> Unit)? = null,
     onErrorCallback: ((String, Boolean) -> Unit)? = null,
@@ -2853,6 +2891,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
           priorMessages = priorMessagesBeforeUserTurn,
           newUserText = userText,
           previousInteractionId = currentPrevId,
+          newUserImages = userImages,
           customBodyBuilder = customBodyBuilder,
           customStore = if (isRivia && bundle != null) bundle.engine.store else null,
           customServiceTier = if (isRivia && bundle != null) bundle.engine.service_tier else null,
