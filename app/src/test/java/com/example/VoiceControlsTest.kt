@@ -117,4 +117,52 @@ class VoiceControlsTest {
     assertEquals(listOf("Back a sentence", "Pause", "Next sentence"), n.actions.map { it.title.toString() })
     assertFalse(n.getLargeIcon() == null)
   }
+
+  /**
+   * Dec 6 (Jordan: "update the rivia app icon to match her ui theme now too"): her particle orb on black as the app
+   * icon, a themed (monochrome) version, and the notification orb, side by side in rivia-screens.
+   */
+  @Test
+  fun appIcon_isHerOrbOnBlack() {
+    val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+    val size = 432
+    val strip = android.graphics.Bitmap.createBitmap(size * 3, size, android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(strip)
+    c.drawColor(0xFF3A3F44.toInt()) // a plain wallpaper so the icon's edge shows
+    val icon = ctx.getDrawable(R.mipmap.ic_launcher) as android.graphics.drawable.AdaptiveIconDrawable
+    // 1. the icon as a launcher draws it (layers scaled so the middle 72 of 108 dp fill the square)
+    val pad = size / 4
+    icon.background!!.setBounds(-pad, -pad, size + pad, size + pad)
+    icon.foreground!!.setBounds(-pad, -pad, size + pad, size + pad)
+    c.save()
+    val clip = android.graphics.Path().apply { addCircle(size / 2f, size / 2f, size / 2f - 8f, android.graphics.Path.Direction.CW) }
+    c.clipPath(clip)
+    icon.background!!.draw(c)
+    icon.foreground!!.draw(c)
+    c.restore()
+    // 2. the themed icon (Android 13+ tints the monochrome layer)
+    c.save()
+    c.translate(size.toFloat(), 0f)
+    c.clipPath(clip)
+    c.drawColor(0xFF1F2A33.toInt())
+    val mono = icon.monochrome!!.mutate()
+    mono.setTint(0xFFCFE3F2.toInt())
+    mono.setBounds(-pad, -pad, size + pad, size + pad)
+    mono.draw(c)
+    c.restore()
+    // 3. the notification orb
+    c.drawBitmap(RiviaNotificationLook.render(size), size * 2f, 0f, null)
+    val edge = strip.getPixel(size / 2, 20)
+    assertTrue("the icon's edge is her black", android.graphics.Color.red(edge) < 30)
+    assertTrue("particles show near the middle",
+      (0 until size).any { x -> android.graphics.Color.red(strip.getPixel(x, size / 2)) > 180 })
+    try {
+      val dir = java.io.File(System.getProperty("user.dir"), "build/rivia-screens").apply { mkdirs() }
+      java.io.File(dir, "13-app-icon-themed-icon-notification-orb.png").outputStream().use {
+        strip.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+      }
+    } catch (e: Throwable) {
+      println("VoiceControlsTest: couldn't save the icon strip (${e.javaClass.simpleName})")
+    }
+  }
 }
