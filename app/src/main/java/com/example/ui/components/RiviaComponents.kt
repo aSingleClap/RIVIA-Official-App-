@@ -176,6 +176,10 @@ class RiviaParticleFieldController(
 
   var drawerWindowRect: SimpleRectPx = SimpleRectPx()
 
+  /** Dec 6: the playback bar at the top of the chat, and its dark fill (fades in under the particles). */
+  var playbackPanelWindowRect: SimpleRectPx = SimpleRectPx()
+  var playbackPanelFillAlpha: Float = 0f
+
   var dictateMicLevel: Float = 0f
   var liveOrbState: OrbState = OrbState.IDLE
   var liveMicLevel: Float = 0f
@@ -369,6 +373,7 @@ fun RiviaParticleFieldCanvas(
     val localDictateRect = controller.localRect(controller.dictationPanelWindowRect)
     val localWaveRect = controller.localRect(controller.dictationWaveformWindowRect)
     val localDrawerRect = controller.localRect(controller.drawerWindowRect)
+    val localPlaybackRect = controller.localRect(controller.playbackPanelWindowRect)
 
     engine.step(
       dtSec = dt,
@@ -384,6 +389,7 @@ fun RiviaParticleFieldCanvas(
       dictationPanelRect = localDictateRect,
       dictationWaveformRect = localWaveRect,
       drawerRect = localDrawerRect,
+      playbackPanelRect = localPlaybackRect,
       dictateMicLevel = controller.dictateMicLevel,
       liveOrbState = controller.liveOrbState,
       liveMicLevel = controller.liveMicLevel,
@@ -496,6 +502,24 @@ fun RiviaParticleFieldCanvas(
             localChatRect.cornerRadius,
             strokePaint,
           )
+        }
+
+        // Dec 6: the playback bar's #121212 fill, like the dictation panel's
+        val playFillA = controller.playbackPanelFillAlpha.coerceIn(0f, 1f)
+        if (playFillA > 0.002f && localPlaybackRect.isValid) {
+          scratchRectF.set(
+            localPlaybackRect.left,
+            localPlaybackRect.top,
+            localPlaybackRect.left + localPlaybackRect.width,
+            localPlaybackRect.top + localPlaybackRect.height,
+          )
+          fillPaint.color = 0xFF121212.toInt()
+          fillPaint.alpha = (playFillA * 255f).toInt().coerceIn(0, 255)
+          nc.drawRoundRect(scratchRectF, localPlaybackRect.cornerRadius, localPlaybackRect.cornerRadius, fillPaint)
+          strokePaint.strokeWidth = pxPerDp
+          strokePaint.color = 0xFF262626.toInt()
+          strokePaint.alpha = (playFillA * 0.45f * 255f).toInt().coerceIn(0, 255)
+          nc.drawRoundRect(scratchRectF, localPlaybackRect.cornerRadius, localPlaybackRect.cornerRadius, strokePaint)
         }
 
         val dictFillA = controller.dictationPanelFillAlpha.coerceIn(0f, 1f)
