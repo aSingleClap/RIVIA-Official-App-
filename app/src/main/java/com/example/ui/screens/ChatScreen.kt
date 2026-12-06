@@ -4683,6 +4683,7 @@ internal fun AssistantMessageBubble(
       waveOffset = waveOffset,
       removeAnimations = removeAnimations,
       onResting = { orbResting = it },
+      temperament = message.temperament ?: 0f,
       modifier =
         Modifier.padding(top = 4.dp)
           .onGloballyPositioned { orbTopLeft = it.positionInRoot() }

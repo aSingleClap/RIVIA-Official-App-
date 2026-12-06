@@ -27,7 +27,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
       ZoneEventEntity::class,
       PendingArrivalCallEntity::class,
     ],
-  version = 10,
+  version = 11,
   exportSchema = true,
 )
 abstract class RiviaDatabase : RoomDatabase() {
@@ -332,6 +332,14 @@ abstract class RiviaDatabase : RoomDatabase() {
         }
       }
 
+    /** Dec 6: each reply keeps the temperament she had for it (null for older replies). */
+    val MIGRATION_10_11: Migration =
+      object : Migration(10, 11) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL("ALTER TABLE `messages` ADD COLUMN `temperament` REAL")
+        }
+      }
+
     // Future schema changes must add explicit Migration(from, to) objects here;
     // fallbackToDestructiveMigration is never used so chats are never wiped.
     private val ALL_MIGRATIONS: Array<Migration> =
@@ -345,6 +353,7 @@ abstract class RiviaDatabase : RoomDatabase() {
         MIGRATION_7_8,
         MIGRATION_8_9,
         MIGRATION_9_10,
+        MIGRATION_10_11,
       )
 
     fun getInstance(context: Context): RiviaDatabase {

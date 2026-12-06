@@ -181,17 +181,6 @@ fun Modifier.dissolveAtEdges(seed: Int, enabled: Boolean = true): Modifier =
 //   - Speaking (read aloud): the sphere breathes and sparkles a little brighter.
 // With system animations off it's a still sphere and never comes apart.
 
-/**
- * Her temperament for the particles, [t] -1 loose (light, casual) .. +1 tight (serious, analytical), from the style the
- * tablet chose for her latest reply (Dec 5, Rivia's idea: "It communicates temperament through how the sphere holds
- * itself together rather than treating it like an indicator light"). 0 leaves every particle as it was.
- */
-@androidx.compose.runtime.Immutable
-data class RiviaMood(val t: Float = 0f)
-
-/** Provided at the app root (MoodLine.temperament); her reply orbs read it. */
-val LocalRiviaMood = compositionLocalOf { RiviaMood() }
-
 /** One point of the orb: its place on the sphere, its own twinkle, and its place in the thinking wave. */
 private class OrbPoint(
   val x: Float,
@@ -258,12 +247,17 @@ fun RiviaParticleOrb(
   removeAnimations: Boolean = false,
   /** Dec 5: true once every point is back at rest in the sphere (false while any is out in the wave or flying). */
   onResting: (Boolean) -> Unit = {},
+  /**
+   * Her temperament for this orb's own reply, -1 loose (light, casual) .. +1 tight (serious, analytical); 0 neutral
+   * (Dec 5, Rivia's idea: "It communicates temperament through how the sphere holds itself together rather than
+   * treating it like an indicator light"; Dec 6, Jordan: "Keep each orb's temperament from its own reply").
+   */
+  temperament: Float = 0f,
 ) {
   val points = remember { orbPoints() }
   // Dec 5: her temperament sets how the orb holds itself: tight draws it in, steady, barely twinkling, breathing less;
   // loose relaxes it, each point floating and drifting, the spin turning irregular. No brightness or speed changes.
-  val mood = LocalRiviaMood.current
-  val temper by animateFloatAsState(mood.t.coerceIn(-1f, 1f), tween(if (removeAnimations) 0 else 1500), label = "temperament")
+  val temper by animateFloatAsState(temperament.coerceIn(-1f, 1f), tween(if (removeAnimations) 0 else 1500), label = "temperament")
   val seconds by
     produceState(0f, removeAnimations) {
       if (removeAnimations) return@produceState

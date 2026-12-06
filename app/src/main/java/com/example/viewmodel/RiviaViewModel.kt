@@ -2800,6 +2800,12 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
       listOf(moodLineDeferred?.await().orEmpty(), memoryDeferred?.await().orEmpty())
         .filter { it.isNotBlank() }
         .joinToString("\n\n")
+    // Dec 6 (Jordan: "Keep each orb's temperament from its own reply"): this reply keeps the temperament she has now
+    if (isRivia) {
+      assistantMsg = assistantMsg.copy(temperament = MoodLine.temperament)
+      dao.updateMessage(assistantMsg)
+      _streamingMessageOverlay.value = assistantMsg
+    }
 
     val customBodyBuilder: ((JSONArray, String?, Boolean) -> JSONObject)? =
       if (isRivia && bundle != null) {

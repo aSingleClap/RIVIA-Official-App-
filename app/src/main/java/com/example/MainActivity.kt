@@ -21,9 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.network.MoodLine
-import com.example.ui.components.LocalRiviaMood
 import com.example.ui.components.LocalRiviaParticleFieldController
-import com.example.ui.components.RiviaMood
 import com.example.ui.components.LocationPermissionGate
 import com.example.ui.components.RiviaParticleFieldCanvas
 import com.example.ui.components.rememberRiviaParticleFieldController
@@ -92,11 +90,11 @@ fun RiviaAppRoot(viewModel: RiviaViewModel) {
   var layersFocusTarget by rememberSaveable { mutableStateOf<String?>(null) }
 
   val particleController = rememberRiviaParticleFieldController()
-  // Dec 5 (Rivia's idea, passed on by Jordan): the home sphere, the outlines and her reply orbs hold themselves
-  // according to her temperament: tight for serious or analytical, loose for light or casual (MoodLine.temperament)
-  val riviaMood = RiviaMood(t = MoodLine.temperament)
-  LaunchedEffect(riviaMood) {
-    particleController.temperament = riviaMood.t
+  // Dec 5 (Rivia's idea, passed on by Jordan): the home sphere and its outlines hold themselves according to her
+  // temperament now (MoodLine.temperament); each orb beside her replies keeps the one from its own reply (Dec 6)
+  val temperamentNow = MoodLine.temperament
+  LaunchedEffect(temperamentNow) {
+    particleController.temperament = temperamentNow
   }
   val sphereVisibleOnDestination =
     currentDestination == RiviaDestination.CHAT || currentDestination == RiviaDestination.LIVE_MODE
@@ -109,10 +107,7 @@ fun RiviaAppRoot(viewModel: RiviaViewModel) {
   }
 
   RiviaTheme(appUiMode = appUiMode) {
-    CompositionLocalProvider(
-      LocalRiviaParticleFieldController provides particleController,
-      LocalRiviaMood provides riviaMood,
-    ) {
+    CompositionLocalProvider(LocalRiviaParticleFieldController provides particleController) {
       Box(
         modifier = Modifier.fillMaxSize().background(RiviaBackground),
       ) {
