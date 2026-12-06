@@ -1198,8 +1198,6 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
   val tabletMcpClient = TabletMcpClient()
   private val tabletMoodClient = TabletMoodClient()
 
-  }
-
   val tabletServerUrl: StateFlow<String> =
     keyRepository.tabletServerUrlFlow.stateIn(
       viewModelScope,
