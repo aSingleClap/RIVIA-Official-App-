@@ -4639,7 +4639,6 @@ internal fun AssistantMessageBubble(
   thumbs: TrustThumbsState? = null,
 ) {
   val context = LocalContext.current
-  var thinkingExpanded by rememberSaveable(message.id) { mutableStateOf(false) }
 
   // Dec 5: no icon row under a reply that has no words yet; her orb comes apart into the thinking wave instead
   val waitingForText = isStreaming && message.content.isBlank() && message.errorMessage.isNullOrBlank()
@@ -4678,81 +4677,8 @@ internal fun AssistantMessageBubble(
       modifier = Modifier.weight(1f).widthIn(max = 640.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      // Soft tonal collapsible "Thinking" pill above the reply
-      if (message.thoughtSummary.isNotBlank()) {
-        Surface(
-          shape = RoundedCornerShape(14.dp),
-          color = RiviaSurface2,
-          border = BorderStroke(1.dp, RiviaBorder),
-          modifier =
-            Modifier.fillMaxWidth()
-              .clip(RoundedCornerShape(14.dp))
-              .clickable { thinkingExpanded = !thinkingExpanded },
-        ) {
-          Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-              ) {
-                StatusShape(status = StatusType.OK, size = 7.dp)
-                Text(
-                  text = "Thinking",
-                  style = MaterialTheme.typography.labelLarge,
-                  color = RiviaTextSecondary,
-                )
-              }
-              Icon(
-                imageVector =
-                  if (thinkingExpanded) Icons.Outlined.ExpandLess
-                  else Icons.Outlined.ExpandMore,
-                contentDescription =
-                  if (thinkingExpanded) "Collapse Thinking" else "Expand Thinking",
-                tint = RiviaIconDefault,
-                modifier = Modifier.size(18.dp),
-              )
-            }
-            AnimatedVisibility(visible = thinkingExpanded) {
-              Text(
-                text = message.thoughtSummary,
-                style = MaterialTheme.typography.bodySmall,
-                color = RiviaTextSecondary,
-                modifier = Modifier.padding(top = 4.dp),
-              )
-            }
-          }
-        }
-      }
-
-      // Background polling progress indicator
-      if (message.status.startsWith("polling")) {
-        Surface(
-          shape = RoundedCornerShape(12.dp),
-          color = RiviaSurface2,
-          border = BorderStroke(1.dp, RiviaBorder),
-        ) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-          ) {
-            StatusShape(status = StatusType.WARNING, size = 8.dp)
-            Text(
-              text = "Still working on it…",
-              style = MaterialTheme.typography.labelMedium,
-              fontFamily = ChivoMonoFontFamily,
-              color = RiviaWarningAmber,
-            )
-          }
-        }
-      }
+      // Dec 5 (Jordan: "Make sure to get rid of the amber pop ups and thinking box"): no "Thinking" box and no
+      // amber "Still working on it" pill; her orb's wave shows she's working, and her thinking is in Details.
 
       // The space her orb's thinking wave fills until her words arrive (the design's 150 x 34 dp cloud)
       if (waitingForText) {
@@ -5077,6 +5003,13 @@ private fun MessageDetailsDialog(
         DetailMonoRow("Thought Tokens", message.thoughtTokens.toString())
         DetailMonoRow("Time to First Token", "${message.ttftMs} ms")
         DetailMonoRow("Total Time", "${message.totalTimeMs} ms")
+        // Dec 5: her thought summary lives here now, not in a box above her reply
+        if (message.thoughtSummary.isNotBlank()) {
+          HorizontalDivider(color = RiviaBorder)
+          Text("Her thinking", style = MaterialTheme.typography.labelMedium, color = RiviaTextSecondary)
+          Text(message.thoughtSummary, style = MaterialTheme.typography.bodySmall, color = RiviaTextPrimary)
+          HorizontalDivider(color = RiviaBorder)
+        }
         if (message.h7TrimmedFrom != null && message.h7TrimmedTo != null) {
           DetailMonoRow(
             "H7 Spoken Limit",

@@ -22,6 +22,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
@@ -120,9 +121,14 @@ class ChatLookTest {
   @Test
   fun replyOnItsWay_keepsTheOrb_andStopButton() {
     rule.mainClock.autoAdvance = false
-    rule.setContent { Screen { Conversation(msg("a2", "assistant", "", status = "streaming"), streaming = true) } }
+    // a background reply that already has a thought summary: no "Thinking" box, no amber "Still working on it" pill
+    val pending = msg("a2", "assistant", "", status = "polling (in_progress)").copy(thoughtSummary = "Checking the plan")
+    rule.setContent { Screen { Conversation(pending, streaming = true) } }
     rule.mainClock.advanceTimeBy(1800) // the orb's points have flown into the thinking wave
     rule.onNodeWithContentDescription("Rivia is working on a reply").assertExists()
+    rule.onAllNodesWithText("Still working on it…").assertCountEquals(0)
+    rule.onAllNodesWithText("Thinking").assertCountEquals(0)
+    rule.onAllNodesWithText("Checking the plan").assertCountEquals(0)
     rule.onNodeWithTag("stop_streaming_button").assertExists()
     rule.onNodeWithTag("dictate_mic_button").assertExists()
     rule.onAllNodesWithContentDescription("Reply details").assertCountEquals(1) // only the finished reply has a row
