@@ -392,36 +392,42 @@ class ParticleFieldEngineTest {
     }
   }
 
-  /** Dec 5 (Jordan: "Tie the particles to her mood"): energy sets the pace, good/bad the glow, sure-of-herself the hold. */
+  /**
+   * Dec 5 (Rivia's idea, passed on by Jordan): temperament is how the sphere holds itself, not an indicator light.
+   * Tight (serious, analytical): a denser, steadier lattice. Loose (light, casual): points float and drift. Brightness
+   * stays the same either way.
+   */
   @Test
-  fun mood_setsPaceGlowAndHold() {
+  fun temperament_setsHowTheSphereHoldsItself_notBrightness() {
     val viewport = ViewportScale.fromPaneDp(390f, 844f)
-    fun settle(v: Float, a: Float, d: Float, seconds: Float = 4f): ParticleFieldEngine {
+    fun settle(t: Float, seconds: Float = 4f): ParticleFieldEngine {
       val engine = ParticleFieldEngine(count = 1350)
-      var t = 0f
-      while (t < seconds) {
+      var e = 0f
+      while (e < seconds) {
         engine.step(dtSec = 0.016f, canvasWidthPx = 780f, canvasHeightPx = 1688f, pxPerDp = 2f, viewportScale = viewport,
-          slotCenterXPx = 390f, slotCenterYPx = 740f, moodV = v, moodA = a, moodD = d)
-        t += 0.016f
+          slotCenterXPx = 390f, slotCenterYPx = 740f, temperament = t)
+        e += 0.016f
       }
       return engine
     }
-    val neutral = settle(0f, 0f, 0f)
-    val sure = settle(0f, 0f, 1f)
-    val unsure = settle(0f, 0f, -1f)
-    assertTrue("sure of herself: a little bigger", sure.sphereVisualScale > neutral.sphereVisualScale * 1.03f)
-    assertTrue("unsure: a little smaller", unsure.sphereVisualScale < neutral.sphereVisualScale * 0.97f)
+    val neutral = settle(0f)
+    val tight = settle(1f)
+    val loose = settle(-1f)
+    assertTrue("tight: drawn into a denser lattice", tight.sphereVisualScale < neutral.sphereVisualScale * 0.96f)
+    assertTrue("loose: a relaxed, wider boundary", loose.sphereVisualScale > neutral.sphereVisualScale * 1.03f)
+
+    // how far each point sits from the centre, relative to the average: loose varies much more than tight
+    fun spread(e: ParticleFieldEngine): Double {
+      val d = (0 until e.count).map {
+        kotlin.math.hypot((e.currX[it] - e.sphereCenterX).toDouble(), (e.currY[it] - e.sphereCenterY).toDouble())
+      }
+      val mean = d.average()
+      return kotlin.math.sqrt(d.sumOf { (it - mean) * (it - mean) } / d.size) / mean
+    }
+    assertTrue("loose points float and drift more than tight ones", spread(loose) > spread(tight) * 1.02)
 
     fun meanAlpha(e: ParticleFieldEngine) = (0 until e.count).sumOf { e.currAlpha[it].toDouble() } / e.count
-    val good = settle(1f, 0f, 0f)
-    val bad = settle(-1f, 0f, 0f)
-    assertTrue("feels good: brighter than when she feels bad", meanAlpha(good) > meanAlpha(bad) * 1.15)
-
-    // pace: after the same time, a lively sphere has turned further than a calm one
-    val lively = settle(0f, 1f, 0f)
-    val calm = settle(0f, -1f, 0f)
-    var movedApart = 0
-    for (i in 0 until lively.count) if (kotlin.math.abs(lively.rotX[i] - calm.rotX[i]) > 0.05f) movedApart++
-    assertTrue("energy changes how fast she turns", movedApart > lively.count / 4)
+    val ratio = meanAlpha(tight) / meanAlpha(loose)
+    assertTrue("not an indicator light: brightness about the same (ratio $ratio)", ratio in 0.9..1.1)
   }
 }
