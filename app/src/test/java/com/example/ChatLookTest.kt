@@ -20,6 +20,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -273,7 +275,11 @@ class ChatLookTest {
     for (i in 0 until engine.count) assertTrue("particle $i is on the bar", engine.detached[i] > 0.999f)
   }
 
-  /** Dec 5: her words wait for the orb's points to settle back into the sphere, then fade in from the top down. */
+  /**
+   * Dec 5: her words wait for the orb's points to settle back into the sphere, then fade in from the top down.
+   * Dec 6 (Jordan: "id like for the chat to appear as a whole fading in from top to bottom"): she keeps the wave while
+   * she writes, even once words are coming, and the whole reply appears at once when it's done.
+   */
   @Test
   fun replyFadesInTopToBottom_afterTheOrbSettles() {
     rule.mainClock.autoAdvance = false
@@ -288,12 +294,17 @@ class ChatLookTest {
       status = "streaming",
     )
     rule.mainClock.advanceTimeBy(400)
-    save("9a-words-held-while-the-orb-returns")
-    rule.mainClock.advanceTimeBy(900)
-    save("9b-orb-settled-words-fading-in")
+    save("9a-still-the-wave-while-she-writes")
+    rule.onAllNodesWithText("Leave the farm", substring = true).assertCountEquals(0)
     streaming = false
+    last = last.copy(status = "completed")
+    rule.mainClock.advanceTimeBy(500)
+    save("9b-orb-settling-then-the-whole-reply")
+    rule.mainClock.advanceTimeBy(700)
+    save("9b2-whole-reply-fading-in-top-down")
     rule.mainClock.advanceTimeBy(1500)
     save("9c-words-in")
+    rule.onAllNodesWithText("Leave the farm", substring = true).assertCountEquals(1)
     // both replies have their icon row again once the words are in (and no Share anywhere)
     rule.onAllNodesWithContentDescription("Copy reply").assertCountEquals(2)
     rule.onAllNodesWithContentDescription("Share reply").assertCountEquals(0)
@@ -363,5 +374,37 @@ class ChatLookTest {
     rule.onNodeWithTag("add_photo_button").assertExists()
     rule.onNodeWithTag("send_message_button").assertExists() // a photo alone can be sent
     save("11-photos-in-the-chat")
+  }
+
+  /** Dec 6 (Jordan: "a playback navigation bar ... to skip around spoken playback ... with a pause button"). */
+  @Test
+  fun playbackBar_showsWhereSheIs() {
+    rule.mainClock.autoAdvance = false
+    var paused by androidx.compose.runtime.mutableStateOf(false)
+    rule.setContent {
+      Screen {
+        Column(Modifier.size(390.dp, 300.dp)) {
+          com.example.ui.screens.VoicePlaybackPanel(
+            playback = com.example.audio.SpokenPlayback(
+              "a1", "Done. Leave the farm by 13:50 and you'll make the gym on time.", 6, 4, 2,
+              positionMs = 9_000, readyMs = 21_000, totalMs = 34_000, isPlaying = !paused, isPaused = paused, finished = false,
+            ),
+            controls = com.example.ui.screens.VoiceControls(togglePause = { paused = !paused }),
+            contentAlpha = 1f,
+            onPlayLatest = null,
+            onBoundsChanged = {},
+            drawOwnFill = true,
+          )
+        }
+      }
+    }
+    rule.mainClock.advanceTimeBy(300)
+    rule.onNodeWithTag("voice_playback_elapsed").assertTextEquals("0:09")
+    rule.onNodeWithTag("voice_playback_total").assertTextEquals("0:34")
+    rule.onNodeWithContentDescription("Pause her").assertExists()
+    save("12-playback-bar")
+    rule.onNodeWithTag("voice_play_pause").performClick()
+    rule.mainClock.advanceTimeBy(100)
+    rule.onNodeWithContentDescription("Play").assertExists()
   }
 }

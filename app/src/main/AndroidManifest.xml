@@ -87,6 +87,11 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
 
+        <!-- Dec 6: keeps her read-aloud going when you leave the app, with her playback controls -->
+        <service
+            android:name=".notify.RiviaVoiceService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
         <service
             android:name=".service.LiveVoiceService"
             android:enabled="true"

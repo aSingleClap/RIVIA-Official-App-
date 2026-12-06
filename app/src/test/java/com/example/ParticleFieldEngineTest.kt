@@ -349,6 +349,64 @@ class ParticleFieldEngineTest {
     assertEquals(0f, engine.sphereBrightness, 0.015f)
   }
 
+  /**
+   * Dec 6 (Jordan: the playback bar "expands using the same theme and animation as the dictate box"): opening it, the
+   * message bar's outline stays exactly where it is while particles from its band scatter up onto the bar's outline;
+   * every particle ends up on one of the two. Closing it, they come back down into the message bar's band.
+   */
+  @Test
+  fun playbackBar_formsOverTheChat_withoutDisturbingTheMessageBar() {
+    val engine = ParticleFieldEngine(count = 1350)
+    val viewport = ViewportScale.fromPaneDp(390f, 844f)
+    val pxPerDp = 2f
+    val wPx = 390f * pxPerDp
+    val hPx = 844f * pxPerDp
+    val chatRect = SimpleRectPx(8f * pxPerDp, (844f - 60f) * pxPerDp, 374f * pxPerDp, 52f * pxPerDp, 26f * pxPerDp)
+    val playRect = SimpleRectPx(12f * pxPerDp, 70f * pxPerDp, 366f * pxPerDp, 122f * pxPerDp, 26f * pxPerDp)
+    fun stepFor(seconds: Float) {
+      repeat((seconds / 0.016f).toInt()) {
+        engine.step(dtSec = 0.016f, canvasWidthPx = wPx, canvasHeightPx = hPx, pxPerDp = pxPerDp, viewportScale = viewport,
+          slotCenterXPx = wPx * 0.5f, slotCenterYPx = hPx * 0.44f, chatBarRect = chatRect, playbackPanelRect = playRect)
+      }
+    }
+    stepFor(0.016f)
+    engine.setMode(ParticleSceneMode.CHAT_BAR)
+    stepFor(2f)
+    val outlineBefore = (0 until engine.count).filter {
+      engine.targetKind[it] == ParticleFieldEngine.TARGET_CHAT_OUTLINE && !engine.isBand[it]
+    }
+    val bx = outlineBefore.associateWith { engine.currX[it] to engine.currY[it] }
+
+    engine.setMode(ParticleSceneMode.PLAYBACK_PANEL)
+    stepFor(0.25f)
+    for (i in outlineBefore) {
+      assertEquals("message-bar particle $i doesn't move", bx.getValue(i).first, engine.currX[i], 0.5f)
+      assertEquals(bx.getValue(i).second, engine.currY[i], 0.5f)
+    }
+    stepFor(2f)
+    val onBar = (0 until engine.count).count {
+      engine.targetKind[it] == ParticleFieldEngine.TARGET_PLAYBACK_OUTLINE && !engine.isBand[it]
+    }
+    assertEquals("the playback bar's whole outline", engine.playbackOutlineCount, onBar)
+    for (i in 0 until engine.count) {
+      assertTrue("particle $i is on the message bar or the playback bar", engine.detached[i] > 0.999f)
+      val k = engine.targetKind[i]
+      assertTrue(k == ParticleFieldEngine.TARGET_CHAT_OUTLINE || k == ParticleFieldEngine.TARGET_PLAYBACK_OUTLINE)
+      if (k == ParticleFieldEngine.TARGET_PLAYBACK_OUTLINE) {
+        assertTrue("on the playback bar (y ${engine.currY[i]})", engine.currY[i] < (70f + 122f + 12f) * pxPerDp)
+      }
+    }
+
+    engine.setMode(ParticleSceneMode.CHAT_BAR)
+    stepFor(0.25f)
+    for (i in outlineBefore) assertEquals("closing doesn't move the bar's outline either", bx.getValue(i).first, engine.currX[i], 0.5f)
+    stepFor(2f)
+    for (i in 0 until engine.count) {
+      assertEquals(ParticleFieldEngine.TARGET_CHAT_OUTLINE, engine.targetKind[i])
+      assertTrue(engine.currY[i] > (844f - 80f) * pxPerDp)
+    }
+  }
+
   @Test
   fun animationsOff_jumpsImmediatelyToEndStatesWithZeroParticleMovement() {
     val engine = ParticleFieldEngine(count = 1350)

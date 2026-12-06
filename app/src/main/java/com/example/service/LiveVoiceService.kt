@@ -3,15 +3,11 @@ package com.example.service
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
-import androidx.core.app.NotificationCompat
-import com.example.MainActivity
-import com.example.R
 
 /**
  * Section 6: Single foreground service declared with
@@ -51,6 +47,7 @@ class LiveVoiceService : Service() {
   override fun onCreate() {
     super.onCreate()
     createNotificationChannel()
+    com.example.notify.RiviaVoiceSession.start(this)
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -123,56 +120,11 @@ class LiveVoiceService : Service() {
     }
   }
 
+  // Dec 6 (Jordan: "a live notification that allows me to control playback and live mode ... update the
+  // notifications to match rivias current ui theme including the orb"): her media-style Live controls (pause her while
+  // she talks, mute, end), her orb and her black. RiviaVoiceSession keeps it up to date.
   private fun buildNotification(isMuted: Boolean): Notification {
-    val openAppIntent =
-      Intent(this, MainActivity::class.java).apply {
-        flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-      }
-    val contentPendingIntent =
-      PendingIntent.getActivity(
-        this,
-        0,
-        openAppIntent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-      )
-
-    val muteIntent =
-      Intent(this, LiveVoiceService::class.java).apply {
-        action = ACTION_TOGGLE_MUTE
-      }
-    val mutePendingIntent =
-      PendingIntent.getService(
-        this,
-        1,
-        muteIntent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-      )
-
-    val endIntent =
-      Intent(this, LiveVoiceService::class.java).apply {
-        action = ACTION_END
-      }
-    val endPendingIntent =
-      PendingIntent.getService(
-        this,
-        2,
-        endIntent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-      )
-
-    val muteLabel = if (isMuted) "Unmute" else "Mute"
-    val statusText = if (isMuted) "Microphone muted" else "Listening & speaking hands-free"
-
-    return NotificationCompat.Builder(this, CHANNEL_ID)
-      .setSmallIcon(R.drawable.ic_notification_orb)
-      .setContentTitle("Rivia Live")
-      .setContentText(statusText)
-      .setOngoing(true)
-      .setOnlyAlertOnce(true)
-      .setCategory(NotificationCompat.CATEGORY_SERVICE)
-      .setContentIntent(contentPendingIntent)
-      .addAction(0, muteLabel, mutePendingIntent)
-      .addAction(0, "End", endPendingIntent)
-      .build()
+    com.example.notify.RiviaVoiceSession.start(this)
+    return com.example.notify.RiviaVoiceSession.liveNotification(this, isMuted)
   }
 }

@@ -41,6 +41,8 @@ class ScreenCaptureService : Service() {
     val notification =
       NotificationCompat.Builder(this, CHANNEL)
         .setSmallIcon(R.drawable.ic_notification_orb)
+        .setLargeIcon(com.example.notify.RiviaNotificationLook.orb(this))
+        .setColor(com.example.notify.RiviaNotificationLook.COLOR)
         .setContentTitle("Showing Rivia your screen")
         .setContentText("One picture of this screen, then it stops.")
         .setOngoing(true)

@@ -61,6 +61,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
@@ -279,6 +281,13 @@ fun ChatScreen(
   val playbackAudioLevel by
     viewModel.audioPlayerManager.playbackAudioLevel.collectAsStateWithLifecycle()
   val speakingMsgId by viewModel.audioPlayerManager.speakingMessageId.collectAsStateWithLifecycle()
+  // Dec 6: the playback bar (pause, seek, skip a sentence)
+  val voicePlayback by viewModel.audioPlayerManager.playback.collectAsStateWithLifecycle()
+  val voiceControls =
+    remember(viewModel) {
+      val player = viewModel.audioPlayerManager
+      VoiceControls(togglePause = player::togglePausePlayback, seek = player::seekPlayback, skip = player::skipSentence)
+    }
   val audioError by viewModel.audioPlayerManager.lastAudioError.collectAsStateWithLifecycle()
   val audioNotice by viewModel.audioPlayerManager.lastAudioNotice.collectAsStateWithLifecycle()
   val statusBanner by viewModel.statusBannerMessage.collectAsStateWithLifecycle()
@@ -503,6 +512,8 @@ fun ChatScreen(
         // Right conversation pane
         Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
           ChatConversationPane(
+            voicePlayback = voicePlayback,
+            voiceControls = voiceControls,
             thumbs = trustThumbs,
             activeChatId = activeChat?.id,
             newChatResetToken = newChatResetToken,
@@ -902,6 +913,8 @@ fun ChatScreen(
           },
         ) {
           ChatConversationPane(
+            voicePlayback = voicePlayback,
+            voiceControls = voiceControls,
             thumbs = trustThumbs,
             activeChatId = activeChat?.id,
             newChatResetToken = newChatResetToken,
@@ -2335,6 +2348,9 @@ private fun ChatConversationPane(
   pendingImages: List<String> = emptyList(),
   onPickImages: (List<android.net.Uri>) -> Unit = {},
   onRemovePendingImage: (String) -> Unit = {},
+  /** Dec 6: her read-aloud for the playback bar, and its controls. */
+  voicePlayback: com.example.audio.SpokenPlayback? = null,
+  voiceControls: VoiceControls = VoiceControls(),
 ) {
   val context = LocalContext.current
   val view = LocalView.current
@@ -2563,6 +2579,26 @@ private fun ChatConversationPane(
     }
   val composerAlpha = remember { Animatable(if (isInTypedChat) 1f else 0f) }
   val dictationContentAlpha = remember { Animatable(if (isInDictationPanel) 1f else 0f) }
+  // Dec 6 (Jordan: "a playback navigation bar button that expands at the top ... using the same theme and animation
+  // as the dictate box"): open, her particles outline the bar first; ~730 ms later its fill and controls fade in
+  var playbackPanelOpen by rememberSaveable { mutableStateOf(false) }
+  LaunchedEffect(isInTypedChat, isInLiveMode, isInDictationPanel) {
+    if (!isInTypedChat || isInLiveMode || isInDictationPanel) playbackPanelOpen = false
+  }
+  BackHandler(enabled = playbackPanelOpen) { playbackPanelOpen = false }
+  val playbackContentAlpha = remember { Animatable(0f) }
+  LaunchedEffect(playbackPanelOpen) {
+    if (playbackPanelOpen) {
+      if (isSystemRemoveAnimationsEnabled(context)) {
+        playbackContentAlpha.snapTo(1f)
+      } else {
+        delay(730L)
+        playbackContentAlpha.animateTo(1f, tween(durationMillis = 200, easing = CubicBezierEasing(0.0f, 0.0f, 0.2f, 1.0f)))
+      }
+    } else {
+      playbackContentAlpha.animateTo(0f, tween(durationMillis = 160, easing = FastOutSlowInEasing))
+    }
+  }
   val liveCaptionsAlpha = remember { Animatable(if (isInLiveMode) 1f else 0f) }
   val liveControlsAlpha = remember { Animatable(if (isInLiveMode) 1f else 0f) }
   var isFirstTransitionPass by remember { mutableStateOf(true) }
@@ -2885,6 +2921,7 @@ private fun ChatConversationPane(
       isInDictationPanel -> ParticleSceneMode.DICTATION_PANEL
       isInTypedChat ->
         if (dictationExitedViaError) ParticleSceneMode.CHAT_BAR_AFTER_DICTATION_ERROR
+        else if (playbackPanelOpen) ParticleSceneMode.PLAYBACK_PANEL
         else ParticleSceneMode.CHAT_BAR
       else -> ParticleSceneMode.HOME
     }
@@ -2900,6 +2937,7 @@ private fun ChatConversationPane(
         ctrl.viewportScale = viewportScale
         ctrl.chatBarFillAlpha = composerAlpha.value
         ctrl.dictationPanelFillAlpha = dictationContentAlpha.value
+        ctrl.playbackPanelFillAlpha = playbackContentAlpha.value
         ctrl.dictateMicLevel = if (isInDictationPanel) currentDictationVoiceLevel else 0f
         ctrl.liveOrbState = liveState.orbState
         ctrl.liveMicLevel = liveMicLevel
@@ -3018,6 +3056,19 @@ private fun ChatConversationPane(
           }
           if (appUiMode != AppUiMode.LABS) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+              // Dec 6: the playback bar's button, next to read-aloud (typed chat only)
+              if (isInTypedChat && !isInLiveMode && !isInDictationPanel) {
+                IconButton(
+                  onClick = { playbackPanelOpen = !playbackPanelOpen },
+                  modifier = Modifier.minimumInteractiveComponentSize().testTag("voice_playback_button"),
+                ) {
+                  Icon(
+                    imageVector = if (playbackPanelOpen) Icons.Filled.PlayCircle else Icons.Outlined.PlayCircle,
+                    contentDescription = if (playbackPanelOpen) "Close playback controls" else "Open playback controls",
+                    tint = if (playbackPanelOpen || voicePlayback != null) RiviaIconActive else RiviaIconDefault,
+                  )
+                }
+              }
               // Auto read-aloud toggle directly in the top bar for Rivia and Dev modes (no model/profile selector)
               IconButton(
                 onClick = onToggleAutoReadAloud,
@@ -3341,6 +3392,31 @@ private fun ChatConversationPane(
           }
         }
       }
+    }
+
+    // Dec 6: the playback bar, under the top bar; it pushes the chat down instead of covering it
+    AnimatedVisibility(
+      visible = playbackPanelOpen && isInTypedChat,
+      enter = androidx.compose.animation.expandVertically(tween(260, easing = FastOutSlowInEasing)),
+      exit = androidx.compose.animation.shrinkVertically(tween(220, delayMillis = 120, easing = FastOutSlowInEasing)),
+    ) {
+      val latestReply =
+        messages.lastOrNull { it.role == "assistant" && it.status == "completed" && it.content.isNotBlank() }
+      VoicePlaybackPanel(
+        playback = voicePlayback,
+        controls = voiceControls,
+        contentAlpha = playbackContentAlpha.value,
+        onPlayLatest = latestReply?.let { m -> { onListenMessage(m) } },
+        drawOwnFill = particleController == null,
+        onBoundsChanged = { rect ->
+          particleController?.let { ctrl ->
+            if (ctrl.playbackPanelWindowRect != rect) {
+              ctrl.playbackPanelWindowRect = rect
+              ctrl.requestRedraw()
+            }
+          }
+        },
+      )
     }
 
     // Main content + bottom controls container:
@@ -4720,8 +4796,10 @@ internal fun AssistantMessageBubble(
 ) {
   val context = LocalContext.current
 
-  // Dec 5: no icon row under a reply that has no words yet; her orb comes apart into the thinking wave instead
-  val waitingForText = isStreaming && message.content.isBlank() && message.errorMessage.isNullOrBlank()
+  // Dec 5: no icon row under a reply that has no words yet; her orb comes apart into the thinking wave instead.
+  // Dec 6 (Jordan: "When rivia is using typed chat id like for the chat to appear as a whole fading in from top to
+  // bottom"): she keeps the wave until her whole reply is written, so it never appears a few words at a time.
+  val waitingForText = isStreaming && message.errorMessage.isNullOrBlank()
   val removeAnimations = isSystemRemoveAnimationsEnabled(context)
   // Where the wave goes: the free space where her text will appear, measured relative to the orb
   var orbTopLeft by remember { mutableStateOf<Offset?>(null) }
@@ -4740,9 +4818,11 @@ internal fun AssistantMessageBubble(
   var orbResting by remember { mutableStateOf(true) }
   val reveal = remember(message.id) { Animatable(if (waitingForText) 0f else 1f) }
   val hasWords = message.content.isNotBlank() || !message.errorMessage.isNullOrBlank()
-  LaunchedEffect(revealArmed, hasWords, orbResting) {
-    if (revealArmed && hasWords && orbResting && reveal.value < 1f) {
-      reveal.animateTo(1f, tween(durationMillis = if (removeAnimations) 0 else 900))
+  LaunchedEffect(revealArmed, hasWords, orbResting, waitingForText) {
+    if (revealArmed && hasWords && orbResting && !waitingForText && reveal.value < 1f) {
+      // the whole reply at once, top to bottom; a long one takes a little longer (0.9 s up to 1.5 s)
+      val ms = 900 + (message.content.length / 1000 * 150).coerceAtMost(600)
+      reveal.animateTo(1f, tween(durationMillis = if (removeAnimations) 0 else ms))
     }
   }
   val revealDone = !revealArmed || reveal.value >= 1f
@@ -4784,8 +4864,9 @@ internal fun AssistantMessageBubble(
         )
       }
 
-      // Borderless full-width assistant markdown prose (never rendered when content is empty)
-      if (message.content.isNotBlank()) {
+      // Borderless full-width assistant markdown prose (never rendered when content is empty, nor while she's still
+      // writing it: Dec 6, the reply appears whole)
+      if (message.content.isNotBlank() && !waitingForText) {
         MarkdownText(
           rawText = message.content,
           modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).revealTopToBottom { reveal.value },

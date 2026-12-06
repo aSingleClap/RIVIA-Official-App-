@@ -65,6 +65,8 @@ enum class ParticleSceneMode {
   DICTATION_PANEL,
   LIVE,
   DRAWER_OUTLINE,
+  /** Dec 6: typed chat with the playback bar open at the top: the message bar keeps its outline, the rest outline the bar. */
+  PLAYBACK_PANEL,
 }
 
 /**
@@ -196,6 +198,7 @@ class ParticleFieldEngine(
     const val DICTATE_SCATTER_TARGET_COUNT = 60
     const val DICTATE_WAVEFORM_TARGET_COUNT = 64
     const val DRAWER_OUTLINE_TARGET_COUNT = 1000
+    const val PLAYBACK_OUTLINE_TARGET_COUNT = 480
     const val PARTICLE_SEED = 0x52495649L
 
     const val TARGET_NONE = 0
@@ -204,6 +207,7 @@ class ParticleFieldEngine(
     const val TARGET_DICTATE_SCATTER = 3
     const val TARGET_DICTATE_WAVEFORM = 4
     const val TARGET_DRAWER_OUTLINE = 5
+    const val TARGET_PLAYBACK_OUTLINE = 6
 
     private val TWO_PI = (2.0 * PI).toFloat()
     private val PI_F = PI.toFloat()
@@ -213,6 +217,8 @@ class ParticleFieldEngine(
   }
 
   val chatOutlineCount: Int = min(CHAT_OUTLINE_TARGET_COUNT, count)
+  /** Dec 6: the playback bar's outline (what's left after the message bar's, up to 480). */
+  val playbackOutlineCount: Int = min(PLAYBACK_OUTLINE_TARGET_COUNT, ((count - chatOutlineCount) * 0.6f).roundToInt().coerceAtLeast(0))
   val dictateOutlineCount: Int =
     if (count >= 724) {
       DICTATE_OUTLINE_TARGET_COUNT
@@ -301,6 +307,9 @@ class ParticleFieldEngine(
 
   private val drawerOutlineXY = FloatArray((drawerOutlineCount.coerceAtLeast(1)) * 2)
   private var cachedDrawerRect = SimpleRectPx()
+
+  private val playbackOutlineXY = FloatArray((playbackOutlineCount.coerceAtLeast(1)) * 2)
+  private var cachedPlaybackRect = SimpleRectPx()
 
   // Whole-sphere state & smooth interpolation
   var mode: ParticleSceneMode = ParticleSceneMode.HOME
@@ -487,6 +496,7 @@ class ParticleFieldEngine(
     // Clear all targets first; particles not given a target below ease directly back to the sphere
     val prevTargetKind = targetKind.clone()
     val prevTargetSlot = targetSlot.clone()
+    val prevBand = isBand.clone()
     targetKind.fill(TARGET_NONE)
     targetSlot.fill(-1)
 
@@ -508,7 +518,18 @@ class ParticleFieldEngine(
 
       ParticleSceneMode.CHAT_BAR -> {
         val cCount = chatOutlineCount
-        if (prevMode == ParticleSceneMode.DICTATION_PANEL && dictateOutlineCount >= cCount && cCount > 0) {
+        if (prevMode == ParticleSceneMode.PLAYBACK_PANEL) {
+          // Dec 6: the playback bar closes: the message bar's outline and band stay put; the bar's particles come
+          // down and join the band around it
+          for (i in 0 until count) {
+            if (prevTargetKind[i] == TARGET_CHAT_OUTLINE) stay(i, TARGET_CHAT_OUTLINE, prevTargetSlot[i], prevBand[i])
+          }
+          var k = 0
+          for (i in 0 until count) {
+            if (targetKind[i] != TARGET_NONE) continue
+            bandOne(i, TARGET_CHAT_OUTLINE, cCount, k++)
+          }
+        } else if (prevMode == ParticleSceneMode.DICTATION_PANEL && dictateOutlineCount >= cCount && cCount > 0) {
           // Done from Dictation: the panel's edge particles drop straight down onto the message bar outline
           for (m in 0 until cCount) {
             val idx = ((m * dictateOutlineCount) / cCount).coerceIn(0, count - 1)
@@ -557,6 +578,40 @@ class ParticleFieldEngine(
         // 4. everything else: the soft band around the panel's edge
         assignBand(TARGET_DICTATE_OUTLINE, eCount)
         assignReleaseTimingsForClearedParticles(prevTargetKind, prevTargetSlot)
+      }
+
+      ParticleSceneMode.PLAYBACK_PANEL -> {
+        // Dec 6 (Jordan: the playback bar "expands using the same theme and animation as the dictate box"): the
+        // message bar keeps its outline where it is; particles from its band scatter up and gravitate onto the
+        // playback bar's outline; what's left is split between the two soft bands
+        val cCount = chatOutlineCount
+        val pCount = playbackOutlineCount
+        var kept = 0
+        for (i in 0 until count) {
+          if (prevTargetKind[i] == TARGET_CHAT_OUTLINE && !prevBand[i]) {
+            stay(i, TARGET_CHAT_OUTLINE, prevTargetSlot[i], false)
+            kept++
+          }
+        }
+        if (kept == 0) for (m in 0 until cCount) assignGather(m, TARGET_CHAT_OUTLINE, scatterSlot(m, cCount))
+        var p = 0
+        for (i in 0 until count) {
+          if (p >= pCount) break
+          if (targetKind[i] != TARGET_NONE) continue
+          assignGather(i, TARGET_PLAYBACK_OUTLINE, scatterSlot(p, pCount))
+          p++
+        }
+        var k = 0
+        for (i in 0 until count) {
+          if (targetKind[i] != TARGET_NONE) continue
+          if (k % 2 == 0) {
+            if (prevTargetKind[i] == TARGET_CHAT_OUTLINE && prevBand[i]) stay(i, TARGET_CHAT_OUTLINE, prevTargetSlot[i], true)
+            else bandOne(i, TARGET_CHAT_OUTLINE, cCount, k)
+          } else {
+            bandOne(i, TARGET_PLAYBACK_OUTLINE, pCount, k)
+          }
+          k++
+        }
       }
 
       ParticleSceneMode.DRAWER_OUTLINE -> {
@@ -620,6 +675,29 @@ class ParticleFieldEngine(
     particleDuration[i] = 0.55f + rnd(i, 4) * 0.35f
   }
 
+  /** Dec 6: particle [i] keeps where it is (same element, same spot): no scatter, no travel. */
+  private fun stay(i: Int, kind: Int, slot: Int, band: Boolean) {
+    targetKind[i] = kind
+    targetSlot[i] = slot
+    isBand[i] = band
+    ctrlDxDp[i] = 0f
+    ctrlDyDp[i] = 0f
+    particleDelay[i] = 0f
+    particleDuration[i] = 0.01f
+  }
+
+  /** Dec 6: particle [i] joins [kind]'s soft band (the [k]-th to join), like assignBand does for all the rest. */
+  private fun bandOne(i: Int, kind: Int, slots: Int, k: Int) {
+    if (slots <= 0) return
+    targetKind[i] = kind
+    targetSlot[i] = scatterSlot(k + 101, slots)
+    isBand[i] = true
+    val side = if (rnd(i, 7) < 0.5f) -1f else 1f
+    bandOffsetDp[i] = side * (1.5f + rnd(i, 8) * 3.5f)
+    particleDelay[i] = rnd(i, 9) * 0.20f
+    particleDuration[i] = 0.60f + rnd(i, 10) * 0.30f
+  }
+
   /** Every particle still without a target joins [kind]'s outline as the soft band (1.5-5 dp off it, either side). */
   private fun assignBand(kind: Int, slots: Int) {
     if (slots <= 0) return
@@ -672,6 +750,7 @@ class ParticleFieldEngine(
         TARGET_DICTATE_SCATTER -> dictateScatterCount
         TARGET_DICTATE_WAVEFORM -> dictateWaveformCount
         TARGET_DRAWER_OUTLINE -> drawerOutlineCount
+        TARGET_PLAYBACK_OUTLINE -> playbackOutlineCount
         else -> count
       }.coerceAtLeast(1)
     return (slot.toFloat() / denom.toFloat()).coerceIn(0f, 1f)
@@ -685,6 +764,7 @@ class ParticleFieldEngine(
       ParticleSceneMode.CHAT_BAR_AFTER_DICTATION_ERROR ->
         floatArrayOf(-110f, 0.75f, 0.0f, 1.0f) // Dec 5: no sphere behind the chat (its particles are in the bar)
       ParticleSceneMode.DICTATION_PANEL -> floatArrayOf(-110f, 0.75f, 0.0f, 0.85f) // Dec 5: all particles on the panel
+      ParticleSceneMode.PLAYBACK_PANEL -> floatArrayOf(-110f, 0.75f, 0.0f, 1.0f) // Dec 6: like the chat (no sphere)
       ParticleSceneMode.LIVE -> floatArrayOf(-50f, 1.05f, 1.00f, 0.0f)
       ParticleSceneMode.DRAWER_OUTLINE -> targetSphereParamsForMode(underlyingModeBeforeDrawer)
     }
@@ -708,6 +788,8 @@ class ParticleFieldEngine(
     dictationPanelRect: SimpleRectPx = SimpleRectPx(),
     dictationWaveformRect: SimpleRectPx = SimpleRectPx(),
     drawerRect: SimpleRectPx = SimpleRectPx(),
+    /** Dec 6: the playback bar at the top of the chat. */
+    playbackPanelRect: SimpleRectPx = SimpleRectPx(),
     dictateMicLevel: Float = 0f,
     liveOrbState: OrbState = OrbState.IDLE,
     liveMicLevel: Float = 0f,
@@ -978,6 +1060,23 @@ class ParticleFieldEngine(
       outXY = drawerOutlineXY,
     )?.let { cachedDrawerRect = it }
 
+    // Dec 6: the playback bar's outline (a default strip under the top bar until it's measured)
+    val effectivePlaybackRect =
+      if (playbackPanelRect.isValid) {
+        playbackPanelRect
+      } else {
+        val m = 12f * safePxPerDp
+        SimpleRectPx(left = m, top = 72f * safePxPerDp, width = (wPx - 2f * m).coerceAtLeast(40f),
+          height = 128f * safePxPerDp, cornerRadius = 26f * safePxPerDp)
+      }
+    ensureOutlineCache(
+      rect = effectivePlaybackRect,
+      cached = cachedPlaybackRect,
+      insetPx = 0.75f * safePxPerDp,
+      targetCount = playbackOutlineCount,
+      outXY = playbackOutlineXY,
+    )?.let { cachedPlaybackRect = it }
+
     // Effective Dictation waveform band
     val waveLeft: Float
     val waveWidth: Float
@@ -1131,6 +1230,19 @@ class ParticleFieldEngine(
               val off = bandOffsetDp[i] * safePxPerDp
               destX += outlineNormalX(dictateOutlineXY, dictateOutlineCount, s) * off
               destY += outlineNormalY(dictateOutlineXY, dictateOutlineCount, s) * off
+            }
+          }
+          TARGET_PLAYBACK_OUTLINE -> {
+            val s = slot.coerceIn(0, (playbackOutlineCount - 1).coerceAtLeast(0))
+            destX = playbackOutlineXY[s * 2]
+            destY = playbackOutlineXY[s * 2 + 1]
+            // like the dictation panel's twinkling edge
+            destAlpha = (frontBaseOpacity[i] * twinkleFactor * (if (isBand[i]) 0.25f else 0.72f)).coerceIn(0f, 1f)
+            destRadius = radiusDp[i] * safePxPerDp * (if (isBand[i]) 0.85f else 1f)
+            if (isBand[i]) {
+              val off = bandOffsetDp[i] * safePxPerDp
+              destX += outlineNormalX(playbackOutlineXY, playbackOutlineCount, s) * off
+              destY += outlineNormalY(playbackOutlineXY, playbackOutlineCount, s) * off
             }
           }
           TARGET_DICTATE_SCATTER -> {

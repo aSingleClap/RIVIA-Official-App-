@@ -60,6 +60,8 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    // Dec 6: her voice's media controls (notification, lock screen, earbuds) for read-aloud and Live
+    com.example.notify.RiviaVoiceSession.start(this)
     if (savedInstanceState == null) takeSharedImages(intent)
     enableEdgeToEdge(
       statusBarStyle = SystemBarStyle.dark(0xFF0A0E0D.toInt()),
