@@ -3,6 +3,7 @@ package com.example.ui.components
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -14,7 +15,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
@@ -250,8 +250,9 @@ fun RiviaParticleOrb(
   val seconds by
     produceState(0f, removeAnimations) {
       if (removeAnimations) return@produceState
-      val start = withFrameNanos { it }
-      while (true) withFrameNanos { value = (it - start) / 1_000_000_000f }
+      // an endless animation: test screens pause these (InfiniteAnimationPolicy) instead of waiting forever
+      val start = withInfiniteAnimationFrameNanos { it }
+      while (true) withInfiniteAnimationFrameNanos { value = (it - start) / 1_000_000_000f }
     }
   // Remember the last place the wave had, so the points can fly back from there after the space is gone
   val lastWave = remember { mutableStateOf<Offset?>(null) }
