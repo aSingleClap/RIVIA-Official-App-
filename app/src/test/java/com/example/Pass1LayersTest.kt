@@ -848,10 +848,11 @@ class Pass1LayersTest {
         renderedTextColorForTag("profile_dot_balanced"),
       )
 
-      // 2) H9 "No reply" notice stays amber #F2C14E
+      // 2) Dec 5 (Jordan: "rivia should let me know when there are failures and what they are herself"): the H9
+      // "No reply" is her own words in her normal text color #EDEDED, no longer an amber box
       assertEquals(
-        "H9 No reply notice must be #F2C14E in $mode",
-        expectedAmber,
+        "H9 No reply line must be her normal text color in $mode",
+        Color(0xFFEDEDED),
         renderedTextColorForTag("h9_no_reply_notice"),
       )
 

@@ -1,5 +1,7 @@
 package com.example.viewmodel
 
+import com.example.model.FailureVoice
+
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -3225,6 +3227,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
                   )
                 dao.updateMessage(assistantMsg)
                 _streamingMessageOverlay.value = null
+                speakFailureIfAutoRead(channel, settings.autoReadAloud, assistantMsg, rawSelectedProfile == "live_typed")
 
                 if (isRivia && channel == RiviaChannel.LIVE_VOICE) {
                   updateTurnDispatchCompletion(
@@ -3316,6 +3319,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
                   )
                 dao.updateMessage(assistantMsg)
                 _streamingMessageOverlay.value = null
+                speakFailureIfAutoRead(channel, settings.autoReadAloud, assistantMsg, rawSelectedProfile == "live_typed")
 
                 if (isRivia && channel == RiviaChannel.LIVE_VOICE) {
                   updateTurnDispatchCompletion(
@@ -3528,6 +3532,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
                 )
               dao.updateMessage(assistantMsg)
               _streamingMessageOverlay.value = null
+              speakFailureIfAutoRead(channel, settings.autoReadAloud, assistantMsg, rawSelectedProfile == "live_typed")
 
               if (isRivia && channel == RiviaChannel.LIVE_VOICE) {
                 updateTurnDispatchCompletion(
@@ -3611,6 +3616,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
         )
       runCatching { dao.updateMessage(assistantMsg) }
       _streamingMessageOverlay.value = null
+      speakFailureIfAutoRead(channel, settings.autoReadAloud, assistantMsg, rawSelectedProfile == "live_typed")
       if (isRivia && channel == RiviaChannel.LIVE_VOICE) {
         runCatching {
           updateTurnDispatchCompletion(
@@ -5344,6 +5350,25 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
         showError("Couldn't read that backup file.")
       }
     }
+  }
+
+  /**
+   * Dec 5 (Jordan: "rivia should let me know when there are failures and what they are herself"): with auto read-aloud
+   * on in typed chat, a failed reply is spoken too, as her own words about what went wrong (FailureVoice).
+   */
+  private fun speakFailureIfAutoRead(
+    channel: RiviaChannel,
+    autoReadAloud: Boolean,
+    msg: MessageEntity,
+    isLiveTyped: Boolean,
+  ) {
+    if (channel != RiviaChannel.TYPED_CHAT || !autoReadAloud) return
+    val err = msg.errorMessage?.takeIf { it.isNotBlank() } ?: return
+    audioPlayerManager.speakMarkdownMessage(
+      messageId = msg.id,
+      rawMarkdown = FailureVoice.line(err),
+      isLiveChannel = isLiveTyped,
+    )
   }
 
   fun showError(message: String) {
