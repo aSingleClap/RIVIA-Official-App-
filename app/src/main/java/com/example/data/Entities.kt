@@ -60,6 +60,11 @@ data class MessageEntity(
   @ColumnInfo(defaultValue = "''") val ruleEventsSummary: String = "",
   val h7TrimmedFrom: Int? = null,
   val h7TrimmedTo: Int? = null,
+  /**
+   * Dec 6 (Jordan: "Keep each orb's temperament from its own reply"): her temperament for this reply, -1 loose .. +1
+   * tight, from the style the tablet chose for it; null for replies from before (their orb shows neutral).
+   */
+  val temperament: Float? = null,
 )
 
 @Entity(tableName = "cached_models")

@@ -298,4 +298,20 @@ class ChatLookTest {
     rule.onAllNodesWithContentDescription("Copy reply").assertCountEquals(2)
     rule.onAllNodesWithContentDescription("Share reply").assertCountEquals(0)
   }
+
+  /** Dec 6: each orb keeps its own reply's temperament: tight (crisp) beside one reply, loose (playful) beside another. */
+  @Test
+  fun orbsKeepTheirOwnTemperament_tightAndLoose() {
+    rule.mainClock.autoAdvance = false
+    rule.setContent {
+      Screen {
+        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(40.dp)) {
+          RiviaParticleOrb(thinking = false, speaking = false, waveOffset = null, size = 160.dp, temperament = 1f)
+          RiviaParticleOrb(thinking = false, speaking = false, waveOffset = null, size = 160.dp, temperament = -1f)
+        }
+      }
+    }
+    rule.mainClock.advanceTimeBy(2000)
+    save("10-orb-tight-top-loose-bottom")
+  }
 }
