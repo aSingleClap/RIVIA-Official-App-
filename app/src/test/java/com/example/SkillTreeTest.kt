@@ -53,4 +53,34 @@ class SkillTreeTest {
     assertNull(TabletTrustClient.parseSnapshot(JSONObject("""{"ok": true}""")).skills)
     assertFalse(TabletTrustClient.parseSnapshot(JSONObject("""{"ok": true}""")).killed)
   }
+
+  @Test
+  fun snapshot_ignoresRetiredTrustAndUnlocksAndHandlesMissingKeys() {
+    val withRetired =
+      JSONObject(
+        """{"ok": true,
+            "trust": {"value": 0.2, "start": 0.2, "days": 0, "retired": true},
+            "unlocks": {},
+            "state": {
+              "trust": {"value": 0.2, "start": 0.2, "days": 0, "retired": true},
+              "satisfaction": {"value": 0.75, "evidence": 4.0}
+            },
+            "kill": {"killed": false}}"""
+      )
+    val snapWith = TabletTrustClient.parseSnapshot(withRetired)
+    assertEquals(0.75, snapWith.satisfaction!!, 1e-9)
+    assertEquals(4.0, snapWith.satisfactionEvidence, 1e-9)
+    assertFalse(snapWith.killed)
+
+    val withoutRetired =
+      JSONObject(
+        """{"ok": true,
+            "state": {"satisfaction": {"value": 0.60, "evidence": 2.0}},
+            "kill": {"killed": true}}"""
+      )
+    val snapWithout = TabletTrustClient.parseSnapshot(withoutRetired)
+    assertEquals(0.60, snapWithout.satisfaction!!, 1e-9)
+    assertEquals(2.0, snapWithout.satisfactionEvidence, 1e-9)
+    assertTrue(snapWithout.killed)
+  }
 }

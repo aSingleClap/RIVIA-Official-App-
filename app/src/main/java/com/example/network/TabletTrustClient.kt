@@ -13,23 +13,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Step 6.9: the client for Layer 6 on the tablet (/app/trust): trust, your satisfaction,
-// sure-by-area, the unlocks you switch by hand, the off switch, and thumbs on her messages.
+// Step 6.9: the client for Layer 6 on the tablet (/app/trust): your satisfaction, sure-by-area,
+// double-check flags, the skill tree, the off switch, hard limits, and thumbs and words on her messages.
 // Same door and rules as the mood dial and /app/progress: plain HTTP with the app token, never an MCP tool, so
 // Gemini never sees it. No retries, 10 s timeouts, never logs or shows the app token.
 // The adjustable values on /app/trust come back in /app/progress's shape: TabletProgressClient("/app/trust") reads
 // those, so the small per-step card is the same one Layer 5 uses.
-
-data class TrustUnlock(
-  val id: String,
-  val words: String,
-  /** "earning", "ready" (she'd bring it up), "active", "paused" (on but under a line) or "killed". */
-  val state: String,
-  val switchedOn: Boolean,
-  val trustLine: Double?,
-  val satisfactionLine: Double?,
-  val daysLine: Int?,
-)
 
 data class TrustFlag(val area: String, val value: Double, val say: String)
 
@@ -40,15 +29,10 @@ data class TrustDay(val day: String, val predictions: Int, val hits: Int, val he
 data class TrustAction(val at: Long, val kind: String, val what: String, val reason: String, val who: String)
 
 data class TrustSnapshot(
-  /** Null until Step 6 has judged a day (scheduling parked means none yet). */
-  val trust: Double?,
-  val trustStart: Double?,
-  val trustDays: Int,
   val satisfaction: Double?,
   val satisfactionEvidence: Double,
   val areas: List<TrustArea>,
   val flags: List<TrustFlag>,
-  val unlocks: List<TrustUnlock>,
   val killed: Boolean,
   val hardLimits: List<Pair<String, String>>,
   val days: List<TrustDay>,
@@ -104,7 +88,6 @@ class TabletTrustClient {
     /** GET /app/trust's reply -> what the card draws. Unknown fields are ignored. */
     fun parseSnapshot(obj: JSONObject): TrustSnapshot {
       val state = obj.optJSONObject("state")
-      val tr = state?.optJSONObject("trust")
       val sat = state?.optJSONObject("satisfaction")
       val areas = buildList {
         val conf = state?.optJSONObject("confidence")
@@ -118,24 +101,6 @@ class TabletTrustClient {
         for (i in 0 until arr.length()) {
           val f = arr.optJSONObject(i) ?: continue
           add(TrustFlag(f.optString("area", ""), f.optDouble("value", 0.0), f.optString("say", "")))
-        }
-      }
-      val unlocks = buildList {
-        val u = obj.optJSONObject("unlocks") ?: JSONObject()
-        u.keys().forEach { id ->
-          val o = u.optJSONObject(id) ?: return@forEach
-          val lines = o.optJSONObject("lines")
-          add(
-            TrustUnlock(
-              id = id,
-              words = o.optString("words", id),
-              state = o.optString("state", "earning"),
-              switchedOn = o.optBoolean("switched_on", false),
-              trustLine = optDouble(lines, "trust"),
-              satisfactionLine = optDouble(lines, "satisfaction"),
-              daysLine = lines?.let { if (it.has("days")) it.optInt("days") else null },
-            )
-          )
         }
       }
       val hard = buildList {
@@ -187,14 +152,10 @@ class TabletTrustClient {
       }
       val skills = parseSkills(obj.optJSONObject("skills"))
       return TrustSnapshot(
-        trust = optDouble(tr, "value"),
-        trustStart = optDouble(tr, "start"),
-        trustDays = tr?.optInt("days", 0) ?: 0,
         satisfaction = optDouble(sat, "value"),
         satisfactionEvidence = optDouble(sat, "evidence") ?: 0.0,
         areas = areas,
         flags = flags,
-        unlocks = unlocks,
         killed = obj.optJSONObject("kill")?.optBoolean("killed", false) ?: false,
         hardLimits = hard,
         days = days,
@@ -298,15 +259,11 @@ class TabletTrustClient {
   ): TrustResult =
     call(serverUrl, appToken, "/words", wordsBody(messageId, text, replyText, sentAtMs, replyAtMs, chatId))
 
-  /** You switch one unlock on or off. Hard limits are refused by the tablet (403). */
-  suspend fun setUnlock(serverUrl: String, appToken: String, id: String, on: Boolean): TrustResult =
-    call(serverUrl, appToken, "/unlock", JSONObject().put("unlock", id).put("on", on))
-
-  /** The off switch: every unlock off, trust starts over. */
   /** Skill tree: you step a tool skill up or down. The tablet refuses a step that isn't earned (403). */
   suspend fun setSkill(serverUrl: String, appToken: String, skill: String, mode: Int): TrustResult =
     call(serverUrl, appToken, "/skill", JSONObject().put("skill", skill).put("mode", mode))
 
+  /** The off switch: puts every tool skill back to asking first and counts satisfaction and sure-by-area from now. */
   suspend fun setKill(serverUrl: String, appToken: String, kill: Boolean): TrustResult =
     call(serverUrl, appToken, "/kill", JSONObject().put("kill", kill))
 

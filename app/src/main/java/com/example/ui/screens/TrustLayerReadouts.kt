@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
@@ -12,17 +11,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.example.network.TrustSnapshot
-import com.example.network.TrustUnlock
 import com.example.ui.theme.RiviaErrorRed as RiviaDestructive
 import com.example.ui.theme.RiviaMutedText as RiviaSecondaryText
 import com.example.ui.theme.RiviaTextPrimary
-import com.example.ui.theme.RiviaWarningAmber as RiviaAmber
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// Step 6.9: the read-outs inside Layer 6's tiles (TrustLayerCard.kt). Read-only text and the two kinds of switch;
-// the switches only ask TrustLayerCard to show its "are you sure" box, they never post anything themselves.
+// Step 6.9: the read-outs inside Layer 6's tiles (TrustLayerCard.kt). Read-only text and the off switch;
+// the off switch only asks TrustLayerCard to show its "are you sure" box, and never posts anything itself.
 
 internal fun trustTwo(x: Double?): String = if (x == null) "not yet" else String.format(Locale.US, "%.2f", x)
 
@@ -45,20 +42,10 @@ private fun TrustLine(label: String, value: String) {
   }
 }
 
-private fun trustStateWords(u: TrustUnlock): String =
-  when (u.state) {
-    "ready" -> "She'd bring this up"
-    "active" -> "On"
-    "paused" -> "On, but paused (under a line)"
-    "killed" -> "Off switch is on"
-    else -> "Earning"
-  }
-
 @Composable
 internal fun TrustStepReadout(
   shows: String,
   snap: TrustSnapshot,
-  onUnlock: (TrustUnlock, Boolean) -> Unit,
   onKill: (Boolean) -> Unit,
 ) {
   when (shows) {
@@ -76,44 +63,17 @@ internal fun TrustStepReadout(
     "flags" ->
       if (snap.flags.isEmpty()) TrustHint("Nothing flagged.")
       else snap.flags.forEach { TrustHint(it.say, error = false) }
-    "trust" -> {
-      TrustLine("Trust", trustTwo(snap.trust))
-      TrustLine("Starts at", trustTwo(snap.trustStart))
-      TrustLine("Days counted", snap.trustDays.toString())
-    }
-    "unlocks" ->
-      snap.unlocks.forEach { u ->
-        Row(
-          modifier = Modifier.fillMaxWidth().testTag("trust_unlock_${u.id}"),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Column(modifier = Modifier.weight(1f)) {
-            Text(u.words, style = MaterialTheme.typography.bodySmall, color = RiviaTextPrimary)
-            Text(
-              "${trustStateWords(u)}. Needs trust ${trustTwo(u.trustLine)}, satisfaction ${trustTwo(u.satisfactionLine)}, ${u.daysLine ?: "?"} days.",
-              style = MaterialTheme.typography.bodySmall,
-              color = if (u.state == "ready") RiviaAmber else RiviaSecondaryText,
-            )
-          }
-          Switch(
-            checked = u.switchedOn,
-            enabled = !snap.killed,
-            onCheckedChange = { onUnlock(u, it) },
-            modifier = Modifier.testTag("trust_unlock_switch_${u.id}"),
-          )
-        }
-      }
     "kill" -> {
       Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
-          if (snap.killed) "Off switch is ON: every unlock is off" else "Off switch",
+          if (snap.killed) "Off switch is ON: every tool skill asks first" else "Off switch",
           style = MaterialTheme.typography.bodySmall,
           color = if (snap.killed) RiviaDestructive else RiviaTextPrimary,
           modifier = Modifier.weight(1f),
         )
         Switch(checked = snap.killed, onCheckedChange = onKill, modifier = Modifier.testTag("trust_kill_switch"))
       }
-      Text("Never unlockable", style = MaterialTheme.typography.labelMedium, color = RiviaTextPrimary)
+      Text("Hard limits", style = MaterialTheme.typography.labelMedium, color = RiviaTextPrimary)
       snap.hardLimits.forEach { (_, why) -> TrustHint(why) }
       if (snap.actions.isNotEmpty()) {
         Text("Recent log", style = MaterialTheme.typography.labelMedium, color = RiviaTextPrimary)

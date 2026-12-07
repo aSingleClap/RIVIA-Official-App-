@@ -48,13 +48,12 @@ import com.example.viewmodel.RiviaViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-// Step 6.9: Layer 6, Trust, on the Layers screen. Same look as Layer 5: a header and one
-// tile per sub-step. Data comes from GET /app/trust with the app token; switches post to /app/trust/unlock and
-// /app/trust/kill. Nothing here is a Gemini tool.
-// Jordan (Nov 23): "I will decide what she unlocks and unlock it by hand. If scores on accuracy and my satisfaction
-// support earned trust then she can bring it up". So every unlock switch is yours, asks before it changes, and the
-// hard limits are shown read-only with no switch at all.
-// In shadow, switching an unlock on is recorded but nothing reads it yet: the card says so plainly.
+// Step 6.9: Layer 6, Trust, on the Layers screen. Same look as Layer 5: a header, the skill tree, and one
+// tile per sub-step. Data comes from GET /app/trust with the app token; skill steps post to /app/trust/skill and
+// the off switch posts to /app/trust/kill. Nothing here is a Gemini tool.
+// Every skill step and the off switch ask before they change, and the hard limits are shown read-only with no
+// switch at all.
+// In shadow, a change is recorded but nothing reads it yet: the card says so plainly.
 
 private data class TrustSubStep(
   val testTag: String,
@@ -91,23 +90,9 @@ private val TRUST_SUB_STEPS =
       shows = "flags",
     ),
     TrustSubStep(
-      "trust_step_6_6",
-      "6.6 Trust",
-      "The old single trust number. It only grew from her day plans, which went with scheduling, so it stays at its start. The skill tree replaced it.",
-      pieces = listOf("6.6"),
-      shows = "trust",
-    ),
-    TrustSubStep(
-      "trust_step_6_7",
-      "6.7 Unlocks",
-      "The old unlocks. They needed trust from day plans, so they stay locked; skills are stepped up in the skill tree instead.",
-      pieces = listOf("6.7"),
-      shows = "unlocks",
-    ),
-    TrustSubStep(
       "trust_step_6_8",
       "6.8 Off switch and log",
-      "One switch turns every unlock off and starts trust over. Every switch, pause and suggestion is logged with its reason. Hard limits can never be unlocked.",
+      "One switch puts every tool skill back to asking first and makes satisfaction and sure-by-area count from now. Earlier logs are kept. Every switch and flag is logged with its reason. Hard limits can never be stepped up.",
       shows = "kill",
     ),
     TrustSubStep(
@@ -145,8 +130,6 @@ internal class TrustCardState(private val viewModel: RiviaViewModel, private val
       }
     }
   }
-
-  fun setUnlock(id: String, on: Boolean) = write { client.setUnlock(url(), token(), id, on) }
 
   fun setKill(kill: Boolean) = write { client.setKill(url(), token(), kill) }
 
@@ -280,27 +263,22 @@ internal fun TrustLayerCard(expanded: Boolean, onToggleExpanded: () -> Unit, vie
                 Text(step.description, style = MaterialTheme.typography.bodySmall, color = RiviaSecondaryText)
                 PieceSwitches(step.testTag)
                 if (snap != null) {
-                  TrustStepReadout(step.shows, snap, onUnlock = { u, on ->
-                    confirm =
-                      Triple(
-                        if (on) "Switch on: ${u.words}?" else "Switch off: ${u.words}?",
-                        if (on)
-                          "This is recorded now. In shadow mode nothing reads it yet, so she won't act differently until a later step uses it."
-                        else "She'd go back to asking you first for this.",
-                      ) {
-                        card.setUnlock(u.id, on)
-                      }
-                  }, onKill = { kill ->
-                    confirm =
-                      Triple(
-                        if (kill) "Turn the off switch on?" else "Turn the off switch off?",
-                        if (kill)
-                          "Every unlock goes off and trust starts over from now. Her old logs are kept."
-                        else "Unlocks can be switched on again, but trust keeps the fresh start.",
-                      ) {
-                        card.setKill(kill)
-                      }
-                  })
+                  TrustStepReadout(
+                    step.shows,
+                    snap,
+                    onKill = { kill ->
+                      confirm =
+                        Triple(
+                          if (kill) "Turn the off switch on?" else "Turn the off switch off?",
+                          if (kill)
+                            "Every tool skill goes back to asking first, and satisfaction and sure-by-area count from now. Earlier logs are kept."
+                          else
+                            "Tool skills can be stepped up again when earned; satisfaction and sure-by-area still count from when the off switch was turned on.",
+                        ) {
+                          card.setKill(kill)
+                        }
+                    },
+                  )
                 }
                 if (step.pieces.isNotEmpty()) {
                   val isOpen = open[step.testTag] == true
