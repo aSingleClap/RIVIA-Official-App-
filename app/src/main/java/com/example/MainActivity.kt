@@ -25,7 +25,6 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.network.MoodLine
 import com.example.ui.components.LocalRiviaParticleFieldController
-import com.example.ui.components.LocationPermissionGate
 import com.example.ui.components.RiviaParticleFieldCanvas
 import com.example.ui.components.rememberRiviaParticleFieldController
 import com.example.ui.screens.BotsScreen
@@ -70,13 +69,8 @@ class MainActivity : ComponentActivity() {
     setContent {
       val appUiMode by viewModel.appUiMode.collectAsStateWithLifecycle()
       RiviaTheme(appUiMode = appUiMode) {
-        LocationPermissionGate(
-          onPermissionsUpdated = { hasFg, hasBg, hasBattery ->
-            viewModel.onLocationPermissionsUpdated(hasFg, hasBg, hasBattery)
-          }
-        ) {
-          RiviaAppRoot(viewModel = viewModel)
-        }
+        // Dec 6 (refactor piece 2, Jordan: "Get rid of zones"): no location permission gate any more
+        RiviaAppRoot(viewModel = viewModel)
       }
     }
   }
@@ -111,11 +105,6 @@ class MainActivity : ComponentActivity() {
     if (uris.isNotEmpty()) viewModel.addPendingImages(uris)
   }
 
-  override fun onResume() {
-    super.onResume()
-    viewModel.rearmPendingScheduleAlertsIfPermitted()
-    viewModel.refreshZonePermissionsState()
-  }
 }
 
 @Composable

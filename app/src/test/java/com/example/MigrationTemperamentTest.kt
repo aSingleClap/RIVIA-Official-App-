@@ -12,7 +12,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -21,6 +23,7 @@ import org.robolectric.annotation.Config
 /**
  * Dec 6 (Jordan: "Keep each orb's temperament from its own reply"): database 10 -> 11 adds messages.temperament;
  * Dec 6 (Jordan: "Let's give rivia the ability you see my screen and images"): 11 -> 12 adds messages.imagePaths.
+ * Dec 6 (Jordan: "Get rid of zones"): 12 -> 13 drops the Zones and leave-by alarm tables.
  * Builds a real version-10 database from the exported schema (app/schemas/.../10.json) with a chat and a reply in it,
  * then lets Room open it at version 11 the way the phone will: Room runs MIGRATION_10_11 and checks every table against
  * the app's entities, so a wrong migration fails here instead of on the phone. The old reply is kept, with no
@@ -92,7 +95,7 @@ class MigrationTemperamentTest {
 
     val db =
       Room.databaseBuilder(context, RiviaDatabase::class.java, name)
-        .addMigrations(RiviaDatabase.MIGRATION_10_11, RiviaDatabase.MIGRATION_11_12)
+        .addMigrations(RiviaDatabase.MIGRATION_10_11, RiviaDatabase.MIGRATION_11_12, RiviaDatabase.MIGRATION_12_13)
         .allowMainThreadQueries()
         .build()
     try {
@@ -101,6 +104,14 @@ class MigrationTemperamentTest {
       assertEquals("the older reply is still there", listOf("An older reply"), before.map { it.content })
       assertNull("an older reply has no temperament (its orb shows neutral)", before.single().temperament)
       assertEquals("and no photos (Dec 6, database 12)", "", before.single().imagePaths)
+      val tables = mutableSetOf<String>()
+      db.openHelper.readableDatabase.query("SELECT name FROM sqlite_master WHERE type = 'table'").use { c ->
+        while (c.moveToNext()) tables += c.getString(0)
+      }
+      for (gone in listOf("schedule_alerts", "zone_configs", "zone_events", "pending_arrival_calls")) {
+        assertFalse("Dec 6: $gone went with Zones (database 13)", gone in tables)
+      }
+      assertTrue("chats and messages are kept", "chats" in tables && "messages" in tables)
 
       runBlocking {
         dao.insertMessage(

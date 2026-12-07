@@ -23,16 +23,12 @@ import com.example.data.LayerLockEntity
 import com.example.data.LayerSettingsEntity
 import com.example.data.LayerTestRunEntity
 import com.example.data.MessageEntity
-import com.example.data.PendingArrivalCallEntity
 import com.example.data.RequestLogEntity
 import com.example.data.RiviaDao
 import com.example.data.RiviaDatabase
 import com.example.data.RuleEventEntity
-import com.example.data.ScheduleAlertEntity
 import com.example.data.TurnDispatchLogEntity
 import com.example.data.VoiceEmotionLogEntity
-import com.example.data.ZoneConfigEntity
-import com.example.data.ZoneEventEntity
 import com.example.model.EngineLayerConfig
 import com.example.model.HardRulesLayerConfig
 import com.example.model.LayerCardUiMeta
@@ -64,9 +60,6 @@ import com.example.plugin.RiviaInternalBridge
 import com.example.security.LabMicTestPreferences
 import com.example.security.SecureKeyRepository
 import com.example.security.VoicePreferences
-import com.example.schedule.ApplyAlertsResult
-import com.example.schedule.ScheduleAlarmCoordinator
-import com.example.schedule.ZoneLocationCoordinator
 import com.example.service.LiveSessionManager
 import com.example.service.TurnRecognizerDiagnostics
 import com.example.ui.theme.AppUiMode
@@ -1222,15 +1215,6 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
   private val _tabletTestIsError = MutableStateFlow(false)
   val tabletTestIsError: StateFlow<Boolean> = _tabletTestIsError.asStateFlow()
 
-  private val _tabletArrivalRunning = MutableStateFlow(false)
-  val tabletArrivalRunning: StateFlow<Boolean> = _tabletArrivalRunning.asStateFlow()
-
-  private val _tabletArrivalResultText = MutableStateFlow<String?>(null)
-  val tabletArrivalResultText: StateFlow<String?> = _tabletArrivalResultText.asStateFlow()
-
-  private val _tabletArrivalIsError = MutableStateFlow(false)
-  val tabletArrivalIsError: StateFlow<Boolean> = _tabletArrivalIsError.asStateFlow()
-
   private val _googleSignInRunning = MutableStateFlow(false)
   val googleSignInRunning: StateFlow<Boolean> = _googleSignInRunning.asStateFlow()
 
@@ -1256,59 +1240,6 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
 
   private val autoSignOutMutex = Mutex()
   private var autoSignOutBannerShown = false
-
-  val scheduleAlerts: StateFlow<List<ScheduleAlertEntity>> =
-    dao
-      .observeScheduleAlerts()
-      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-  // App Pass C: Geofence zones, last 20 enter/exit events, offline arrival queue, and permission states
-  val zoneConfigs: StateFlow<List<ZoneConfigEntity>> =
-    dao
-      .observeZoneConfigs()
-      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-  val recentZoneEvents: StateFlow<List<ZoneEventEntity>> =
-    dao
-      .observeRecentZoneEvents()
-      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-  val pendingArrivalCalls: StateFlow<List<PendingArrivalCallEntity>> =
-    dao
-      .observePendingArrivalCalls()
-      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-  private val _hasForegroundLocationPermission =
-    MutableStateFlow(ZoneLocationCoordinator.hasForegroundLocationPermission(application))
-  val hasForegroundLocationPermission: StateFlow<Boolean> =
-    _hasForegroundLocationPermission.asStateFlow()
-
-  private val _hasBackgroundLocationPermission =
-    MutableStateFlow(ZoneLocationCoordinator.hasBackgroundLocationPermission(application))
-  val hasBackgroundLocationPermission: StateFlow<Boolean> =
-    _hasBackgroundLocationPermission.asStateFlow()
-
-  private val _hasBatteryExemption =
-    MutableStateFlow(ZoneLocationCoordinator.isIgnoringBatteryOptimizations(application))
-  val hasBatteryExemption: StateFlow<Boolean> = _hasBatteryExemption.asStateFlow()
-
-  private val _zoneSyncRunning = MutableStateFlow(false)
-  val zoneSyncRunning: StateFlow<Boolean> = _zoneSyncRunning.asStateFlow()
-
-  private val _zoneSyncStatusText = MutableStateFlow<String?>(null)
-  val zoneSyncStatusText: StateFlow<String?> = _zoneSyncStatusText.asStateFlow()
-
-  private val _pinLocationRunning = MutableStateFlow(false)
-  val pinLocationRunning: StateFlow<Boolean> = _pinLocationRunning.asStateFlow()
-
-  private val _pinLocationStatusText = MutableStateFlow<String?>(null)
-  val pinLocationStatusText: StateFlow<String?> = _pinLocationStatusText.asStateFlow()
-
-  private val _pinLocationIsError = MutableStateFlow(false)
-  val pinLocationIsError: StateFlow<Boolean> = _pinLocationIsError.asStateFlow()
-
-  private val _pinLocationPendingApproval = MutableStateFlow(false)
-  val pinLocationPendingApproval: StateFlow<Boolean> = _pinLocationPendingApproval.asStateFlow()
 
   private var pinApprovalPollJob: Job? = null
 
@@ -1357,28 +1288,14 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
 
   init {
     viewModelScope.launch { phoneUsageReporter.sendPending() }
-    viewModelScope.launch {
-      ZoneLocationCoordinator.unauthorized401Events.collect {
-        handleTabletHttp401IfNeeded("http_401")
-      }
-    }
-
-    // 0. Ensure the high-importance leave-by alerts channel exists, re-arm any pending future alarms,
-    // and initialize the 5 canonical geofence zones + periodic WorkManager jobs
-    ScheduleAlarmCoordinator.ensureNotificationChannel(application)
-    ZoneLocationCoordinator.ensurePeriodicWorkersScheduled(application)
+    // 0. Dec 6 (refactor piece 2, Jordan: "Get rid of zones"): Zones and the leave-by alarms are gone. Cancel the
+    // background jobs an older build scheduled for them, so Android stops trying to run code that's no longer here.
     viewModelScope.launch(Dispatchers.IO) {
-      runCatching { ScheduleAlarmCoordinator.rearmPendingAlertsFromRoom(application) }
       runCatching {
-        ZoneLocationCoordinator.ensureDefaultZoneRowsInRoom(application)
-        val outcome =
-          ZoneLocationCoordinator.syncPlacesAndRegisterGeofences(
-            context = application,
-            reason = "app_start",
-          )
-        _zoneSyncStatusText.value = outcome.summary
-        ZoneLocationCoordinator.flushPendingArrivalCalls(application)
-        ZoneLocationCoordinator.callAppOpen(application)
+        val wm = androidx.work.WorkManager.getInstance(application)
+        for (name in listOf("rivia_zone_fallback_15m", "rivia_zone_daily_refresh", "rivia_flush_pending_arrivals")) {
+          wm.cancelUniqueWork(name)
+        }
       }
     }
 
@@ -3108,13 +3025,6 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
                       )
                     }
                   logTabletCallOutcome(tool = fnCall.name, outcome = outcome)
-                  if (outcome is TabletCallOutcome.Success && outcome.ok) {
-                    val alertRes = applyTabletAlertsFromOutcome(outcome)
-                    if (alertRes?.exactAlarmPermissionMissing == true) {
-                      showError("Exact alarm permission is off in system settings; leave-by alarm saved to Room.")
-                    }
-
-                  }
 
                   val toolResultJsonString =
                     when (outcome) {
@@ -4261,340 +4171,6 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
             showError(redactedMsg)
           }
         }
-      }
-    }
-  }
-
-  /**
-   * Shared function to apply the `alerts` field from any successful tablet reply where `ok` is true
-   * and `alerts` is non-null. Called from both the Labs `tools/call` success path and the Dev-mode
-   * `Test arrival` button.
-   */
-  suspend fun applyTabletAlertsFromOutcome(
-    outcome: TabletCallOutcome<JSONObject>,
-  ): ApplyAlertsResult? {
-    if (outcome !is TabletCallOutcome.Success || !outcome.ok) return null
-    val structured = outcome.value
-    if (structured.has("ok") && !structured.optBoolean("ok", false)) return null
-    return ScheduleAlarmCoordinator.applyAlertsFromTabletReply(
-      context = getApplication(),
-      structured = structured,
-    )
-  }
-
-  fun noteExactAlarmPermissionMissingForArrival() {
-    _tabletArrivalIsError.value = true
-    _tabletArrivalResultText.value =
-      "Allow Alarms & reminders for Rivia in system settings, then tap Test arrival."
-  }
-
-  fun rearmPendingScheduleAlertsIfPermitted() {
-    viewModelScope.launch(Dispatchers.IO) {
-      val app = getApplication<Application>()
-      if (ScheduleAlarmCoordinator.canScheduleExactAlarms(app)) {
-        val armed = ScheduleAlarmCoordinator.rearmPendingAlertsFromRoom(app)
-        if (armed > 0 && _tabletArrivalIsError.value) {
-          _tabletArrivalIsError.value = false
-          _tabletArrivalResultText.value = "ok · Armed $armed pending alert(s)"
-        }
-      }
-    }
-  }
-
-  /**
-   * App Pass B Step 9: Dev-mode "Test arrival" button on the Settings Tablet card.
-   * Calls `app_arrival` with `title = "test"` using the stored Server URL and App token,
-   * then runs the shared `applyTabletAlertsFromOutcome` function on the reply.
-   */
-  fun testTabletArrival(customRawUrl: String? = null, customRawToken: String? = null) {
-    viewModelScope.launch {
-      val app = getApplication<Application>()
-      if (!ScheduleAlarmCoordinator.canScheduleExactAlarms(app)) {
-        noteExactAlarmPermissionMissingForArrival()
-        return@launch
-      }
-
-      _tabletArrivalRunning.value = true
-      _tabletArrivalResultText.value = null
-      _tabletArrivalIsError.value = false
-
-      val cleanUrl =
-        customRawUrl?.let { SecureKeyRepository.normalizeNoWhitespace(it) }
-          ?: keyRepository.getTabletServerUrl()
-      val cleanToken =
-        customRawToken?.let { SecureKeyRepository.normalizeNoWhitespace(it) }
-          ?: keyRepository.getTabletAppToken()
-
-      if (!TabletMcpClient.isValidServerUrl(cleanUrl)) {
-        _tabletArrivalRunning.value = false
-        _tabletArrivalIsError.value = true
-        val msg = "Server URL must start with https:// and end in /app/mcp."
-        _tabletArrivalResultText.value = msg
-        showError(msg)
-        return@launch
-      }
-      if (cleanToken.isBlank()) {
-        _tabletArrivalRunning.value = false
-        _tabletArrivalIsError.value = true
-        val msg = "Tablet app token is not set."
-        _tabletArrivalResultText.value = msg
-        showError(msg)
-        return@launch
-      }
-
-      if (customRawUrl != null) keyRepository.saveTabletServerUrl(cleanUrl)
-      if (customRawToken != null) keyRepository.saveTabletAppToken(cleanToken)
-
-      // Populate live schema from tools/list first so filterArgumentsForTool matches the live app_arrival schema
-      val listOutcome =
-        withContext(Dispatchers.IO) {
-          tabletMcpClient.listTools(serverUrl = cleanUrl, appToken = cleanToken)
-        }
-      val appArrivalSchemaObj: JSONObject? =
-        when (listOutcome) {
-          is TabletCallOutcome.Success -> {
-            listOutcome.value
-              .firstOrNull { it.name == "app_arrival" }
-              ?.let { def ->
-                runCatching { JSONObject(def.inputSchemaJson) }.getOrNull()
-              }
-          }
-          is TabletCallOutcome.Failure -> {
-            if (handleTabletHttp401IfNeeded(listOutcome.errorCode)) {
-              _tabletArrivalRunning.value = false
-              _tabletArrivalIsError.value = true
-              _tabletArrivalResultText.value = "Signed out, sign in again"
-              return@launch
-            }
-            null
-          }
-        }
-
-      val args =
-        JSONObject().apply {
-          put("title", "test")
-          // Only include time if the live app_arrival schema explicitly requires "time"; never send place
-          if (appArrivalSchemaObj != null) {
-            val reqArr = appArrivalSchemaObj.optJSONArray("required")
-            var timeRequired = false
-            if (reqArr != null) {
-              for (i in 0 until reqArr.length()) {
-                if (reqArr.optString(i) == "time") {
-                  timeRequired = true
-                  break
-                }
-              }
-            }
-            if (timeRequired) {
-              val timeProp =
-                appArrivalSchemaObj.optJSONObject("properties")?.optJSONObject("time")
-              val timeType = timeProp?.optString("type", "string").orEmpty()
-              when (timeType) {
-                "integer", "number" -> put("time", System.currentTimeMillis() / 1000L)
-                else ->
-                  put(
-                    "time",
-                    java.time.OffsetDateTime.now()
-                      .format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME),
-                  )
-              }
-            }
-          }
-        }
-
-      val outcome =
-        withContext(Dispatchers.IO) {
-          tabletMcpClient.callTool(
-            serverUrl = cleanUrl,
-            appToken = cleanToken,
-            toolName = "app_arrival",
-            arguments = args,
-          )
-        }
-      logTabletCallOutcome(tool = "app_arrival", outcome = outcome)
-      _tabletArrivalRunning.value = false
-
-      when (outcome) {
-        is TabletCallOutcome.Success -> {
-          val structured = outcome.value
-          val envelopeOk =
-            outcome.ok && (!structured.has("ok") || structured.optBoolean("ok", false))
-          if (!envelopeOk) {
-            val errObj = structured.optJSONObject("error")
-            val rawErr =
-              errObj?.optString("msg", "")?.takeIf { it.isNotBlank() }
-                ?: structured.optString("message", "").takeIf { it.isNotBlank() }
-                ?: "app_arrival returned ok=false"
-            val redacted = keyRepository.redact(rawErr)
-            _tabletArrivalIsError.value = true
-            _tabletArrivalResultText.value = redacted
-            showError(redacted)
-          } else {
-            val alertRes = applyTabletAlertsFromOutcome(outcome)
-            if (alertRes?.exactAlarmPermissionMissing == true) {
-              noteExactAlarmPermissionMissingForArrival()
-            } else {
-              _tabletArrivalIsError.value = false
-              val summary =
-                when {
-                  alertRes == null -> "ok"
-                  alertRes.changed -> "ok · ${alertRes.summary}"
-                  else -> "ok · no alerts in reply"
-                }
-              _tabletArrivalResultText.value = summary
-            }
-          }
-        }
-        is TabletCallOutcome.Failure -> {
-          val signedOut = handleTabletHttp401IfNeeded(outcome.errorCode)
-          val redactedMsg = keyRepository.redact(outcome.message)
-          _tabletArrivalIsError.value = true
-          _tabletArrivalResultText.value =
-            if (signedOut) "Signed out, sign in again" else redactedMsg
-          if (!signedOut) {
-            showError(redactedMsg)
-          }
-        }
-      }
-    }
-  }
-
-  fun refreshZonePermissionsState() {
-    val appCtx = getApplication<Application>()
-    val fg = ZoneLocationCoordinator.hasForegroundLocationPermission(appCtx)
-    val bg = ZoneLocationCoordinator.hasBackgroundLocationPermission(appCtx)
-    val bat = ZoneLocationCoordinator.isIgnoringBatteryOptimizations(appCtx)
-    val wasBg = _hasBackgroundLocationPermission.value
-    _hasForegroundLocationPermission.value = fg
-    _hasBackgroundLocationPermission.value = bg
-    _hasBatteryExemption.value = bat
-    if (bg && !wasBg) {
-      refreshZonesFromTabletNow(reason = "bg_permission_granted")
-    }
-  }
-
-  fun onLocationPermissionsUpdated(hasFg: Boolean, hasBg: Boolean, hasBattery: Boolean) {
-    val wasBg = _hasBackgroundLocationPermission.value
-    _hasForegroundLocationPermission.value = hasFg
-    _hasBackgroundLocationPermission.value = hasBg
-    _hasBatteryExemption.value = hasBattery
-    if (hasBg && !wasBg) {
-      refreshZonesFromTabletNow(reason = "bg_permission_granted")
-    }
-  }
-
-  fun refreshZonesFromTabletNow(reason: String = "manual_sync") {
-    if (_zoneSyncRunning.value) return
-    viewModelScope.launch {
-      _zoneSyncRunning.value = true
-      try {
-        val appCtx = getApplication<Application>()
-        refreshZonePermissionsState()
-        val outcome =
-          withContext(Dispatchers.IO) {
-            ZoneLocationCoordinator.syncPlacesAndRegisterGeofences(appCtx, reason = reason)
-          }
-        _zoneSyncStatusText.value = keyRepository.redact(outcome.summary)
-        if (outcome.ok && _pinLocationPendingApproval.value) {
-          pinApprovalPollJob?.cancel()
-          _pinLocationPendingApproval.value = false
-          _pinLocationStatusText.value = "Pulled app_places · ${keyRepository.redact(outcome.summary)}"
-        }
-      } catch (e: Throwable) {
-        _zoneSyncStatusText.value = keyRepository.redact(e.message ?: "Zone sync failed")
-      } finally {
-        _zoneSyncRunning.value = false
-      }
-    }
-  }
-
-  /**
-   * JOB-007 Step 3: "Pin my location" action.
-   * Gets the phone's current position, calls `app_pin_place`, speaks `fallback_text`,
-   * and while pending approval in the hub (STOP A), polls `app_places` so once approved
-   * the updated places and geofences are pulled right away.
-   */
-  fun pinMyLocation(
-    existingPlace: String? = null,
-    newPlaceName: String? = null,
-    radiusMeters: Int? = null,
-  ) {
-    if (_pinLocationRunning.value) return
-    pinApprovalPollJob?.cancel()
-    viewModelScope.launch {
-      _pinLocationRunning.value = true
-      _pinLocationIsError.value = false
-      _pinLocationPendingApproval.value = false
-      _pinLocationStatusText.value = "Getting GPS fix and calling app_pin_place…"
-
-      val appCtx = getApplication<Application>()
-      val beforeSnapshot =
-        withContext(Dispatchers.IO) {
-          dao.getAllZoneConfigs().associate { it.id.lowercase() to "${it.lat},${it.lng},${it.radiusM}" }
-        }
-
-      val outcome =
-        withContext(Dispatchers.IO) {
-          ZoneLocationCoordinator.pinCurrentLocation(
-            context = appCtx,
-            existingPlace = existingPlace,
-            newPlaceName = newPlaceName,
-            radiusMeters = radiusMeters,
-          )
-        }
-
-      outcome.callOutcome?.let { callOut ->
-        logTabletCallOutcome(tool = "app_pin_place", outcome = callOut)
-      }
-
-      val pinCallFailureCode = (outcome.callOutcome as? TabletCallOutcome.Failure)?.errorCode
-      val signedOut401 = handleTabletHttp401IfNeeded(pinCallFailureCode)
-
-      _pinLocationRunning.value = false
-      _pinLocationIsError.value = !outcome.ok
-      _pinLocationPendingApproval.value = outcome.ok && outcome.isPendingApproval
-      _pinLocationStatusText.value =
-        if (signedOut401) "Signed out, sign in again" else keyRepository.redact(outcome.summary)
-
-      if (!outcome.ok) {
-        if (!signedOut401) {
-          showError(keyRepository.redact(outcome.summary))
-        }
-        return@launch
-      }
-
-      if (outcome.isPendingApproval) {
-        val targetKey = outcome.targetLabel.trim().lowercase()
-        pinApprovalPollJob =
-          viewModelScope.launch(Dispatchers.IO) {
-            for (attempt in 1..30) {
-              delay(4_000L)
-              val syncRes =
-                ZoneLocationCoordinator.syncPlacesAndRegisterGeofences(
-                  context = appCtx,
-                  reason = "pin_hub_approval_poll",
-                )
-              _zoneSyncStatusText.value = keyRepository.redact(syncRes.summary)
-              val afterConfigs = dao.getAllZoneConfigs()
-              val matched =
-                afterConfigs.firstOrNull {
-                  it.id.equals(targetKey, ignoreCase = true) ||
-                    it.spokenName.equals(targetKey, ignoreCase = true)
-                }
-              val beforeSig =
-                if (matched != null) beforeSnapshot[matched.id.lowercase()] else beforeSnapshot[targetKey]
-              val afterSig =
-                matched?.let { "${it.lat},${it.lng},${it.radiusM}" }
-              if (matched != null && matched.lat != null && matched.lng != null && afterSig != beforeSig) {
-                _pinLocationPendingApproval.value = false
-                _pinLocationStatusText.value =
-                  "Approved in hub · Pulled app_places (${matched.spokenName}, ${matched.radiusM.toInt()} m)"
-                break
-              }
-            }
-          }
-      } else {
-        refreshZonesFromTabletNow(reason = "pin_place_immediate")
       }
     }
   }

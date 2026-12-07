@@ -70,49 +70,37 @@ private const val LAYER = 6
 private val TRUST_SUB_STEPS =
   listOf(
     TrustSubStep(
-      "trust_step_6_1",
-      "6.1 Predictions",
-      "Every plan she makes turns into checkable guesses: when you'll arrive, how long a ride takes, where a pin goes, which rules hold.",
-      shows = "days",
-    ),
-    TrustSubStep(
-      "trust_step_6_2",
-      "6.2 Was she right?",
-      "After the day, each guess is marked right, wrong, or skipped. A miss is put on her, on you (you changed plans), or on chance (outage, traffic). Only her misses count.",
-      pieces = listOf("6.2"),
-    ),
-    TrustSubStep(
       "trust_step_6_3",
       "6.3 Your satisfaction",
-      "Thumbs on her replies, plus a quiet day where you followed the plan counts as half a good mark. Kept apart from accuracy.",
+      "Your thumbs on her replies and your words (\"that's right\", \"that's wrong\"). Kept apart from accuracy.",
       pieces = listOf("6.3"),
       shows = "satisfaction",
     ),
     TrustSubStep(
       "trust_step_6_4",
       "6.4 Sure by area",
-      "How sure she is per area (a ride, a place, a rule). Her misses there lower it; it recovers over about a week.",
+      "How sure she is about her answers in chat. Your corrections lower it; it recovers over about a week.",
       pieces = listOf("6.4"),
       shows = "areas",
     ),
     TrustSubStep(
       "trust_step_6_5",
       "6.5 Double-check flags",
-      "When an area gets shaky she'd double-check it before planning around it. In shadow this is only logged.",
+      "When she's under 0.70, a \"verify before answering\" caution goes with her mood line until she's back over 0.80.",
       pieces = listOf("6.5"),
       shows = "flags",
     ),
     TrustSubStep(
       "trust_step_6_6",
       "6.6 Trust",
-      "One number from 0 to 1 built from her own hits and misses. Starts low, is lost faster than it's won, and old days fade.",
+      "The old single trust number. It only grew from her day plans, which went with scheduling, so it stays at its start. The skill tree replaced it.",
       pieces = listOf("6.6"),
       shows = "trust",
     ),
     TrustSubStep(
       "trust_step_6_7",
       "6.7 Unlocks",
-      "When trust, your satisfaction and enough days all pass an unlock's lines, she'd bring it up. You switch it on here, by hand. It pauses itself if she falls under a line.",
+      "The old unlocks. They needed trust from day plans, so they stay locked; skills are stepped up in the skill tree instead.",
       pieces = listOf("6.7"),
       shows = "unlocks",
     ),
@@ -227,7 +215,7 @@ internal fun TrustLayerCard(expanded: Boolean, onToggleExpanded: () -> Unit, vie
           LayerSwitchLine(6)
           Text(
             text =
-              "Whether her plans have earned more freedom: her accuracy, your satisfaction, and what you've unlocked by hand. Shadow mode: worked out and logged, but it doesn't change what she does yet.",
+              "Whether she's earned more freedom: each skill's level from how well she does it, your satisfaction, and what you've stepped up by hand.",
             style = MaterialTheme.typography.bodySmall,
             color = RiviaSecondaryText,
           )

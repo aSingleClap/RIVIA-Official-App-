@@ -22,12 +22,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
       LayerSettingsEntity::class,
       VoiceEmotionLogEntity::class,
       TurnDispatchLogEntity::class,
-      ScheduleAlertEntity::class,
-      ZoneConfigEntity::class,
-      ZoneEventEntity::class,
-      PendingArrivalCallEntity::class,
     ],
-  version = 12,
+  version = 13,
   exportSchema = true,
 )
 abstract class RiviaDatabase : RoomDatabase() {
@@ -348,6 +344,20 @@ abstract class RiviaDatabase : RoomDatabase() {
         }
       }
 
+    /**
+     * Dec 6 (refactor piece 2, Jordan: "Get rid of zones"): Zones and the leave-by alarms are gone, and so are their
+     * tables (alarms, places, enter/exit events, the offline arrival queue). Chats and messages are untouched.
+     */
+    val MIGRATION_12_13: Migration =
+      object : Migration(12, 13) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL("DROP TABLE IF EXISTS `schedule_alerts`")
+          db.execSQL("DROP TABLE IF EXISTS `zone_configs`")
+          db.execSQL("DROP TABLE IF EXISTS `zone_events`")
+          db.execSQL("DROP TABLE IF EXISTS `pending_arrival_calls`")
+        }
+      }
+
     // Future schema changes must add explicit Migration(from, to) objects here;
     // fallbackToDestructiveMigration is never used so chats are never wiped.
     private val ALL_MIGRATIONS: Array<Migration> =
@@ -363,6 +373,7 @@ abstract class RiviaDatabase : RoomDatabase() {
         MIGRATION_9_10,
         MIGRATION_10_11,
         MIGRATION_11_12,
+        MIGRATION_12_13,
       )
 
     fun getInstance(context: Context): RiviaDatabase {
