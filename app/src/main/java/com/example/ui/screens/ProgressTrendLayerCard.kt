@@ -59,24 +59,23 @@ private val PROGRESS_SUB_STEPS =
   listOf(
     ProgressSubStep(
       "progress_step_5_1",
-      "5.1 Plan scores",
-      "Scores each day: arrival time against her plan comes first, then pins, how much of the plan held, and rule breaks. Which of these count is set in 5.2.",
+      "5.1 Daily score",
+      "Each day you chat gets a score from what happened after her replies: your thumbs, corrections and thanks, and the dream's nightly grades. Days without chat don't count.",
     ),
     ProgressSubStep(
       "progress_step_5_2",
       "5.2 Daily gap",
-      "Turns a day into one number from 0 (plan matched) to 1 (way off). Any broken rule puts the day at 0.5 or worse.",
-      pieces = listOf("5.2"),
+      "Turns a chat day into one number from 0 (everything landed) to 1 (a day of corrections and frustration).",
     ),
     ProgressSubStep(
       "progress_step_5_3",
       "5.3 Trend",
-      "Looks at the last two weeks: is the gap shrinking, growing or flat?",
+      "Looks at the last 14 chat days: is the gap shrinking, growing or flat? It needs at least 5 chat days.",
     ),
     ProgressSubStep(
       "progress_step_5_4",
       "5.4 Mood pull",
-      "Turns the trend into a small mood pull: hopeful, worried, content or focused. Server outages don't count against her plan.",
+      "Turns the trend into a small mood pull: hopeful, worried, content or focused. Server outages don't count against her.",
       pieces = listOf("5.4"),
     ),
     ProgressSubStep(
@@ -131,7 +130,7 @@ internal fun ProgressTrendLayerCard(
           LayerSwitchLine(5)
           Text(
             text =
-              "How she feels about how well her plans match your real day: is the gap shrinking or growing? Shadow mode: worked out and logged, but it doesn't change her replies yet.",
+              "How she feels about how well she's helping you in conversation: is the gap shrinking or growing? With the live switch on, it gives her mood a small pull.",
             style = MaterialTheme.typography.bodySmall,
             color = RiviaSecondaryText,
             modifier = Modifier.testTag("progress_trend_description"),

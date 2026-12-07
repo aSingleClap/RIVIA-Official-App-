@@ -85,8 +85,6 @@ class TabletUsageClient {
 
     val KIND_NAMES =
       linkedMapOf(
-        "plan_run" to "Building or checking a day plan",
-        "day_score" to "Scoring a finished day",
         "question" to "A question over a few turns",
         "debug" to "Looking into why something is broken",
       )

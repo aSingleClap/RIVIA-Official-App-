@@ -420,14 +420,12 @@ class GeminiInteractionsClient {
       }
 
       // Section 4: Tablet tools (Labs chats only).
-      // Expose every tool from tools/list that has a description and input schema, except ask_bot, check_reply, post_reply, and any tool whose name starts with app_.
+      // Expose every tool from tools/list that has a description and input schema, except any tool whose name starts with app_
+      // (the phone's own place tools). Dec 6: the bot door's tools were removed long ago, so their filter went (refactor piece 1).
       if (settings.tabletToolsEnabled && !tabletToolDefs.isNullOrEmpty()) {
         for (toolDef in tabletToolDefs) {
           if (
-            toolDef.name != "ask_bot" &&
-              toolDef.name != "check_reply" &&
-              toolDef.name != "post_reply" &&
-              !toolDef.name.startsWith("app_") &&
+            !toolDef.name.startsWith("app_") &&
               !LayerSwitches.toolHidden(toolDef.name) &&
               toolDef.description.isNotBlank() &&
               toolDef.inputSchemaJson.isNotBlank()
@@ -630,10 +628,7 @@ class GeminiInteractionsClient {
       val toolsArray = JSONArray()
       for (toolDef in tabletToolDefs) {
         if (
-          toolDef.name != "ask_bot" &&
-            toolDef.name != "check_reply" &&
-            toolDef.name != "post_reply" &&
-            !toolDef.name.startsWith("app_") &&
+          !toolDef.name.startsWith("app_") &&
             !LayerSwitches.toolHidden(toolDef.name) &&
             toolDef.description.isNotBlank() &&
             toolDef.inputSchemaJson.isNotBlank()

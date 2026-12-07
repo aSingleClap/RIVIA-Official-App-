@@ -14,8 +14,8 @@ android {
     applicationId = "observer.rivia.app"
     minSdk = 31
     targetSdk = 36
-    versionCode = 85
-    versionName = "85.0"
+    versionCode = 86
+    versionName = "86.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -127,7 +127,6 @@ dependencies {
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
   implementation(libs.androidx.work.runtime.ktx)
-  implementation(libs.play.services.location)
   implementation(libs.play.services.auth)
   implementation(libs.coil.compose)
   implementation(libs.androidx.media3.exoplayer)
