@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 // function will be stated and clearly shown in the app".
 // So each switch sits on its own layer or step row, with a "Tablet" or "App" label beside it. Every piece shows what it
 // needs and what needs it, a piece whose parent is off is greyed with the reason, and turning off a parent first lists
-// everything else that goes off. What needs what comes only from the tablet (GET /app/toggles).
+// everything else that goes off. What needs what comes only from the tablet (GET /phone/v1/toggles).
 // Tablet switches are saved on the tablet. App switches (1.5 dial, 2.4 controls, 6.3 thumbs) are saved on this phone.
 // Nothing here is a Gemini tool.
 

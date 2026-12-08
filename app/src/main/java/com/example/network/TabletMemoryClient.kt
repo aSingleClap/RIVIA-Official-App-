@@ -16,10 +16,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 // Memory suite M2 (Jordan, Dec 3: "Do M2 first then push both together"): the client for the Memory Suite screen.
-// GET /app/memory on the tablet: whether the Day Log is logging, and counts only (today's log, long-term memories, open
-// questions, archived nights). Never any message text. Same door and rules as /app/style: plain HTTP with the app
+// GET /phone/v1/memory on the tablet: whether the Day Log is logging, and counts only (today's log, long-term memories, open
+// questions, archived nights). Never any message text. Same door and rules as /phone/v1/style: plain HTTP with the app
 // token, never an MCP tool, so Gemini never sees it. No retries, 10 s timeouts, never logs or shows the app token.
-// The Day Log's switch (l9) itself is read and set through /app/toggles, like every other layer switch.
+// The Day Log's switch (l9) itself is read and set through /phone/v1/toggles, like every other layer switch.
 
 data class MemoryCounts(
   val todayEvents: Int,
@@ -84,7 +84,7 @@ class TabletMemoryClient {
 
     /**
      * Dec 6 (Jordan: "Let's give rivia the ability you see my screen and images"; photos: "Keep everywhere"): where one
-     * photo goes, /app/memory/image with his message's id, the chat and when he sent it. Null when the address is bad.
+     * photo goes, /phone/v1/memory/image with his message's id, the chat and when he sent it. Null when the address is bad.
      */
     fun imageUrl(serverUrl: String, messageId: String, chatId: String?, atMs: Long): String? {
       val base = buildUrl(serverUrl).getOrNull() ?: return null
@@ -96,7 +96,7 @@ class TabletMemoryClient {
     }
 
     fun buildUrl(rawServerUrl: String): Result<String> =
-      TabletMcpClient.validateServerUrl(rawServerUrl).map { it.removeSuffix("/app/mcp") + "/app/memory" }
+      TabletMcpClient.validateServerUrl(rawServerUrl).map { TabletDoors.origin(it) + "/phone/v1/memory" }
 
     private fun str(o: JSONObject?, key: String): String =
       if (o == null || !o.has(key) || o.isNull(key)) "" else o.optString(key, "")
@@ -124,7 +124,7 @@ class TabletMemoryClient {
       )
     }
 
-    /** GET /app/memory/items -> the memory screen's lists. Unknown fields are ignored. */
+    /** GET /phone/v1/memory/items -> the memory screen's lists. Unknown fields are ignored. */
     fun parseItems(obj: JSONObject): MemoryItems =
       MemoryItems(
         memories =
@@ -135,7 +135,7 @@ class TabletMemoryClient {
         reports = objects(obj.optJSONArray("reports")).mapNotNull { dream(it) },
       )
 
-    /** GET /app/memory's reply -> what the screen draws. Unknown fields are ignored. */
+    /** GET /phone/v1/memory's reply -> what the screen draws. Unknown fields are ignored. */
     fun parseSnapshot(obj: JSONObject): MemorySnapshot {
       val c = if (obj.isNull("counts")) null else obj.optJSONObject("counts")
       val keeps = obj.optJSONObject("keeps")
@@ -235,7 +235,7 @@ class TabletMemoryClient {
     withContext(Dispatchers.IO) {
       val url =
         buildUrl(serverUrl).getOrElse { err ->
-          return@withContext MemoryResult.Failure(err.message ?: "Server URL must start with https:// and end in /app/mcp")
+          return@withContext MemoryResult.Failure(err.message ?: TabletDoors.URL_RULE)
         }
       val cleanToken = TabletMcpClient.normalizeAppToken(appToken)
       if (cleanToken.isBlank()) return@withContext MemoryResult.Failure("Sign in first")

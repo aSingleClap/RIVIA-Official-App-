@@ -51,7 +51,7 @@ class PhoneUsageReporter(
       mutex.withLock {
         val url =
           TabletMcpClient.validateServerUrl(keyRepository.getTabletServerUrl())
-            .map { cleanMcpUrl -> cleanMcpUrl.removeSuffix("/app/mcp") + "/app/progress/usage" }
+            .map { cleanMcpUrl -> TabletDoors.origin(cleanMcpUrl) + "/phone/v1/progress/usage" }
             .getOrElse { return@withLock }
         val token = TabletMcpClient.normalizeAppToken(keyRepository.getTabletAppToken())
         if (token.isBlank()) return@withLock

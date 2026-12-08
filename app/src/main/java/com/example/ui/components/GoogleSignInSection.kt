@@ -63,7 +63,7 @@ private const val RIVIA_SIGN_IN_LOG_TAG = "RiviaSignIn"
 /**
  * Reusable "Sign in with Google" action block backed by Play Services AuthorizationClient.
  * Requests offline access for the Rivia server Web client ID, fetches Google OIDC profile
- * (email + picture), and posts serverAuthCode to /app/login to receive and save a fresh
+ * (email + picture), and posts serverAuthCode to /phone/v1/login to receive and save a fresh
  * Rivia app_token. Driven by saved token and email state so sign-out updates all instances.
  */
 @Composable

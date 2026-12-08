@@ -24,11 +24,18 @@ class GoLiveTest {
 
   @Test
   fun memoryUrl_andClean() {
-    val server = "https://mcp.rivia.observer/app/mcp"
-    assertEquals("https://mcp.rivia.observer/app/memory/context?after=m-1", MemoryLine.buildUrl(server, "m-1").getOrThrow())
-    assertEquals("https://mcp.rivia.observer/app/memory/context", MemoryLine.buildUrl(server, null).getOrThrow())
+    val server = "https://mcp.rivia.observer/rivia/v1/mcp"
+    assertEquals("https://mcp.rivia.observer/phone/v1/memory/context?after=m-1", MemoryLine.buildUrl(server, "m-1").getOrThrow())
+    assertEquals("https://mcp.rivia.observer/phone/v1/memory/context", MemoryLine.buildUrl(server, null).getOrThrow())
     assertEquals("a\nc", MemoryLine.clean("a\nI'm scared of it\nc"))
     assertEquals("", MemoryLine.clean("x".repeat(MemoryLine.TEXT_MAX + 1)))
+  }
+
+  @Test
+  fun memoryUrl_oldSavedAddress_stillGoesToThePhoneDoor() {
+    val old = "https://mcp.rivia.observer/app/mcp"
+    assertEquals("https://mcp.rivia.observer/phone/v1/memory/context?after=m-1", MemoryLine.buildUrl(old, "m-1").getOrThrow())
+    assertEquals("https://mcp.rivia.observer/phone/v1/memory/context", MemoryLine.buildUrl(old, null).getOrThrow())
   }
 
   @Test

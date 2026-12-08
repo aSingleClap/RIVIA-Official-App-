@@ -13,7 +13,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Step 5.7: the client for /app/progress on the tablet, where Jordan adjusts Step 5's values.
+// Step 5.7: the client for /phone/v1/progress on the tablet, where Jordan adjusts Step 5's values.
 // Same door and rules as the mood dial (TabletMoodClient): plain HTTP with the app token, never an MCP tool,
 // so Gemini never sees it. No retries, 10 s timeouts, never logs or shows the app token.
 //
@@ -107,16 +107,16 @@ data class AdjustableDraft(
   val texts: Map<String, String> = emptyMap(),
 )
 
-/** path: "/app/progress" for Layer 5, "/app/trust" for Layer 6 (Step 6.9). Both answer in the same shape. */
-class TabletProgressClient(private val path: String = "/app/progress") {
+/** path: "/phone/v1/progress" for Layer 5, "/phone/v1/trust" for Layer 6 (Step 6.9). Both answer in the same shape. */
+class TabletProgressClient(private val path: String = "/phone/v1/progress") {
   companion object {
     private val JSON_MEDIA_TYPE = "application/json".toMediaType()
     private const val NOT_INSTALLED_MESSAGE = "These settings aren't installed on the tablet yet"
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
 
-    fun buildProgressUrl(rawServerUrl: String, path: String = "/app/progress"): Result<String> {
+    fun buildProgressUrl(rawServerUrl: String, path: String = "/phone/v1/progress"): Result<String> {
       return TabletMcpClient.validateServerUrl(rawServerUrl).map { cleanMcpUrl ->
-        cleanMcpUrl.removeSuffix("/app/mcp") + path
+        TabletDoors.origin(cleanMcpUrl) + path
       }
     }
 
@@ -141,7 +141,7 @@ class TabletProgressClient(private val path: String = "/app/progress") {
     }
 
     /**
-     * Only this step's values that differ from what's in use, as POST /app/progress's "set" takes them:
+     * Only this step's values that differ from what's in use, as POST /phone/v1/progress's "set" takes them:
      * {path: value}. Returns null with a reason when a box doesn't hold a number. Ranges, the 100% total and the
      * rest are checked again on the tablet, which has the final say.
      */
@@ -337,7 +337,7 @@ class TabletProgressClient(private val path: String = "/app/progress") {
       val url =
         buildProgressUrl(serverUrl, path).getOrElse { err ->
           return@withContext ProgressResult.Failure(
-            message = err.message ?: "Server URL must start with https:// and end in /app/mcp"
+            message = err.message ?: TabletDoors.URL_RULE
           )
         }
       val cleanToken = TabletMcpClient.normalizeAppToken(appToken)
@@ -351,7 +351,7 @@ class TabletProgressClient(private val path: String = "/app/progress") {
       val url =
         buildProgressUrl(serverUrl, path).getOrElse { err ->
           return@withContext ProgressResult.Failure(
-            message = err.message ?: "Server URL must start with https:// and end in /app/mcp"
+            message = err.message ?: TabletDoors.URL_RULE
           )
         }
       val cleanToken = TabletMcpClient.normalizeAppToken(appToken)

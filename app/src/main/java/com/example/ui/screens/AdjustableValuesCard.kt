@@ -73,8 +73,8 @@ import kotlinx.coroutines.launch
 internal class AdjustableValuesState(
   private val viewModel: RiviaViewModel,
   private val scope: CoroutineScope,
-  /** "/app/progress" (Layer 5) or "/app/trust" (Layer 6). */
-  path: String = "/app/progress",
+  /** "/phone/v1/progress" (Layer 5) or "/phone/v1/trust" (Layer 6). */
+  path: String = "/phone/v1/progress",
 ) {
   private val client = TabletProgressClient(path)
   var snapshot by mutableStateOf<AdjustableSnapshot?>(null)

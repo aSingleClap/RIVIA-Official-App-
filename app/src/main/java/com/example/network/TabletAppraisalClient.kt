@@ -13,12 +13,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Step 3.9: the client for Layer 3 on the tablet (/app/appraisal): what just happened and how far it would move her
+// Step 3.9: the client for Layer 3 on the tablet (/phone/v1/appraisal): what just happened and how far it would move her
 // (shadow: her real mood isn't changed), and the shadow rewording of her finished replies. It also sends the tablet a
-// copy of each finished typed reply of hers (/app/appraisal/reply), after you've seen it, so the rewording can be
-// tried quietly. Same door and rules as /app/style: plain HTTP with the app token, never an MCP tool, so Gemini never
-// sees it. No retries, 10 s timeouts, never logs or shows the app token. The adjustable values on /app/appraisal come
-// back in /app/progress's shape: TabletProgressClient("/app/appraisal") reads and saves those, so the small per-step
+// copy of each finished typed reply of hers (/phone/v1/appraisal/reply), after you've seen it, so the rewording can be
+// tried quietly. Same door and rules as /phone/v1/style: plain HTTP with the app token, never an MCP tool, so Gemini never
+// sees it. No retries, 10 s timeouts, never logs or shows the app token. The adjustable values on /phone/v1/appraisal come
+// back in /phone/v1/progress's shape: TabletProgressClient("/phone/v1/appraisal") reads and saves those, so the small per-step
 // card is the same one Layers 5 to 8 use.
 
 data class AppraisalPush(
@@ -79,7 +79,7 @@ class TabletAppraisalClient {
     const val TEXT_MAX = 6000
 
     fun buildUrl(rawServerUrl: String, sub: String = ""): Result<String> =
-      TabletMcpClient.validateServerUrl(rawServerUrl).map { it.removeSuffix("/app/mcp") + "/app/appraisal" + sub }
+      TabletMcpClient.validateServerUrl(rawServerUrl).map { TabletDoors.origin(it) + "/phone/v1/appraisal" + sub }
 
     private fun str(o: JSONObject?, key: String): String =
       if (o == null || !o.has(key) || o.isNull(key)) "" else o.optString(key, "")
@@ -109,7 +109,7 @@ class TabletAppraisalClient {
         // Memory M2 (Dec 3): which chat it was in, for the day log. Only sent to a tablet that has memory.
         .also { b -> if (!chatId.isNullOrBlank() && chatId.length <= 80) b.put("chat_id", chatId) }
 
-    /** GET /app/appraisal's reply -> what the card draws. Unknown fields are ignored. */
+    /** GET /phone/v1/appraisal's reply -> what the card draws. Unknown fields are ignored. */
     fun parseSnapshot(obj: JSONObject): AppraisalSnapshot {
       val words = buildMap {
         for (e in objects(obj.optJSONArray("events"))) put(e.optString("name"), e.optString("words"))
@@ -187,7 +187,7 @@ class TabletAppraisalClient {
     withContext(Dispatchers.IO) {
       val url =
         buildUrl(serverUrl, sub).getOrElse { err ->
-          return@withContext AppraisalResult.Failure(err.message ?: "Server URL must start with https:// and end in /app/mcp")
+          return@withContext AppraisalResult.Failure(err.message ?: TabletDoors.URL_RULE)
         }
       val cleanToken = TabletMcpClient.normalizeAppToken(appToken)
       if (cleanToken.isBlank()) return@withContext AppraisalResult.Failure("Sign in first")

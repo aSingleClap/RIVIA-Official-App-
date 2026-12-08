@@ -51,8 +51,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 // Step 7.11: Layer 7, Reading you, on the Layers screen. Same look as Layers 5 and 6: a header and one tile per
-// sub-step. Data comes from GET /app/reading with the app token; Confirm and Reject on a pattern post to
-// /app/reading/pattern. Nothing here is a Gemini tool.
+// sub-step. Data comes from GET /phone/v1/reading with the app token; Confirm and Reject on a pattern post to
+// /phone/v1/reading/pattern. Nothing here is a Gemini tool.
 // Jordan (Nov 24): his mood comes from "my vad scores and what I say for now", "or me telling her if she asks". No
 // mood button. Situations come from his calendar (HMC shifts only, Giant dropped). In shadow she never actually
 // asks: the questions she would have asked are listed here so you can see whether they'd have been fair.
@@ -325,7 +325,7 @@ private fun ReadingReadout(shows: String, snap: ReadingSnapshot, onDecide: (Int,
 internal fun ReadingLayerCard(expanded: Boolean, onToggleExpanded: () -> Unit, viewModel: RiviaViewModel) {
   val scope = rememberCoroutineScope()
   val card = remember { ReadingCardState(viewModel, scope) }
-  val adjust = remember { AdjustableValuesState(viewModel, scope, "/app/reading") }
+  val adjust = remember { AdjustableValuesState(viewModel, scope, "/phone/v1/reading") }
   val open = remember { mutableStateMapOf<String, Boolean>() }
 
   LaunchedEffect(expanded) { if (expanded) card.loadIfNeeded() }

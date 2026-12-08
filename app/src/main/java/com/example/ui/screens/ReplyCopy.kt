@@ -7,7 +7,7 @@ import com.example.viewmodel.RiviaViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-// Step 3.6: a copy of each finished typed reply of hers goes to the tablet (/app/appraisal/reply) once it's on your
+// Step 3.6: a copy of each finished typed reply of hers goes to the tablet (/phone/v1/appraisal/reply) once it's on your
 // screen, so the shadow rewording can be tried there. Rivia text chats only: never Lab chats, never Live voice
 // messages. Each reply is sent once. Replies already in a chat when it's first opened (after a restart, or switching
 // chats) are marked as seen and never sent, so old chats don't flood the tablet. Quiet: if the tablet can't be

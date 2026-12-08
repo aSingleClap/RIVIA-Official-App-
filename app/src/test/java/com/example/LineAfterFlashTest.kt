@@ -13,24 +13,32 @@ import org.robolectric.RobolectricTestRunner
 // Line after Flash (Dec 3): the reply's mood line is asked for after the tablet's Flash read of the message just typed.
 @RunWith(RobolectricTestRunner::class)
 class LineAfterFlashTest {
-  private val server = "https://mcp.rivia.observer/app/mcp"
+  private val server = "https://mcp.rivia.observer/rivia/v1/mcp"
 
   @Test
   fun lineUrl_withoutAnId_isUnchanged() {
-    assertEquals("https://mcp.rivia.observer/app/emotion/line", TabletMoodLineClient.buildLineUrl(server).getOrThrow())
-    assertEquals("https://mcp.rivia.observer/app/emotion/line", TabletMoodLineClient.buildLineUrl(server, "  ").getOrThrow())
+    assertEquals("https://mcp.rivia.observer/phone/v1/emotion/line", TabletMoodLineClient.buildLineUrl(server).getOrThrow())
+    assertEquals("https://mcp.rivia.observer/phone/v1/emotion/line", TabletMoodLineClient.buildLineUrl(server, "  ").getOrThrow())
+  }
+
+  @Test
+  fun lineUrl_oldSavedAddress_stillGoesToThePhoneDoor() {
+    assertEquals(
+      "https://mcp.rivia.observer/phone/v1/emotion/line",
+      TabletMoodLineClient.buildLineUrl("https://mcp.rivia.observer/app/mcp").getOrThrow(),
+    )
   }
 
   @Test
   fun lineUrl_withAnId_asksAfterIt() {
     val id = "3f1c2b9e-1d2a-4c55-9a51-0b7b8f6f2a10"
     assertEquals(
-      "https://mcp.rivia.observer/app/emotion/line?after=$id",
+      "https://mcp.rivia.observer/phone/v1/emotion/line?after=$id",
       TabletMoodLineClient.buildLineUrl(server, id).getOrThrow(),
     )
     // Anything odd is encoded, never passed through raw.
     assertEquals(
-      "https://mcp.rivia.observer/app/emotion/line?after=a+b%26c%3Dd",
+      "https://mcp.rivia.observer/phone/v1/emotion/line?after=a+b%26c%3Dd",
       TabletMoodLineClient.buildLineUrl(server, "a b&c=d").getOrThrow(),
     )
   }
@@ -38,7 +46,7 @@ class LineAfterFlashTest {
   @Test
   fun lineUrl_tooLongId_fallsBackToNoWait() {
     val long = "x".repeat(TabletMoodLineClient.AFTER_ID_MAX + 1)
-    assertEquals("https://mcp.rivia.observer/app/emotion/line", TabletMoodLineClient.buildLineUrl(server, long).getOrThrow())
+    assertEquals("https://mcp.rivia.observer/phone/v1/emotion/line", TabletMoodLineClient.buildLineUrl(server, long).getOrThrow())
   }
 
   @Test

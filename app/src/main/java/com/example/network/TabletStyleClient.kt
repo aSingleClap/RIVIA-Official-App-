@@ -11,11 +11,11 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Step 8.11: the client for Layer 8 on the tablet (/app/style): how she would sound (shadow: her replies don't change
+// Step 8.11: the client for Layer 8 on the tablet (/phone/v1/style): how she would sound (shadow: her replies don't change
 // yet), the steady-then-calmer plan when you're worked up, what she has learned from your reactions, and bits cooling
-// down. Same door and rules as /app/reading: plain HTTP with the app token, never an MCP tool, so Gemini never sees
-// it. No retries, 10 s timeouts, never logs or shows the app token. The adjustable values on /app/style come back in
-// /app/progress's shape: TabletProgressClient("/app/style") reads and saves those, so the small per-step card is the
+// down. Same door and rules as /phone/v1/reading: plain HTTP with the app token, never an MCP tool, so Gemini never sees
+// it. No retries, 10 s timeouts, never logs or shows the app token. The adjustable values on /phone/v1/style come back in
+// /phone/v1/progress's shape: TabletProgressClient("/phone/v1/style") reads and saves those, so the small per-step card is the
 // same one Layers 5, 6 and 7 use. This client only reads.
 
 data class StyleLine(
@@ -67,7 +67,7 @@ class TabletStyleClient {
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
 
     fun buildUrl(rawServerUrl: String): Result<String> =
-      TabletMcpClient.validateServerUrl(rawServerUrl).map { it.removeSuffix("/app/mcp") + "/app/style" }
+      TabletMcpClient.validateServerUrl(rawServerUrl).map { TabletDoors.origin(it) + "/phone/v1/style" }
 
     private fun str(o: JSONObject?, key: String): String =
       if (o == null || !o.has(key) || o.isNull(key)) "" else o.optString(key, "")
@@ -102,7 +102,7 @@ class TabletStyleClient {
       )
     }
 
-    /** GET /app/style's reply -> what the card draws. Unknown fields are ignored. */
+    /** GET /phone/v1/style's reply -> what the card draws. Unknown fields are ignored. */
     fun parseSnapshot(obj: JSONObject): StyleSnapshot {
       val latest = if (obj.isNull("latest")) null else obj.optJSONObject("latest")?.let { line(it) }
       val counts = buildMap {
@@ -152,7 +152,7 @@ class TabletStyleClient {
     withContext(Dispatchers.IO) {
       val url =
         buildUrl(serverUrl).getOrElse { err ->
-          return@withContext StyleResult.Failure(err.message ?: "Server URL must start with https:// and end in /app/mcp")
+          return@withContext StyleResult.Failure(err.message ?: TabletDoors.URL_RULE)
         }
       val cleanToken = TabletMcpClient.normalizeAppToken(appToken)
       if (cleanToken.isBlank()) return@withContext StyleResult.Failure("Sign in first")

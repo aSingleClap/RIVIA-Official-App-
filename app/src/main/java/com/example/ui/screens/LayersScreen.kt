@@ -1095,7 +1095,7 @@ private class EmotionPanelState(
           onPostSucceeded()
         }
 
-        // After every press, success or error, GET /app/emotion and redraw all 3 rows, badges & lock
+        // After every press, success or error, GET /phone/v1/emotion and redraw all 3 rows, badges & lock
         val getRes = viewModel.loadMoodDial()
         if (getRes is MoodResult.Success) {
           applyLoadedSuccess(getRes)
@@ -1431,7 +1431,7 @@ private fun ManualMoodDialPill(
                     noteText = ""
                   }
 
-                  // Always GET /app/emotion after every press (success or error) to redraw all rows, badges & lock
+                  // Always GET /phone/v1/emotion after every press (success or error) to redraw all rows, badges & lock
                   val getRes = viewModel.loadMoodDial()
                   if (getRes is MoodResult.Success) {
                     panelState.applyLoadedSuccess(getRes)
@@ -1525,7 +1525,7 @@ private fun MoodBaselineControlsPill(
     }
   }
 
-  // Local ticking countdown while unlocked and 2.4 is expanded; when it hits 0, GET /app/emotion right away
+  // Local ticking countdown while unlocked and 2.4 is expanded; when it hits 0, GET /phone/v1/emotion right away
   LaunchedEffect(panelState.isServerLocked, panelState.countdownEpoch, pillExpanded) {
     if (!panelState.isServerLocked && pillExpanded) {
       while (panelState.countdownSeconds > 0) {

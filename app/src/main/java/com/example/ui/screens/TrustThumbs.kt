@@ -29,11 +29,11 @@ import kotlinx.coroutines.launch
 
 // Step 6.3: thumbs up and down on Rivia's replies.
 // Jordan (Nov 23): "we can add a thumbs up and thumbs down to messages too".
-// A thumb goes to the tablet (POST /app/trust/feedback) as your satisfaction signal for that day. It's a separate
+// A thumb goes to the tablet (POST /phone/v1/trust/feedback) as your satisfaction signal for that day. It's a separate
 // number from her accuracy, and in shadow it changes nothing she does. A second press on the other thumb replaces
 // the first (the tablet keeps one per message). A thumb also takes the place of that day's "quiet day" half point.
 // Only on Rivia chats (not Lab), and only on finished replies. Never a Gemini tool.
-// Your words: a copy of each message you type in a Rivia chat goes to /app/trust/words, because your chats go from
+// Your words: a copy of each message you type in a Rivia chat goes to /phone/v1/trust/words, because your chats go from
 // the phone straight to Google and never pass the tablet. Tablet code, not Rivia, decides whether it was praise
 // ("good plan"), a correction ("that's wrong") or neither, and keeps only what it heard, not your message.
 // Step 7.1 (Nov 24): the same copy also carries when you sent it and when her reply before it finished, so Step 7

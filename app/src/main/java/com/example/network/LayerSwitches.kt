@@ -7,7 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 // Layer switches (Nov 24): the one place on the phone that knows which layers and pieces are on.
-// Tablet switches come from GET /app/toggles (TabletTogglesClient) and are saved on the tablet, which checks them
+// Tablet switches come from GET /phone/v1/toggles (TabletTogglesClient) and are saved on the tablet, which checks them
 // each time the work would run. Phone-only switches (1.5 mood dial, 2.4 controls, 6.3 thumbs) are saved on this
 // phone and start on. What needs what comes from the tablet's list only; nothing here keeps its own copy.
 // When the tablet has no switches yet (or can't be reached before the first read), everything behaves exactly as it

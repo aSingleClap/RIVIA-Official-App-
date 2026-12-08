@@ -126,7 +126,7 @@ sealed class MoodCommandResult {
 }
 
 /**
- * Direct HTTP client for the manual VAD mood control route (/app/emotion).
+ * Direct HTTP client for the manual VAD mood control route (/phone/v1/emotion).
  * Strictly isolated from MCP tools and Gemini — no retries, 10s timeouts,
  * and never logs or exposes the app token or user note.
  */
@@ -138,7 +138,7 @@ class TabletMoodClient {
 
     fun buildEmotionUrl(rawServerUrl: String): Result<String> {
       return TabletMcpClient.validateServerUrl(rawServerUrl).map { cleanMcpUrl ->
-        cleanMcpUrl.removeSuffix("/app/mcp") + "/app/emotion"
+        TabletDoors.origin(cleanMcpUrl) + "/phone/v1/emotion"
       }
     }
 
@@ -207,7 +207,7 @@ class TabletMoodClient {
       val emotionUrl =
         buildEmotionUrl(serverUrl).getOrElse { err ->
           return@withContext MoodResult.Failure(
-            message = err.message ?: "Server URL must start with https:// and end in /app/mcp"
+            message = err.message ?: TabletDoors.URL_RULE
           )
         }
       val cleanToken = TabletMcpClient.normalizeAppToken(appToken)
@@ -238,7 +238,7 @@ class TabletMoodClient {
       val emotionUrl =
         buildEmotionUrl(serverUrl).getOrElse { err ->
           return@withContext MoodResult.Failure(
-            message = err.message ?: "Server URL must start with https:// and end in /app/mcp"
+            message = err.message ?: TabletDoors.URL_RULE
           )
         }
       val cleanToken = TabletMcpClient.normalizeAppToken(appToken)
@@ -302,7 +302,7 @@ class TabletMoodClient {
       val emotionUrl =
         buildEmotionUrl(serverUrl).getOrElse { err ->
           return@withContext MoodCommandResult.Failure(
-            message = err.message ?: "Server URL must start with https:// and end in /app/mcp"
+            message = err.message ?: TabletDoors.URL_RULE
           )
         }
       val cleanToken = TabletMcpClient.normalizeAppToken(appToken)

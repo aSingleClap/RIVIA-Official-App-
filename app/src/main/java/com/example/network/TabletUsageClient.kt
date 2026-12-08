@@ -14,7 +14,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 
-// Step 5.7: the client for GET /app/progress/usage, what Layer 5's section 5.5 draws.
+// Step 5.7: the client for GET /phone/v1/progress/usage, what Layer 5's section 5.5 draws.
 // Jordan (Nov 23): "Id like the rpm and red limits to be put in there for each model so I know if im hitting the
 // models actual limits. I also want adjustable token limits and visuals (graphs) in layer 5 in Section 5.5".
 //
@@ -91,7 +91,7 @@ class TabletUsageClient {
 
     fun buildUsageUrl(rawServerUrl: String, days: Int = DAYS): Result<String> =
       TabletMcpClient.validateServerUrl(rawServerUrl).map { cleanMcpUrl ->
-        cleanMcpUrl.removeSuffix("/app/mcp") + "/app/progress/usage?days=" + days.coerceIn(1, 31)
+        TabletDoors.origin(cleanMcpUrl) + "/phone/v1/progress/usage?days=" + days.coerceIn(1, 31)
       }
 
     fun modelName(id: String): String = MODEL_NAMES[id] ?: id
@@ -252,7 +252,7 @@ class TabletUsageClient {
       val url =
         buildUsageUrl(serverUrl, days).getOrElse { err ->
           return@withContext UsageResult.Failure(
-            message = err.message ?: "Server URL must start with https:// and end in /app/mcp"
+            message = err.message ?: TabletDoors.URL_RULE
           )
         }
       val cleanToken = TabletMcpClient.normalizeAppToken(appToken)

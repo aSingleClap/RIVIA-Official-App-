@@ -149,7 +149,7 @@ class TabletMcpClient(
       .build()
 
   /**
-   * Exchanges a Google server_auth_code with the tablet's /app/login endpoint for a Rivia app_token.
+   * Exchanges a Google server_auth_code with the tablet's /phone/v1/login endpoint for a Rivia app_token.
    * Reads the JSON body on every HTTP status code (including 400, 403, 429, 500) and never logs
    * or exposes the server auth code or returned app token.
    */

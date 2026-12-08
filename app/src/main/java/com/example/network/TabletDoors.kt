@@ -4,7 +4,7 @@ package com.example.network
  * One place for the tablet server's door addresses (refactor piece 4).
  *
  * Rivia's MCP door is /rivia/v1/mcp. The phone's plain HTTP routes live under /phone/v1/<route>,
- * and sign-in is /phone/v1/login. The old /app/... names are gone from the server, so nothing else
+ * and sign-in is /phone/v1/login. The old names are gone from the server, so nothing else
  * in the app may use them. OLD_MCP_PATH is only here to move an old saved address over.
  */
 object TabletDoors {

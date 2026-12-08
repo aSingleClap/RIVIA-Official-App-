@@ -13,7 +13,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Layer switches (Nov 24): the client for the tablet's switches (/app/toggles).
+// Layer switches (Nov 24): the client for the tablet's switches (/phone/v1/toggles).
 // Jordan (Nov 24): "Next big plan is to allow each layer and piece of a layer to be toggles on and off in the app",
 // and "In the app layers/pieces that are dependent on another to function will be stated and clearly shown in the app".
 // He picked the mix: switches for work the tablet does are saved on the tablet, and the tablet checks them each time
@@ -22,7 +22,7 @@ import org.json.JSONObject
 // it here, so the phone never keeps its own copy.
 // Jordan (Nov 24): "Each layer and layer piece stays where it is in the app but each piece gets a small label next to
 // the toggle that says tablet or app". So each piece says which step row it sits on ("step"), and where it is saved.
-// Same door and rules as /app/reading: plain HTTP with the app token, never an MCP tool, so Gemini never sees it.
+// Same door and rules as /phone/v1/reading: plain HTTP with the app token, never an MCP tool, so Gemini never sees it.
 // No retries, 10 s timeouts, never logs or shows the app token.
 
 /** One "needs" or "needed by" link. hard: forced off without it. Not hard (soft): still runs, but has nothing new. */
@@ -66,7 +66,7 @@ class TabletTogglesClient {
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
 
     fun buildUrl(rawServerUrl: String): Result<String> =
-      TabletMcpClient.validateServerUrl(rawServerUrl).map { it.removeSuffix("/app/mcp") + "/app/toggles" }
+      TabletMcpClient.validateServerUrl(rawServerUrl).map { TabletDoors.origin(it) + "/phone/v1/toggles" }
 
     private fun str(o: JSONObject?, key: String): String =
       if (o == null || !o.has(key) || o.isNull(key)) "" else o.optString(key, "")
@@ -106,7 +106,7 @@ class TabletTogglesClient {
       )
     }
 
-    /** GET or POST /app/toggles's reply -> what the app draws. Unknown fields are ignored. */
+    /** GET or POST /phone/v1/toggles's reply -> what the app draws. Unknown fields are ignored. */
     fun parseSnapshot(obj: JSONObject): TogglesSnapshot =
       TogglesSnapshot(
         pieces = objects(obj.optJSONArray("pieces")).mapNotNull { parsePiece(it) },
@@ -136,7 +136,7 @@ class TabletTogglesClient {
       val url =
         buildUrl(serverUrl).getOrElse { err ->
           return@withContext TogglesResult.Failure(
-            err.message ?: "Server URL must start with https:// and end in /app/mcp"
+            err.message ?: TabletDoors.URL_RULE
           )
         }
       val cleanToken = TabletMcpClient.normalizeAppToken(appToken)

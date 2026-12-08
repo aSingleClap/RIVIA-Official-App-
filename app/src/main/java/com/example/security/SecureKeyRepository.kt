@@ -474,7 +474,7 @@ class SecureKeyRepository(private val context: Context) {
   suspend fun getElevenLabsKey(): String = elevenLabsKeyFlow.first()
 
   suspend fun getTabletServerUrl(): String {
-    // A phone that saved the old /app/mcp address moves over once, without retyping it.
+    // A phone that saved the old address (TabletDoors.OLD_MCP_PATH) moves over once, without retyping it.
     val stored = context.secureKeyDataStore.data.first()[TABLET_SERVER_URL]
     if (stored != null && stored.trim().endsWith(TabletDoors.OLD_MCP_PATH)) {
       val migrated = TabletDoors.migrate(stored)
