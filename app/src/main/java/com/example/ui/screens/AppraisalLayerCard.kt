@@ -76,7 +76,7 @@ private val APPRAISAL_SUB_STEPS =
     AppraisalSubStep(
       "reactions_step_3_1",
       "3.1 What just happened",
-      "A fixed list of events. Code spots her tool calls failing or working, your thumbs, her plan holding or missing, and her question going unanswered. From your typed messages: thanked, corrected, frustrated at something, rough words at her, something personal, good news, bad news. She never sounds afraid.",
+      "A fixed list of events. Code spots her tool calls failing or working, your thumbs, and her question going unanswered. From your typed messages: thanked, corrected, frustrated at something, rough words at her, something personal, good news, bad news. She never sounds afraid.",
       pieces = listOf("3.1"),
       shows = "counts",
     ),

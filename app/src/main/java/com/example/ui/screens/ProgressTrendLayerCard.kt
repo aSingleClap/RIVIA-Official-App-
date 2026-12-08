@@ -93,7 +93,7 @@ private val PROGRESS_SUB_STEPS =
     ProgressSubStep(
       "progress_step_5_7",
       "5.7 Adjust from the app",
-      "The values in 5.2, 5.4 and 5.5 can be changed here. The tablet's code stays the starting point, every save is checked on the tablet, and Put back returns a step to the code's values.",
+      "The values in 5.4 and 5.5 can be changed here. The tablet's code stays the starting point, every save is checked on the tablet, and Put back returns a step to the code's values.",
     ),
   )
 
