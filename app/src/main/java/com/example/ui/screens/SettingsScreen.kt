@@ -100,6 +100,7 @@ import com.example.audio.SileroVadModelState
 import com.example.data.RequestLogEntity
 import com.example.data.VoiceEmotionLogEntity
 import com.example.network.ElevenLabsClient
+import com.example.network.TabletDoors
 import com.example.plugin.PluginRegistry
 import com.example.ui.components.GoogleSignInActionBlock
 import com.example.ui.components.GuideHeaderButton
@@ -1203,7 +1204,7 @@ private fun KeysAndBackupTab(
         ) {
           Text(
             text =
-              "Encrypted with Android Keystore AES-256. Server URL must start with https:// and end in /app/mcp.",
+              "Encrypted with Android Keystore AES-256. ${TabletDoors.URL_RULE}.",
             style = MaterialTheme.typography.bodySmall,
             color = RiviaMutedText,
           )
