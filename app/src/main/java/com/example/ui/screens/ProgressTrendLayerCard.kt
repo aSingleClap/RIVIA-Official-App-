@@ -40,7 +40,7 @@ import com.example.viewmodel.RiviaViewModel
 
 // Layer 5, Progress Trend, on the Layers screen. Same look as Layers 1 to 4: a header and one tile per sub-step.
 // A tile whose step has adjustable values gets an "Adjust values" button that opens a small card for that step only
-// (AdjustableValuesCard). The values live on the tablet and are read from GET /app/progress with the app token.
+// (AdjustableValuesCard). The values live on the tablet and are read from GET /phone/v1/progress with the app token.
 // Nothing here is a Gemini tool. Fixed limits are shown only as read-only notes, never as controls.
 
 private data class ProgressSubStep(

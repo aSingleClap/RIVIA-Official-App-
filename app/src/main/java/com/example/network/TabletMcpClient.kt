@@ -94,7 +94,7 @@ class TabletMcpClient(
   baseClient: OkHttpClient = OkHttpClient(),
 ) {
   companion object {
-    const val DEFAULT_SERVER_URL = "https://mcp.rivia.observer/app/mcp"
+    const val DEFAULT_SERVER_URL = TabletDoors.DEFAULT_SERVER_URL
     private val JSON_MEDIA_TYPE = "application/json".toMediaType()
 
     fun normalizeServerUrl(raw: String): String {
@@ -105,21 +105,13 @@ class TabletMcpClient(
       return raw.replace("\r", "").replace("\n", "").trim()
     }
 
-    fun validateServerUrl(raw: String): Result<String> {
-      val clean = normalizeServerUrl(raw)
-      if (!clean.startsWith("https://") || !clean.endsWith("/app/mcp") || clean.length <= "https:///app/mcp".length) {
-        return Result.failure(
-          IllegalArgumentException("Server URL must start with https:// and end in /app/mcp")
-        )
-      }
-      return Result.success(clean)
-    }
+    fun validateServerUrl(raw: String): Result<String> = TabletDoors.validate(raw)
 
     fun isValidServerUrl(raw: String): Boolean = validateServerUrl(raw).isSuccess
 
     fun buildLoginUrl(rawServerUrl: String): Result<String> {
       return validateServerUrl(rawServerUrl).map { cleanMcpUrl ->
-        cleanMcpUrl.removeSuffix("/app/mcp") + "/app/login"
+        TabletDoors.origin(cleanMcpUrl) + "/phone/v1/login"
       }
     }
   }
@@ -157,7 +149,7 @@ class TabletMcpClient(
       .build()
 
   /**
-   * Exchanges a Google server_auth_code with the tablet's /app/login endpoint for a Rivia app_token.
+   * Exchanges a Google server_auth_code with the tablet's /phone/v1/login endpoint for a Rivia app_token.
    * Reads the JSON body on every HTTP status code (including 400, 403, 429, 500) and never logs
    * or exposes the server auth code or returned app token.
    */
@@ -169,7 +161,7 @@ class TabletMcpClient(
       val loginUrl =
         buildLoginUrl(serverUrl).getOrElse { err ->
           return@withContext TabletLoginResult.Failure(
-            errorMessage = err.message ?: "Server URL must start with https:// and end in /app/mcp"
+            errorMessage = err.message ?: TabletDoors.URL_RULE
           )
         }
       val cleanCode = serverAuthCode.trim()

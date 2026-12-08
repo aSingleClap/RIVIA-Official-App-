@@ -17,8 +17,8 @@ import org.json.JSONObject
 
 // Layer 1 live (Nov 25). Jordan: "Can layer one go live now instead of being shadowed?"
 // Her mood line (Step 1.6) is written on the tablet by rivia_inject.for_gemini(). This file asks the tablet for that
-// line once per Rivia reply, by plain HTTP to GET /app/emotion/line with the existing app token, the same way the mood
-// dial reads /app/emotion. It is never a Gemini tool: the phone reads the line and puts it into her instructions itself.
+// line once per Rivia reply, by plain HTTP to GET /phone/v1/emotion/line with the existing app token, the same way the mood
+// dial reads /phone/v1/emotion. It is never a Gemini tool: the phone reads the line and puts it into her instructions itself.
 // Two things must both be on before anything reaches her:
 //   1. the tablet's shadow for the mood line is off (a hand edit on the tablet, by design), and
 //   2. the App switch "1.6 Mood line to Gemini" on this phone is on.
@@ -67,7 +67,7 @@ class TabletMoodLineClient {
 
     fun buildLineUrl(rawServerUrl: String, afterId: String? = null): Result<String> =
       TabletMcpClient.validateServerUrl(rawServerUrl).map { cleanMcpUrl ->
-        val base = cleanMcpUrl.removeSuffix("/app/mcp") + "/app/emotion/line"
+        val base = TabletDoors.origin(cleanMcpUrl) + "/phone/v1/emotion/line"
         val id = afterId?.trim().orEmpty()
         if (id.isEmpty() || id.length > AFTER_ID_MAX) {
           base

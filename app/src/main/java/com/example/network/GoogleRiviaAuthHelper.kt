@@ -16,7 +16,7 @@ data class GoogleUserInfo(
 
 /**
  * Builds the Google Play Services AuthorizationClient request used to obtain an offline
- * server_auth_code for the Rivia tablet server (/app/login) and fetches OIDC userinfo
+ * server_auth_code for the Rivia tablet server (/phone/v1/login) and fetches OIDC userinfo
  * (email and picture) using the returned access token.
  *
  * Uses AuthorizationClient (not Credential Manager) so Google returns a serverAuthCode

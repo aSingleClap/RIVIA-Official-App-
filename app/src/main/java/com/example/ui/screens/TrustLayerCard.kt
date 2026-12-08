@@ -49,8 +49,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 // Step 6.9: Layer 6, Trust, on the Layers screen. Same look as Layer 5: a header, the skill tree, and one
-// tile per sub-step. Data comes from GET /app/trust with the app token; skill steps post to /app/trust/skill and
-// the off switch posts to /app/trust/kill. Nothing here is a Gemini tool.
+// tile per sub-step. Data comes from GET /phone/v1/trust with the app token; skill steps post to /phone/v1/trust/skill and
+// the off switch posts to /phone/v1/trust/kill. Nothing here is a Gemini tool.
 // Every skill step and the off switch ask before they change, and the hard limits are shown read-only with no
 // switch at all.
 // In shadow, a change is recorded but nothing reads it yet: the card says so plainly.
@@ -170,7 +170,7 @@ internal class TrustCardState(private val viewModel: RiviaViewModel, private val
 internal fun TrustLayerCard(expanded: Boolean, onToggleExpanded: () -> Unit, viewModel: RiviaViewModel) {
   val scope = rememberCoroutineScope()
   val card = remember { TrustCardState(viewModel, scope) }
-  val adjust = remember { AdjustableValuesState(viewModel, scope, "/app/trust") }
+  val adjust = remember { AdjustableValuesState(viewModel, scope, "/phone/v1/trust") }
   val open = remember { mutableStateMapOf<String, Boolean>() }
   // Asks before any switch changes: (title, words, what to do on yes).
   var confirm by remember { mutableStateOf<Triple<String, String, () -> Unit>?>(null) }

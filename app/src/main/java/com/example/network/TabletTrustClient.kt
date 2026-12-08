@@ -13,11 +13,11 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Step 6.9: the client for Layer 6 on the tablet (/app/trust): your satisfaction, sure-by-area,
+// Step 6.9: the client for Layer 6 on the tablet (/phone/v1/trust): your satisfaction, sure-by-area,
 // double-check flags, the skill tree, the off switch, hard limits, and thumbs and words on her messages.
-// Same door and rules as the mood dial and /app/progress: plain HTTP with the app token, never an MCP tool, so
+// Same door and rules as the mood dial and /phone/v1/progress: plain HTTP with the app token, never an MCP tool, so
 // Gemini never sees it. No retries, 10 s timeouts, never logs or shows the app token.
-// The adjustable values on /app/trust come back in /app/progress's shape: TabletProgressClient("/app/trust") reads
+// The adjustable values on /phone/v1/trust come back in /phone/v1/progress's shape: TabletProgressClient("/phone/v1/trust") reads
 // those, so the small per-step card is the same one Layer 5 uses.
 
 data class TrustFlag(val area: String, val value: Double, val say: String)
@@ -80,12 +80,12 @@ class TabletTrustClient {
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
 
     fun buildUrl(rawServerUrl: String, sub: String = ""): Result<String> =
-      TabletMcpClient.validateServerUrl(rawServerUrl).map { it.removeSuffix("/app/mcp") + "/app/trust" + sub }
+      TabletMcpClient.validateServerUrl(rawServerUrl).map { TabletDoors.origin(it) + "/phone/v1/trust" + sub }
 
     private fun optDouble(o: JSONObject?, key: String): Double? =
       if (o == null || !o.has(key) || o.isNull(key)) null else o.optDouble(key).takeIf { !it.isNaN() }
 
-    /** GET /app/trust's reply -> what the card draws. Unknown fields are ignored. */
+    /** GET /phone/v1/trust's reply -> what the card draws. Unknown fields are ignored. */
     fun parseSnapshot(obj: JSONObject): TrustSnapshot {
       val state = obj.optJSONObject("state")
       val sat = state?.optJSONObject("satisfaction")
@@ -167,7 +167,7 @@ class TabletTrustClient {
       )
     }
 
-    /** The "skills" part of GET /app/trust -> the skill tree, or null when there's no reading yet. */
+    /** The "skills" part of GET /phone/v1/trust -> the skill tree, or null when there's no reading yet. */
     fun parseSkills(o: JSONObject?): SkillTree? {
       val state = o?.optJSONObject("state") ?: return null
       val arr = state.optJSONArray("skills") ?: return null
@@ -271,7 +271,7 @@ class TabletTrustClient {
     withContext(Dispatchers.IO) {
       val url =
         buildUrl(serverUrl, sub).getOrElse { err ->
-          return@withContext TrustResult.Failure(err.message ?: "Server URL must start with https:// and end in /app/mcp")
+          return@withContext TrustResult.Failure(err.message ?: TabletDoors.URL_RULE)
         }
       val cleanToken = TabletMcpClient.normalizeAppToken(appToken)
       if (cleanToken.isBlank()) return@withContext TrustResult.Failure("Sign in first")

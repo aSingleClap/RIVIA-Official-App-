@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.network.TabletDoors
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -57,7 +58,7 @@ data class LabMicTestPreferences(
 
 class SecureKeyRepository(private val context: Context) {
   companion object {
-    const val DEFAULT_TABLET_SERVER_URL = "https://mcp.rivia.observer/app/mcp"
+    const val DEFAULT_TABLET_SERVER_URL = TabletDoors.DEFAULT_SERVER_URL
 
     fun normalizeNoWhitespace(raw: String): String {
       return raw.replace("\r", "").replace("\n", "").trim()
@@ -245,7 +246,7 @@ class SecureKeyRepository(private val context: Context) {
 
   val tabletServerUrlFlow: Flow<String> =
     context.secureKeyDataStore.data.map { prefs ->
-      prefs[TABLET_SERVER_URL]?.takeIf { it.isNotBlank() } ?: DEFAULT_TABLET_SERVER_URL
+      prefs[TABLET_SERVER_URL]?.takeIf { it.isNotBlank() }?.let { TabletDoors.migrate(it) } ?: DEFAULT_TABLET_SERVER_URL
     }
 
   val tabletAppTokenFlow: Flow<String> =
@@ -440,13 +441,11 @@ class SecureKeyRepository(private val context: Context) {
   suspend fun saveTabletServerUrl(rawUrl: String): Result<String> {
     val clean = rawUrl.replace("\r", "").replace("\n", "").trim()
     val effective = if (clean.isEmpty()) DEFAULT_TABLET_SERVER_URL else clean
-    if (!effective.startsWith("https://") || !effective.endsWith("/app/mcp") || effective.length <= "https:///app/mcp".length) {
-      return Result.failure(
-        IllegalArgumentException("Server URL must start with https:// and end in /app/mcp")
-      )
+    val validated = TabletDoors.validate(effective).getOrElse {
+      return Result.failure(IllegalArgumentException(TabletDoors.URL_RULE))
     }
-    context.secureKeyDataStore.edit { prefs -> prefs[TABLET_SERVER_URL] = effective }
-    return Result.success(effective)
+    context.secureKeyDataStore.edit { prefs -> prefs[TABLET_SERVER_URL] = validated }
+    return Result.success(validated)
   }
 
   suspend fun saveTabletAppToken(rawToken: String) {
@@ -474,7 +473,15 @@ class SecureKeyRepository(private val context: Context) {
 
   suspend fun getElevenLabsKey(): String = elevenLabsKeyFlow.first()
 
-  suspend fun getTabletServerUrl(): String = tabletServerUrlFlow.first()
+  suspend fun getTabletServerUrl(): String {
+    // A phone that saved the old address (TabletDoors.OLD_MCP_PATH) moves over once, without retyping it.
+    val stored = context.secureKeyDataStore.data.first()[TABLET_SERVER_URL]
+    if (stored != null && stored.trim().endsWith(TabletDoors.OLD_MCP_PATH)) {
+      val migrated = TabletDoors.migrate(stored)
+      context.secureKeyDataStore.edit { prefs -> prefs[TABLET_SERVER_URL] = migrated }
+    }
+    return tabletServerUrlFlow.first()
+  }
 
   suspend fun getTabletAppToken(): String = tabletAppTokenFlow.first()
 

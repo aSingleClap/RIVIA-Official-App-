@@ -10,7 +10,7 @@ import okhttp3.Request
 import org.json.JSONObject
 
 // Memory M5 recall (Jordan, Dec 4: "Yes go ahead with all of it"): once per Rivia reply the phone asks the tablet for
-// what she remembers that's relevant (GET /app/memory/context?after=<the words copy's id>): a short profile, memories
+// what she remembers that's relevant (GET /phone/v1/memory/context?after=<the words copy's id>): a short profile, memories
 // related to his message, earlier today, and at most one queued question. The text goes into her instructions after
 // her mood line. Switched on the tablet (Memory Suite, 9.3). Fails safe: slow, unreachable, off or odd = no memory
 // block, exactly as before. Never logs or shows the app token or the text.
@@ -43,7 +43,7 @@ object MemoryLine {
 
   fun buildUrl(rawServerUrl: String, afterId: String?): Result<String> =
     TabletMcpClient.validateServerUrl(rawServerUrl).map { clean ->
-      val base = clean.removeSuffix("/app/mcp") + "/app/memory/context"
+      val base = TabletDoors.origin(clean) + "/phone/v1/memory/context"
       val id = afterId?.trim().orEmpty()
       if (id.isEmpty() || id.length > 80) base else base + "?after=" + java.net.URLEncoder.encode(id, "UTF-8")
     }

@@ -51,8 +51,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 // Step 3.9: Layer 3, Reactions, on the Layers screen. Replaces the text-only 3.1 to 3.9 tiles with live data from
-// GET /app/appraisal (app token), same look as Layers 5 to 8: a header and one tile per sub-step, with the small
-// "Adjust values" card (/app/appraisal) under the tiles that have values. Nothing here is a Gemini tool.
+// GET /phone/v1/appraisal (app token), same look as Layers 5 to 8: a header and one tile per sub-step, with the small
+// "Adjust values" card (/phone/v1/appraisal) under the tiles that have values. Nothing here is a Gemini tool.
 // Jordan (Nov 24): "Split" (the read and mood push ride on Step 7's Flash read on the tablet; rewording is tried on
 // the tablet from a copy of her reply), "Keep it all" (her reply text kept for spot-checks), "The longer list" (14
 // events), "Leave plans alone" (replies with times, plans, lists or directions are never reworded).
@@ -242,7 +242,7 @@ private fun AppraisalReadout(shows: String, snap: AppraisalSnapshot) {
 internal fun AppraisalLayerCard(expanded: Boolean, onToggleExpanded: () -> Unit, viewModel: RiviaViewModel) {
   val scope = rememberCoroutineScope()
   val card = remember { AppraisalCardState(viewModel, scope) }
-  val adjust = remember { AdjustableValuesState(viewModel, scope, "/app/appraisal") }
+  val adjust = remember { AdjustableValuesState(viewModel, scope, "/phone/v1/appraisal") }
   val open = remember { mutableStateMapOf<String, Boolean>() }
 
   LaunchedEffect(expanded) { if (expanded) card.loadIfNeeded() }

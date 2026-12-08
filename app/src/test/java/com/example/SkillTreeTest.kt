@@ -11,7 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-// Skill tree (Dec 4): the phone reads GET /app/trust's "skills".
+// Skill tree (Dec 4): the phone reads GET /phone/v1/trust's "skills".
 @RunWith(RobolectricTestRunner::class)
 class SkillTreeTest {
   private val json =

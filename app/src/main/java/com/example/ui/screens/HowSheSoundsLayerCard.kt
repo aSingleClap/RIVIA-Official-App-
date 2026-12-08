@@ -55,8 +55,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 // Step 8.11: Layer 8, How she sounds, on the Layers screen. Same look as Layers 5 to 7: a header and one tile per
-// sub-step. Data comes from GET /app/style with the app token; values are adjusted on the same small card the other
-// layers use (/app/style). Nothing here is a Gemini tool. Read-only apart from the values card.
+// sub-step. Data comes from GET /phone/v1/style with the app token; values are adjusted on the same small card the other
+// layers use (/phone/v1/style). Nothing here is a Gemini tool. Read-only apart from the values card.
 // Jordan (Nov 24): when he's amped "she shouldn't get amped up with me but over 3 messages she can start to tone it
 // down witha gradual drop"; a little warmer toward what he says, "but if im a cursing screaming mess then she
 // shouldnt match that"; irritated = "Light sass is fine at the problem dry, no sass would be like a step above that".
@@ -365,7 +365,7 @@ private fun PhoneFixedRulesBox(viewModel: RiviaViewModel) {
 internal fun HowSheSoundsLayerCard(expanded: Boolean, onToggleExpanded: () -> Unit, viewModel: RiviaViewModel) {
   val scope = rememberCoroutineScope()
   val card = remember { StyleCardState(viewModel, scope) }
-  val adjust = remember { AdjustableValuesState(viewModel, scope, "/app/style") }
+  val adjust = remember { AdjustableValuesState(viewModel, scope, "/phone/v1/style") }
   val open = remember { mutableStateMapOf<String, Boolean>() }
 
   LaunchedEffect(expanded) { if (expanded) card.loadIfNeeded() }

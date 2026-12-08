@@ -63,6 +63,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.network.TabletDoors
 import com.example.security.SecureKeyRepository
 import com.example.ui.components.StatusShape
 import com.example.ui.components.StatusType
@@ -191,7 +192,7 @@ fun BotsScreen(
         BotsCardSection(title = "Tablet") {
           Text(
             text =
-              "Encrypted with Android Keystore AES-256. Server URL must start with https:// and end in /app/mcp.",
+              "Encrypted with Android Keystore AES-256. ${TabletDoors.URL_RULE}.",
             style = MaterialTheme.typography.bodySmall,
             color = RiviaMutedText,
           )

@@ -70,7 +70,7 @@ import kotlinx.coroutines.launch
 // Memory suite (Jordan, Dec 3: "Change Layers name to Personality Suite and this new option to Memory suite").
 // Its own screen beside the Personality Suite, built the same way: a top bar with the mode badge, then layer cards.
 // The Day Log is the first card (Jordan, Dec 4: renamed from "Layer 9"): its switch (tablet id l9, set on the tablet
-// through /app/toggles, like every layer switch) and counts only from GET /app/memory. Never shows a message. The second card lists the build steps from the spec, so
+// through /phone/v1/toggles, like every layer switch) and counts only from GET /phone/v1/memory. Never shows a message. The second card lists the build steps from the spec, so
 // it's clear what is live and what comes next (the dream, recall, the memory screen).
 
 internal class MemoryCardState(private val viewModel: RiviaViewModel, private val scope: CoroutineScope) {

@@ -13,12 +13,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Step 7.11: the client for Layer 7 on the tablet (/app/reading): how she reads you against your own normal in each
+// Step 7.11: the client for Layer 7 on the tablet (/phone/v1/reading): how she reads you against your own normal in each
 // situation (before an HMC shift, after one, a day off, other), pattern guesses you confirm or reject, and the
 // questions she would have asked (shadow: she doesn't ask yet).
-// Same door and rules as /app/trust: plain HTTP with the app token, never an MCP tool, so Gemini never sees it.
-// No retries, 10 s timeouts, never logs or shows the app token. The adjustable values on /app/reading come back in
-// /app/progress's shape: TabletProgressClient("/app/reading") reads those, so the small per-step card is the same.
+// Same door and rules as /phone/v1/trust: plain HTTP with the app token, never an MCP tool, so Gemini never sees it.
+// No retries, 10 s timeouts, never logs or shows the app token. The adjustable values on /phone/v1/reading come back in
+// /phone/v1/progress's shape: TabletProgressClient("/phone/v1/reading") reads those, so the small per-step card is the same.
 
 data class ReadingNormal(val measure: String, val words: String, val unit: String, val middle: Double?,
                          val enough: Boolean, val count: Int, val need: Int?)
@@ -69,7 +69,7 @@ class TabletReadingClient {
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
 
     fun buildUrl(rawServerUrl: String, sub: String = ""): Result<String> =
-      TabletMcpClient.validateServerUrl(rawServerUrl).map { it.removeSuffix("/app/mcp") + "/app/reading" + sub }
+      TabletMcpClient.validateServerUrl(rawServerUrl).map { TabletDoors.origin(it) + "/phone/v1/reading" + sub }
 
     private fun str(o: JSONObject?, key: String): String =
       if (o == null || !o.has(key) || o.isNull(key)) "" else o.optString(key, "")
@@ -84,7 +84,7 @@ class TabletReadingClient {
       for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { add(it) }
     }
 
-    /** GET /app/reading's reply -> what the card draws. Unknown fields are ignored. */
+    /** GET /phone/v1/reading's reply -> what the card draws. Unknown fields are ignored. */
     fun parseSnapshot(obj: JSONObject): ReadingSnapshot {
       val situations = objects(obj.optJSONArray("situations")).map { s ->
         val n = s.optJSONObject("normal") ?: JSONObject()
@@ -179,7 +179,7 @@ class TabletReadingClient {
       val url =
         buildUrl(serverUrl, sub).getOrElse { err ->
           return@withContext ReadingResult.Failure(
-            err.message ?: "Server URL must start with https:// and end in /app/mcp"
+            err.message ?: TabletDoors.URL_RULE
           )
         }
       val cleanToken = TabletMcpClient.normalizeAppToken(appToken)

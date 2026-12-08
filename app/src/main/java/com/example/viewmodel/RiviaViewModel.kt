@@ -50,6 +50,7 @@ import com.example.network.MoodLine
 import com.example.network.MoodResult
 import com.example.network.PhoneUsageReporter
 import com.example.network.TabletCallOutcome
+import com.example.network.TabletDoors
 import com.example.network.TabletMcpClient
 import com.example.network.TabletMoodClient
 import com.example.network.TabletToolDef
@@ -3863,8 +3864,8 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
     val cleanToken = SecureKeyRepository.normalizeNoWhitespace(rawToken)
     if (!TabletMcpClient.isValidServerUrl(cleanUrl)) {
       _tabletTestIsError.value = true
-      _tabletTestResultText.value = "Server URL must start with https:// and end in /app/mcp."
-      showError("Server URL must start with https:// and end in /app/mcp.")
+      _tabletTestResultText.value = TabletDoors.URL_RULE + "."
+      showError(TabletDoors.URL_RULE + ".")
       return false
     }
     viewModelScope.launch {
@@ -3995,7 +3996,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
           ?: keyRepository.getTabletServerUrl()
 
       if (!TabletMcpClient.isValidServerUrl(cleanUrl)) {
-        val msg = "Server URL must start with https:// and end in /app/mcp."
+        val msg = TabletDoors.URL_RULE + "."
         _googleSignInRunning.value = false
         _googleSignInIsError.value = true
         _googleSignInStatusText.value = msg
@@ -4101,7 +4102,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
       if (!TabletMcpClient.isValidServerUrl(cleanUrl)) {
         _tabletTestRunning.value = false
         _tabletTestIsError.value = true
-        val msg = "Server URL must start with https:// and end in /app/mcp."
+        val msg = TabletDoors.URL_RULE + "."
         _tabletTestResultText.value = msg
         showError(msg)
         return@launch
