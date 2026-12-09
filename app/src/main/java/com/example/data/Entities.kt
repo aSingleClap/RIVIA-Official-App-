@@ -229,3 +229,23 @@ data class TurnDispatchLogEntity(
   @ColumnInfo(name = "error") val error: String? = null,
   @ColumnInfo(name = "timings_json") val timingsJson: String = "{}",
 )
+
+/**
+ * Refactor piece 5: persistent outbox for tablet copies (words, reply, image) so copies survive the tablet being
+ * unreachable and resend in order once it answers.
+ */
+@Entity(
+  tableName = "tablet_outbox",
+  indices = [Index("nextTryAtMs"), Index("createdAtMs")],
+)
+data class OutboxItem(
+  @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+  val kind: String, // "words" | "reply" | "image"
+  val messageId: String,
+  val chatId: String? = null,
+  val bodyJson: String,
+  val createdAtMs: Long,
+  val attempts: Int = 0,
+  val nextTryAtMs: Long = 0L,
+  val lastError: String? = null,
+)

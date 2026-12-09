@@ -3,6 +3,7 @@ package com.example.ui.screens
 import com.example.data.MessageEntity
 import com.example.network.LayerSwitches
 import com.example.network.TabletAppraisalClient
+import com.example.network.TabletOutbox
 import com.example.viewmodel.RiviaViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -15,7 +16,6 @@ import kotlinx.coroutines.launch
 // Jordan (Nov 24): "Split", "Keep it all". Layer switches: sent only while Layer 3 is on (LayerSwitches.replyCopyOn).
 
 internal class ReplyCopyState(private val viewModel: RiviaViewModel, private val scope: CoroutineScope) {
-  private val client = TabletAppraisalClient()
   private val seen = HashSet<String>()
   private val openedChats = HashSet<String>()
 
@@ -44,17 +44,11 @@ internal class ReplyCopyState(private val viewModel: RiviaViewModel, private val
   private fun send(m: MessageEntity, text: String) {
     val at = m.createdAt + m.totalTimeMs.coerceAtLeast(0L)
     val toolOnly = usedTool(m) && wordCount(text) <= TOOL_ONLY_WORDS
+    // Memory M2 (Dec 3): the chat id goes only to a tablet that lists the Day Log (l9); an older one would refuse the copy.
+    val chatId = if (LayerSwitches.memoryOnTablet()) m.chatId else null
+    val body = TabletAppraisalClient.replyBody(m.id, text, at, toolOnly, chatId)
     scope.launch {
-      client.sendReply(
-        viewModel.keyRepository.getTabletServerUrl(),
-        viewModel.keyRepository.getTabletAppToken(),
-        m.id,
-        text,
-        at,
-        toolOnly,
-        // Memory M2 (Dec 3): the chat id goes only to a tablet that lists the Day Log (l9); an older one would refuse the copy.
-        if (LayerSwitches.memoryOnTablet()) m.chatId else null,
-      )
+      viewModel.tabletOutbox.enqueue(TabletOutbox.KIND_REPLY, m.id, chatId, body.toString())
     }
   }
 

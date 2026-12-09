@@ -183,6 +183,35 @@ class TabletAppraisalClient {
     chatId: String? = null,
   ): AppraisalResult = call(serverUrl, appToken, "/reply", replyBody(messageId, text, atMs, toolOnly, chatId))
 
+  /** Outbox delivery for a saved reply copy body (keeps its original timestamp verbatim). */
+  suspend fun sendReplyJson(serverUrl: String, appToken: String, bodyJson: String): OutboxSendResult =
+    withContext(Dispatchers.IO) {
+      val url =
+        buildUrl(serverUrl, "/reply").getOrElse {
+          return@withContext OutboxSendResult.RetryableError("invalid_url")
+        }
+      val cleanToken = TabletMcpClient.normalizeAppToken(appToken)
+      if (cleanToken.isBlank()) return@withContext OutboxSendResult.Unauthorized
+      val request =
+        Request.Builder()
+          .url(url)
+          .header("Authorization", "Bearer $cleanToken")
+          .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
+          .header("Content-Type", "application/json")
+          .build()
+      try {
+        httpClient.newCall(request).execute().use { resp ->
+          TabletOutbox.classifyHttpStatus(resp.code)
+        }
+      } catch (_: SocketTimeoutException) {
+        OutboxSendResult.RetryableError("timeout")
+      } catch (_: InterruptedIOException) {
+        OutboxSendResult.RetryableError("timeout")
+      } catch (_: IOException) {
+        OutboxSendResult.RetryableError("network_error")
+      }
+    }
+
   private suspend fun call(serverUrl: String, appToken: String, sub: String, body: JSONObject?): AppraisalResult =
     withContext(Dispatchers.IO) {
       val url =

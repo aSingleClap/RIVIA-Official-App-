@@ -259,6 +259,35 @@ class TabletTrustClient {
   ): TrustResult =
     call(serverUrl, appToken, "/words", wordsBody(messageId, text, replyText, sentAtMs, replyAtMs, chatId))
 
+  /** Outbox delivery for a saved words copy body (keeps its original sent_at verbatim). */
+  suspend fun sendWordsJson(serverUrl: String, appToken: String, bodyJson: String): OutboxSendResult =
+    withContext(Dispatchers.IO) {
+      val url =
+        buildUrl(serverUrl, "/words").getOrElse {
+          return@withContext OutboxSendResult.RetryableError("invalid_url")
+        }
+      val cleanToken = TabletMcpClient.normalizeAppToken(appToken)
+      if (cleanToken.isBlank()) return@withContext OutboxSendResult.Unauthorized
+      val request =
+        Request.Builder()
+          .url(url)
+          .header("Authorization", "Bearer $cleanToken")
+          .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
+          .header("Content-Type", "application/json")
+          .build()
+      try {
+        httpClient.newCall(request).execute().use { resp ->
+          TabletOutbox.classifyHttpStatus(resp.code)
+        }
+      } catch (_: SocketTimeoutException) {
+        OutboxSendResult.RetryableError("timeout")
+      } catch (_: InterruptedIOException) {
+        OutboxSendResult.RetryableError("timeout")
+      } catch (_: IOException) {
+        OutboxSendResult.RetryableError("network_error")
+      }
+    }
+
   /** Skill tree: you step a tool skill up or down. The tablet refuses a step that isn't earned (403). */
   suspend fun setSkill(serverUrl: String, appToken: String, skill: String, mode: Int): TrustResult =
     call(serverUrl, appToken, "/skill", JSONObject().put("skill", skill).put("mode", mode))

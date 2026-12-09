@@ -48,11 +48,13 @@ import com.example.network.GeminiStreamEvent
 import com.example.network.GoogleRiviaAuthHelper
 import com.example.network.MoodLine
 import com.example.network.MoodResult
+import com.example.network.OutboxFlushWorker
 import com.example.network.PhoneUsageReporter
 import com.example.network.TabletCallOutcome
 import com.example.network.TabletDoors
 import com.example.network.TabletMcpClient
 import com.example.network.TabletMoodClient
+import com.example.network.TabletOutbox
 import com.example.network.TabletToolDef
 import com.example.plugin.PluginRegistry
 import com.example.plugin.RiviaBridgeHolder
@@ -864,6 +866,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
   private val dao = db.riviaDao()
   val keyRepository = SecureKeyRepository(application)
   private val phoneUsageReporter = PhoneUsageReporter(application, dao, keyRepository)
+  val tabletOutbox = TabletOutbox.getInstance(application)
   val geminiClient = GeminiInteractionsClient()
   val elevenLabsClient = ElevenLabsClient()
   val audioPlayerManager = AudioPlayerManager.getInstance(application, keyRepository, elevenLabsClient)
@@ -1289,6 +1292,8 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
 
   init {
     viewModelScope.launch { phoneUsageReporter.sendPending() }
+    viewModelScope.launch { tabletOutbox.flush() }
+    tabletOutbox.registerNetworkCallback(application)
     // 0. Dec 6 (refactor piece 2, Jordan: "Get rid of zones"): Zones and the leave-by alarms are gone. Cancel the
     // background jobs an older build scheduled for them, so Android stops trying to run code that's no longer here.
     viewModelScope.launch(Dispatchers.IO) {
@@ -1298,6 +1303,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
           wm.cancelUniqueWork(name)
         }
       }
+      OutboxFlushWorker.schedule(application)
     }
 
     // 1. Load bundled layer configs and reconcile lock hashes before observing state

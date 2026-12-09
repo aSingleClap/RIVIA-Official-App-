@@ -18,6 +18,7 @@ import com.example.data.MessageEntity
 import android.app.Application
 import com.example.network.LayerSwitches
 import com.example.network.MoodLine
+import com.example.network.TabletOutbox
 import com.example.network.TabletTrustClient
 import com.example.network.TrustResult
 import com.example.ui.theme.RiviaIconActive
@@ -101,10 +102,11 @@ internal class TrustThumbsState(private val viewModel: RiviaViewModel, private v
     MoodLine.expectAfter(messageId, sentAt)
     // Memory M5 (Dec 4): the same id lets this reply's memory block find his message on the tablet.
     com.example.network.MemoryLine.expectAfter(messageId, sentAt)
+    // Memory M2 (Dec 3): the chat id goes only to a tablet that lists the Day Log (l9); an older one would refuse the copy.
+    val chat = if (LayerSwitches.memoryOnTablet()) chatId else null
+    val body = TabletTrustClient.wordsBody(messageId, text, previousReply, sentAt, previousReplyAtMs, chat)
     scope.launch {
-      // Memory M2 (Dec 3): the chat id goes only to a tablet that lists the Day Log (l9); an older one would refuse the copy.
-      val chat = if (LayerSwitches.memoryOnTablet()) chatId else null
-      client.sendWords(url(), token(), messageId, text, previousReply, sentAt, previousReplyAtMs, chat)
+      viewModel.tabletOutbox.enqueue(TabletOutbox.KIND_WORDS, messageId, chat, body.toString())
     }
     return messageId
   }
@@ -120,12 +122,11 @@ internal class TrustThumbsState(private val viewModel: RiviaViewModel, private v
     val at = System.currentTimeMillis()
     scope.launch {
       for (path in paths) {
-        photoClient.postImage(url(), token(), id, chatId, at, java.io.File(path))
+        val body = TabletOutbox.imageBody(path, chatId, at)
+        viewModel.tabletOutbox.enqueue(TabletOutbox.KIND_IMAGE, id, chatId, body.toString())
       }
     }
   }
-
-  private val photoClient = com.example.network.TabletMemoryClient()
 
   private suspend fun url() = viewModel.keyRepository.getTabletServerUrl()
 
