@@ -27,6 +27,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.network.LayerSwitches
+import com.example.network.TabletPingClient
+import com.example.network.TabletTogglesClient
 import com.example.network.TogglePiece
 import com.example.network.TogglesResult
 import com.example.ui.theme.RiviaBorder
@@ -59,6 +61,16 @@ internal class LayerSwitchActions(private val viewModel: RiviaViewModel, private
 
   fun load() {
     LayerSwitches.loadPhone(viewModel.getApplication<Application>())
+    if (
+      TabletPingClient.routeMissingMessage(
+        viewModel.tabletPing.value,
+        "/phone/v1/toggles",
+        TabletTogglesClient.NOT_INSTALLED_MESSAGE,
+      ) != null
+    ) {
+      LayerSwitches.markNotInstalled()
+      return
+    }
     if (isLoading) return
     isLoading = true
     scope.launch {

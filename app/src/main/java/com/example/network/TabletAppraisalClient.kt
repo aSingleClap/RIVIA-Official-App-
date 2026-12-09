@@ -71,7 +71,7 @@ sealed class AppraisalResult {
 
 class TabletAppraisalClient {
   companion object {
-    private const val NOT_INSTALLED_MESSAGE = "Layer 3 isn't installed on the tablet yet"
+    const val NOT_INSTALLED_MESSAGE = "Layer 3 isn't installed on the tablet yet"
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
     private val JSON_MEDIA_TYPE = "application/json".toMediaType()
 

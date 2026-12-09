@@ -196,6 +196,13 @@ object LayerSwitches {
     return res
   }
 
+  /** Called when /phone/v1/ping confirms /phone/v1/toggles isn't installed on the tablet. */
+  fun markNotInstalled() {
+    notInstalled = true
+    tabletMessage = TabletTogglesClient.NOT_INSTALLED_MESSAGE
+    snapshot = null
+  }
+
   private fun take(res: TogglesResult) {
     when (res) {
       is TogglesResult.Success -> {

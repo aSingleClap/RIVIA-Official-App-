@@ -65,7 +65,7 @@ sealed class ReadingResult {
 class TabletReadingClient {
   companion object {
     private val JSON_MEDIA_TYPE = "application/json".toMediaType()
-    private const val NOT_INSTALLED_MESSAGE = "Layer 7 isn't installed on the tablet yet"
+    const val NOT_INSTALLED_MESSAGE = "Layer 7 isn't installed on the tablet yet"
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
 
     fun buildUrl(rawServerUrl: String, sub: String = ""): Result<String> =

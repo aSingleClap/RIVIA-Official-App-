@@ -101,6 +101,7 @@ import com.example.data.RequestLogEntity
 import com.example.data.VoiceEmotionLogEntity
 import com.example.network.ElevenLabsClient
 import com.example.network.TabletDoors
+import com.example.network.TabletPingClient
 import com.example.plugin.PluginRegistry
 import com.example.ui.components.GoogleSignInActionBlock
 import com.example.ui.components.GuideHeaderButton
@@ -892,6 +893,8 @@ private fun KeysAndBackupTab(
   val savedElevenKey by viewModel.elevenLabsKey.collectAsStateWithLifecycle()
   val savedTabletUrl by viewModel.tabletServerUrl.collectAsStateWithLifecycle()
   val savedTabletToken by viewModel.tabletAppToken.collectAsStateWithLifecycle()
+  val tabletPing by viewModel.tabletPing.collectAsStateWithLifecycle()
+  val outboxCount by viewModel.outboxCount.collectAsStateWithLifecycle()
   val tabletTestRunning by viewModel.tabletTestRunning.collectAsStateWithLifecycle()
   val tabletTestResultText by viewModel.tabletTestResultText.collectAsStateWithLifecycle()
   val tabletTestIsError by viewModel.tabletTestIsError.collectAsStateWithLifecycle()
@@ -1234,6 +1237,23 @@ private fun KeysAndBackupTab(
                 .testTag("tablet_server_url_input"),
             colors = riviaTextFieldColors(),
           )
+
+          Text(
+            text = TabletPingClient.formatTabletLine(tabletPing),
+            style = MaterialTheme.typography.labelSmall,
+            fontFamily = ChivoMonoFontFamily,
+            color = if (tabletPing == null) RiviaErrorRed else RiviaMutedText,
+            modifier = Modifier.testTag("tablet_ping_status_text"),
+          )
+          if (outboxCount > 0) {
+            Text(
+              text = "Waiting to send: $outboxCount",
+              style = MaterialTheme.typography.labelSmall,
+              fontFamily = ChivoMonoFontFamily,
+              color = RiviaMutedText,
+              modifier = Modifier.testTag("tablet_outbox_waiting_text"),
+            )
+          }
 
           OutlinedTextField(
             value = tabletTokenDraft,

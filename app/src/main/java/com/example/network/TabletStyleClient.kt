@@ -63,7 +63,7 @@ sealed class StyleResult {
 
 class TabletStyleClient {
   companion object {
-    private const val NOT_INSTALLED_MESSAGE = "Layer 8 isn't installed on the tablet yet"
+    const val NOT_INSTALLED_MESSAGE = "Layer 8 isn't installed on the tablet yet"
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
 
     fun buildUrl(rawServerUrl: String): Result<String> =

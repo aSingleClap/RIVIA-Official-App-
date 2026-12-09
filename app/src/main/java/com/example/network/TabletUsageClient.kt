@@ -70,7 +70,7 @@ sealed class UsageResult {
 
 class TabletUsageClient {
   companion object {
-    private const val NOT_INSTALLED_MESSAGE = "The 5.5 graphs aren't installed on the tablet yet"
+    const val NOT_INSTALLED_MESSAGE = "The 5.5 graphs aren't installed on the tablet yet"
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
     const val DAYS = 14
     val STATUSES = setOf("ok", "near", "at", "not_set")

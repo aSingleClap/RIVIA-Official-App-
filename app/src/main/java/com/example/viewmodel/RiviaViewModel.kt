@@ -50,11 +50,14 @@ import com.example.network.MoodLine
 import com.example.network.MoodResult
 import com.example.network.OutboxFlushWorker
 import com.example.network.PhoneUsageReporter
+import com.example.network.PingInfo
+import com.example.network.PingResult
 import com.example.network.TabletCallOutcome
 import com.example.network.TabletDoors
 import com.example.network.TabletMcpClient
 import com.example.network.TabletMoodClient
 import com.example.network.TabletOutbox
+import com.example.network.TabletPingClient
 import com.example.network.TabletToolDef
 import com.example.plugin.PluginRegistry
 import com.example.plugin.RiviaBridgeHolder
@@ -864,6 +867,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
 
   private val db = RiviaDatabase.getInstance(application)
   private val dao = db.riviaDao()
+  private val outboxDao = db.outboxDao()
   val keyRepository = SecureKeyRepository(application)
   private val phoneUsageReporter = PhoneUsageReporter(application, dao, keyRepository)
   val tabletOutbox = TabletOutbox.getInstance(application)
@@ -1195,6 +1199,16 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
   // Bots Pass 1: Standalone Tablet MCP Client (outside PluginRegistry)
   val tabletMcpClient = TabletMcpClient()
   private val tabletMoodClient = TabletMoodClient()
+  private val tabletPingClient = TabletPingClient()
+
+  // Refactor piece 5, pass 2: last /phone/v1/ping answer (null until first answer or when unreachable)
+  private val _tabletPing = MutableStateFlow<PingInfo?>(null)
+  val tabletPing: StateFlow<PingInfo?> = _tabletPing.asStateFlow()
+
+  val outboxCount: StateFlow<Int> =
+    outboxDao
+      .observeCount()
+      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
   val tabletServerUrl: StateFlow<String> =
     keyRepository.tabletServerUrlFlow.stateIn(
@@ -1294,6 +1308,12 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
     viewModelScope.launch { phoneUsageReporter.sendPending() }
     viewModelScope.launch { tabletOutbox.flush() }
     tabletOutbox.registerNetworkCallback(application)
+    pingTablet()
+    viewModelScope.launch {
+      tabletOutbox.recoveryEvents.collect { count ->
+        if (count > 0L) pingTablet()
+      }
+    }
     // 0. Dec 6 (refactor piece 2, Jordan: "Get rid of zones"): Zones and the leave-by alarms are gone. Cancel the
     // background jobs an older build scheduled for them, so Android stops trying to run code that's no longer here.
     viewModelScope.launch(Dispatchers.IO) {
@@ -3944,7 +3964,28 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
     return true
   }
 
+  /** Refactor piece 5, pass 2: pings GET /phone/v1/ping and updates tabletPing (401 -> signed out). */
+  fun pingTablet() {
+    viewModelScope.launch {
+      val serverUrl = keyRepository.getTabletServerUrl()
+      val appToken = keyRepository.getTabletAppToken()
+      when (val res = tabletPingClient.pingWithStatus(serverUrl, appToken)) {
+        is PingResult.Success -> _tabletPing.value = res.info
+        is PingResult.Unauthorized -> {
+          _tabletPing.value = null
+          if (appToken.isNotBlank()) handleTabletHttp401IfNeeded("http_401")
+        }
+        is PingResult.Unreachable -> _tabletPing.value = null
+      }
+    }
+  }
+
   suspend fun loadMoodDial(): MoodResult {
+    TabletPingClient.routeMissingMessage(
+      _tabletPing.value,
+      "/phone/v1/emotion",
+      TabletMoodClient.NOT_INSTALLED_MESSAGE,
+    )?.let { return MoodResult.Failure(message = it) }
     val serverUrl = keyRepository.getTabletServerUrl()
     val appToken = keyRepository.getTabletAppToken()
     if (appToken.isBlank()) {

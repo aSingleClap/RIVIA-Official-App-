@@ -37,7 +37,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.network.AppraisalResult
 import com.example.network.AppraisalSnapshot
+import com.example.network.PingInfo
 import com.example.network.TabletAppraisalClient
+import com.example.network.TabletPingClient
 import com.example.ui.theme.RiviaBorder
 import com.example.ui.theme.RiviaMint as RiviaTeal
 import com.example.ui.theme.RiviaMutedText as RiviaSecondaryText
@@ -132,8 +134,30 @@ private val APPRAISAL_SUB_STEPS =
     ),
   )
 
-internal class AppraisalCardState(private val viewModel: RiviaViewModel, private val scope: CoroutineScope) {
-  private val client = TabletAppraisalClient()
+internal class AppraisalCardState(
+  private val scope: CoroutineScope,
+  private val pingProvider: () -> PingInfo?,
+  private val fetch: suspend () -> AppraisalResult,
+  private val onUnauthorized: suspend () -> Unit,
+) {
+  constructor(viewModel: RiviaViewModel, scope: CoroutineScope) : this(
+    scope = scope,
+    pingProvider = { viewModel.tabletPing.value },
+    fetch = {
+      val client = TabletAppraisalClient()
+      client.getAppraisal(
+        viewModel.keyRepository.getTabletServerUrl(),
+        viewModel.keyRepository.getTabletAppToken(),
+      )
+    },
+    onUnauthorized = {
+      if (viewModel.keyRepository.getTabletAppToken().isNotBlank()) {
+        viewModel.signOutGoogleAccount()
+        viewModel.showError("Signed out, sign in again")
+      }
+    },
+  )
+
   var snapshot by mutableStateOf<AppraisalSnapshot?>(null)
   var isLoading by mutableStateOf(false)
   var message by mutableStateOf<String?>(null)
@@ -143,20 +167,29 @@ internal class AppraisalCardState(private val viewModel: RiviaViewModel, private
   }
 
   fun load() {
+    val missing =
+      TabletPingClient.routeMissingMessage(
+        pingProvider(),
+        "/phone/v1/appraisal",
+        TabletAppraisalClient.NOT_INSTALLED_MESSAGE,
+      )
+    if (missing != null) {
+      message = missing
+      return
+    }
     if (isLoading) return
     isLoading = true
     scope.launch {
       try {
-        when (val res = client.getAppraisal(viewModel.keyRepository.getTabletServerUrl(), token())) {
+        when (val res = fetch()) {
           is AppraisalResult.Success -> {
             snapshot = res.snapshot
             message = null
           }
           is AppraisalResult.Failure -> {
             message = res.message
-            if (res.errorCode == "http_401" && token().isNotBlank()) {
-              viewModel.signOutGoogleAccount()
-              viewModel.showError("Signed out, sign in again")
+            if (res.errorCode == "http_401") {
+              onUnauthorized()
             }
           }
         }
@@ -165,8 +198,6 @@ internal class AppraisalCardState(private val viewModel: RiviaViewModel, private
       }
     }
   }
-
-  private suspend fun token() = viewModel.keyRepository.getTabletAppToken()
 }
 
 private val APPRAISAL_TIME = SimpleDateFormat("MMM d, h:mm a", Locale.US)

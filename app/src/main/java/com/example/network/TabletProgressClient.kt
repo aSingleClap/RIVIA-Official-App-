@@ -111,7 +111,7 @@ data class AdjustableDraft(
 class TabletProgressClient(private val path: String = "/phone/v1/progress") {
   companion object {
     private val JSON_MEDIA_TYPE = "application/json".toMediaType()
-    private const val NOT_INSTALLED_MESSAGE = "These settings aren't installed on the tablet yet"
+    const val NOT_INSTALLED_MESSAGE = "These settings aren't installed on the tablet yet"
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
 
     fun buildProgressUrl(rawServerUrl: String, path: String = "/phone/v1/progress"): Result<String> {

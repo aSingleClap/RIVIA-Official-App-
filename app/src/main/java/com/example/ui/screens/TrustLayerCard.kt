@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.network.TabletPingClient
 import com.example.network.TabletTrustClient
 import com.example.network.TrustResult
 import com.example.network.TrustSnapshot
@@ -114,6 +115,16 @@ internal class TrustCardState(private val viewModel: RiviaViewModel, private val
   }
 
   fun load() {
+    val missing =
+      TabletPingClient.routeMissingMessage(
+        viewModel.tabletPing.value,
+        "/phone/v1/trust",
+        TabletTrustClient.NOT_INSTALLED_MESSAGE,
+      )
+    if (missing != null) {
+      message = missing to true
+      return
+    }
     if (isLoading) return
     isLoading = true
     scope.launch {

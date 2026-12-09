@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.network.ReadingResult
 import com.example.network.ReadingSnapshot
+import com.example.network.TabletPingClient
 import com.example.network.TabletReadingClient
 import com.example.ui.theme.RiviaBorder
 import com.example.ui.theme.RiviaMint as RiviaTeal
@@ -135,6 +136,16 @@ internal class ReadingCardState(private val viewModel: RiviaViewModel, private v
   }
 
   fun load() {
+    val missing =
+      TabletPingClient.routeMissingMessage(
+        viewModel.tabletPing.value,
+        "/phone/v1/reading",
+        TabletReadingClient.NOT_INSTALLED_MESSAGE,
+      )
+    if (missing != null) {
+      message = missing to true
+      return
+    }
     if (isLoading) return
     isLoading = true
     scope.launch {
