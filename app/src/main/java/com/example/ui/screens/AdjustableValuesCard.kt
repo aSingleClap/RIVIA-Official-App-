@@ -42,6 +42,7 @@ import com.example.network.AdjustablePiece
 import com.example.network.AdjustableSetting
 import com.example.network.AdjustableSnapshot
 import com.example.network.ProgressResult
+import com.example.network.TabletPingClient
 import com.example.network.TabletProgressClient
 import com.example.ui.theme.ChivoMonoFontFamily as MonoFontFamily
 import com.example.ui.theme.RiviaBorder
@@ -74,7 +75,7 @@ internal class AdjustableValuesState(
   private val viewModel: RiviaViewModel,
   private val scope: CoroutineScope,
   /** "/phone/v1/progress" (Layer 5) or "/phone/v1/trust" (Layer 6). */
-  path: String = "/phone/v1/progress",
+  private val path: String = "/phone/v1/progress",
 ) {
   private val client = TabletProgressClient(path)
   var snapshot by mutableStateOf<AdjustableSnapshot?>(null)
@@ -104,6 +105,16 @@ internal class AdjustableValuesState(
   }
 
   fun load() {
+    val missing =
+      TabletPingClient.routeMissingMessage(
+        viewModel.tabletPing.value,
+        path,
+        TabletProgressClient.NOT_INSTALLED_MESSAGE,
+      )
+    if (missing != null) {
+      loadError = missing
+      return
+    }
     if (isLoading) return
     isLoading = true
     scope.launch {

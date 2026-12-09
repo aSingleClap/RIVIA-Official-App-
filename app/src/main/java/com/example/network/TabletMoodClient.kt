@@ -133,7 +133,7 @@ sealed class MoodCommandResult {
 class TabletMoodClient {
   companion object {
     private val JSON_MEDIA_TYPE = "application/json".toMediaType()
-    private const val NOT_INSTALLED_MESSAGE = "Mood control isn't installed on the tablet yet"
+    const val NOT_INSTALLED_MESSAGE = "Mood control isn't installed on the tablet yet"
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
 
     fun buildEmotionUrl(rawServerUrl: String): Result<String> {

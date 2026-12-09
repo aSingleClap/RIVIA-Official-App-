@@ -95,7 +95,12 @@ class MigrationTemperamentTest {
 
     val db =
       Room.databaseBuilder(context, RiviaDatabase::class.java, name)
-        .addMigrations(RiviaDatabase.MIGRATION_10_11, RiviaDatabase.MIGRATION_11_12, RiviaDatabase.MIGRATION_12_13)
+        .addMigrations(
+          RiviaDatabase.MIGRATION_10_11,
+          RiviaDatabase.MIGRATION_11_12,
+          RiviaDatabase.MIGRATION_12_13,
+          RiviaDatabase.MIGRATION_13_14,
+        )
         .allowMainThreadQueries()
         .build()
     try {

@@ -22,12 +22,15 @@ import androidx.sqlite.db.SupportSQLiteDatabase
       LayerSettingsEntity::class,
       VoiceEmotionLogEntity::class,
       TurnDispatchLogEntity::class,
+      OutboxItem::class,
     ],
-  version = 13,
+  version = 14,
   exportSchema = true,
 )
 abstract class RiviaDatabase : RoomDatabase() {
   abstract fun riviaDao(): RiviaDao
+
+  abstract fun outboxDao(): OutboxDao
 
   companion object {
     @Volatile private var INSTANCE: RiviaDatabase? = null
@@ -358,6 +361,34 @@ abstract class RiviaDatabase : RoomDatabase() {
         }
       }
 
+    /** Refactor piece 5: persistent outbox for words, reply and photo copies to the tablet. */
+    val MIGRATION_13_14: Migration =
+      object : Migration(13, 14) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `tablet_outbox` (
+              `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+              `kind` TEXT NOT NULL,
+              `messageId` TEXT NOT NULL,
+              `chatId` TEXT,
+              `bodyJson` TEXT NOT NULL,
+              `createdAtMs` INTEGER NOT NULL,
+              `attempts` INTEGER NOT NULL,
+              `nextTryAtMs` INTEGER NOT NULL,
+              `lastError` TEXT
+            )
+            """.trimIndent()
+          )
+          db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_tablet_outbox_nextTryAtMs` ON `tablet_outbox` (`nextTryAtMs`)"
+          )
+          db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_tablet_outbox_createdAtMs` ON `tablet_outbox` (`createdAtMs`)"
+          )
+        }
+      }
+
     // Future schema changes must add explicit Migration(from, to) objects here;
     // fallbackToDestructiveMigration is never used so chats are never wiped.
     private val ALL_MIGRATIONS: Array<Migration> =
@@ -374,6 +405,7 @@ abstract class RiviaDatabase : RoomDatabase() {
         MIGRATION_10_11,
         MIGRATION_11_12,
         MIGRATION_12_13,
+        MIGRATION_13_14,
       )
 
     fun getInstance(context: Context): RiviaDatabase {

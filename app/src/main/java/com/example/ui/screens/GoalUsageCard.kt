@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.network.Gauge
+import com.example.network.TabletPingClient
 import com.example.network.TabletUsageClient
 import com.example.network.UsageResult
 import com.example.network.UsageSnapshot
@@ -66,6 +67,16 @@ internal class GoalUsageState(private val viewModel: RiviaViewModel, private val
   }
 
   fun load() {
+    val missing =
+      TabletPingClient.routeMissingMessage(
+        viewModel.tabletPing.value,
+        "/phone/v1/progress/usage",
+        TabletUsageClient.NOT_INSTALLED_MESSAGE,
+      )
+    if (missing != null) {
+      error = missing
+      return
+    }
     if (isLoading) return
     isLoading = true
     scope.launch {

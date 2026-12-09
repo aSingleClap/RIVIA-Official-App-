@@ -57,6 +57,7 @@ import com.example.network.MemoryResult
 import com.example.network.MemorySnapshot
 import com.example.network.MemoryStep
 import com.example.network.TabletMemoryClient
+import com.example.network.TabletPingClient
 import com.example.ui.theme.AppUiMode
 import com.example.ui.theme.ChivoMonoFontFamily as MonoFontFamily
 import com.example.ui.theme.RiviaBorder
@@ -81,6 +82,17 @@ internal class MemoryCardState(private val viewModel: RiviaViewModel, private va
   var itemsMessage by mutableStateOf<String?>(null)
 
   fun loadItems() {
+    val missing =
+      TabletPingClient.routeMissingMessage(
+        viewModel.tabletPing.value,
+        "/phone/v1/memory/items",
+        TabletMemoryClient.NOT_INSTALLED_MESSAGE,
+      )
+    if (missing != null) {
+      items = null
+      itemsMessage = missing
+      return
+    }
     scope.launch {
       val got = client.getItems(viewModel.keyRepository.getTabletServerUrl(), token())
       items = got
@@ -100,6 +112,16 @@ internal class MemoryCardState(private val viewModel: RiviaViewModel, private va
   var message by mutableStateOf<String?>(null)
 
   fun load() {
+    val missing =
+      TabletPingClient.routeMissingMessage(
+        viewModel.tabletPing.value,
+        "/phone/v1/memory",
+        TabletMemoryClient.NOT_INSTALLED_MESSAGE,
+      )
+    if (missing != null) {
+      message = missing
+      return
+    }
     if (isLoading) return
     isLoading = true
     scope.launch {

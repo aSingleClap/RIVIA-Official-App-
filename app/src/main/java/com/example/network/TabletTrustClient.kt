@@ -76,7 +76,7 @@ sealed class TrustResult {
 class TabletTrustClient {
   companion object {
     private val JSON_MEDIA_TYPE = "application/json".toMediaType()
-    private const val NOT_INSTALLED_MESSAGE = "Layer 6 isn't installed on the tablet yet"
+    const val NOT_INSTALLED_MESSAGE = "Layer 6 isn't installed on the tablet yet"
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
 
     fun buildUrl(rawServerUrl: String, sub: String = ""): Result<String> =
@@ -258,6 +258,35 @@ class TabletTrustClient {
     chatId: String? = null,
   ): TrustResult =
     call(serverUrl, appToken, "/words", wordsBody(messageId, text, replyText, sentAtMs, replyAtMs, chatId))
+
+  /** Outbox delivery for a saved words copy body (keeps its original sent_at verbatim). */
+  suspend fun sendWordsJson(serverUrl: String, appToken: String, bodyJson: String): OutboxSendResult =
+    withContext(Dispatchers.IO) {
+      val url =
+        buildUrl(serverUrl, "/words").getOrElse {
+          return@withContext OutboxSendResult.RetryableError("invalid_url")
+        }
+      val cleanToken = TabletMcpClient.normalizeAppToken(appToken)
+      if (cleanToken.isBlank()) return@withContext OutboxSendResult.Unauthorized
+      val request =
+        Request.Builder()
+          .url(url)
+          .header("Authorization", "Bearer $cleanToken")
+          .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
+          .header("Content-Type", "application/json")
+          .build()
+      try {
+        httpClient.newCall(request).execute().use { resp ->
+          TabletOutbox.classifyHttpStatus(resp.code)
+        }
+      } catch (_: SocketTimeoutException) {
+        OutboxSendResult.RetryableError("timeout")
+      } catch (_: InterruptedIOException) {
+        OutboxSendResult.RetryableError("timeout")
+      } catch (_: IOException) {
+        OutboxSendResult.RetryableError("network_error")
+      }
+    }
 
   /** Skill tree: you step a tool skill up or down. The tablet refuses a step that isn't earned (403). */
   suspend fun setSkill(serverUrl: String, appToken: String, skill: String, mode: Int): TrustResult =

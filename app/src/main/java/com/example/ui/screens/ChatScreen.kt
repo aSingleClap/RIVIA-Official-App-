@@ -306,6 +306,7 @@ fun ChatScreen(
   val scope = rememberCoroutineScope()
   val trustThumbs = remember { TrustThumbsState(viewModel, scope) }
   LaunchedEffect(trustThumbs) { trustThumbs.loadSwitches() }
+  LaunchedEffect(activeChat?.id) { viewModel.pingTablet() }
   // Step 3.6: a copy of each finished typed reply of hers to the tablet, for the shadow rewording. Rivia text only.
   // Sent only while Layer 3 is on (layer switches).
   val replyCopy = remember { ReplyCopyState(viewModel, scope) }

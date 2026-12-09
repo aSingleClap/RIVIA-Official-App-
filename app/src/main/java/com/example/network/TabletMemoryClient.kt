@@ -215,6 +215,41 @@ class TabletMemoryClient {
       }
     }
 
+  /** Outbox delivery for one photo copy, keeping HTTP status so the outbox knows whether to retry or drop. */
+  suspend fun postImageWithResult(
+    serverUrl: String,
+    appToken: String,
+    messageId: String,
+    chatId: String?,
+    atMs: Long,
+    file: java.io.File,
+  ): OutboxSendResult =
+    withContext(Dispatchers.IO) {
+      val url =
+        imageUrl(serverUrl, messageId, chatId, atMs)
+          ?: return@withContext OutboxSendResult.RetryableError("invalid_url")
+      val token = TabletMcpClient.normalizeAppToken(appToken)
+      if (token.isBlank()) return@withContext OutboxSendResult.Unauthorized
+      if (!file.isFile) return@withContext OutboxSendResult.PermanentError(404, "missing_file")
+      val req =
+        Request.Builder()
+          .url(url)
+          .header("Authorization", "Bearer $token")
+          .post(file.asRequestBody("image/jpeg".toMediaType()))
+          .build()
+      try {
+        uploadClient.newCall(req).execute().use { resp ->
+          TabletOutbox.classifyHttpStatus(resp.code)
+        }
+      } catch (_: SocketTimeoutException) {
+        OutboxSendResult.RetryableError("timeout")
+      } catch (_: InterruptedIOException) {
+        OutboxSendResult.RetryableError("timeout")
+      } catch (_: IOException) {
+        OutboxSendResult.RetryableError("network_error")
+      }
+    }
+
   /** M6: forget, edit or delete one memory; drop one question. True when the tablet saved it. */
   suspend fun post(serverUrl: String, appToken: String, sub: String, body: JSONObject): Boolean =
     withContext(Dispatchers.IO) {

@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.network.StyleResult
 import com.example.network.StyleSnapshot
+import com.example.network.TabletPingClient
 import com.example.network.TabletStyleClient
 import com.example.ui.theme.RiviaBorder
 import com.example.ui.theme.RiviaMint as RiviaTeal
@@ -147,6 +148,16 @@ internal class StyleCardState(private val viewModel: RiviaViewModel, private val
   }
 
   fun load() {
+    val missing =
+      TabletPingClient.routeMissingMessage(
+        viewModel.tabletPing.value,
+        "/phone/v1/style",
+        TabletStyleClient.NOT_INSTALLED_MESSAGE,
+      )
+    if (missing != null) {
+      message = missing
+      return
+    }
     if (isLoading) return
     isLoading = true
     scope.launch {
