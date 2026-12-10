@@ -829,6 +829,81 @@
       ]
     },
     {
+      "id": "phone.legacy_context",
+      "lane": "phone",
+      "title": {
+        "simple": "Older two-call fallback",
+        "builder": "Older two-call fallback",
+        "developer": "TabletMoodLineClient & MemoryLine"
+      },
+      "text": {
+        "simple": "If the phone hasn't heard a recent ping, it falls back to two separate quick calls.",
+        "builder": "When no ping is available or the tablet doesn't advertise the combined before-reply route, the phone runs the older mood-line and memory-context calls in parallel. When the tablet is offline, both fail quietly too.",
+        "developer": "When TurnContextFetcher.shouldUseCombined [[1]] is false, fetchForTurn runs two parallel async calls [[2]]: TabletMoodLineClient.getLine [[3]] (GET /phone/v1/emotion/line [[4]], 1500 ms or 5000 ms with ?after=) and MemoryLine.forTurn [[5]] (GET /phone/v1/memory/context [[6]], WAIT_MS 5000 ms [[7]])."
+      },
+      "timing": "up to 1.5 s or 5 s",
+      "routes": [
+        "GET /phone/v1/emotion/line",
+        "GET /phone/v1/memory/context"
+      ],
+      "fallback": {
+        "simple": "When the tablet is offline, both calls fail silently and she still answers.",
+        "builder": "Both legacy clients catch network and HTTP errors without throwing, returning empty context so your reply goes out with persona, style, and hard rules.",
+        "developer": "getLine [[3]] and forTurn [[5]] swallow IO/HTTP failures and return empty strings."
+      },
+      "refs": [
+        {
+          "repo": "app",
+          "path": "network/TabletTurnContextClient.kt",
+          "line": 166,
+          "symbol": "fun shouldUseCombined(ping: PingInfo?): Boolean = ping?.hasRoute(TabletDoors.Turn.CONTEXT) == true",
+          "what": "checks if combined route is known"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletTurnContextClient.kt",
+          "line": 221,
+          "symbol": "return coroutineScope {",
+          "what": "runs legacy mood and memory calls in parallel"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletMoodLineClient.kt",
+          "line": 107,
+          "symbol": "suspend fun getLine(serverUrl: String, appToken: String, afterId: String? = null): MoodLineFetch =",
+          "what": "legacy mood line GET"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletDoors.kt",
+          "line": 64,
+          "symbol": "const val EMOTION_LINE = \"/phone/v1/emotion/line\"",
+          "what": "legacy emotion line route"
+        },
+        {
+          "repo": "app",
+          "path": "network/MemoryLine.kt",
+          "line": 64,
+          "symbol": "suspend fun forTurn(serverUrl: String, appToken: String): String =",
+          "what": "legacy memory context GET"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletDoors.kt",
+          "line": 65,
+          "symbol": "const val MEMORY_CONTEXT = \"/phone/v1/memory/context\"",
+          "what": "legacy memory route"
+        },
+        {
+          "repo": "app",
+          "path": "network/MemoryLine.kt",
+          "line": 19,
+          "symbol": "const val WAIT_MS = 5000L",
+          "what": "5000 ms legacy memory timeout"
+        }
+      ]
+    },
+    {
       "id": "phone.mood_frame",
       "lane": "phone",
       "title": {
@@ -1887,6 +1962,246 @@
       ]
     },
     {
+      "id": "phone.ping",
+      "lane": "phone",
+      "title": {
+        "simple": "Ping tablet status",
+        "builder": "Ping tablet status",
+        "developer": "TabletPingClient.pingWithStatus"
+      },
+      "text": {
+        "simple": "The app checks in with the tablet now and then to see if it is awake and what changed.",
+        "builder": "On startup, after the outbox recovers from a failure, and every 10 minutes while chat stays open, the phone pings the tablet with a 5-second timeout to learn its routes, tool version, per-tool budgets, and start time.",
+        "developer": "RiviaViewModel.pingTablet [[1]] calls TabletPingClient.pingWithStatus [[2]] (GET /phone/v1/ping, 5 s timeouts [[3]]) at init [[4]], on outbox recoveryEvents [[5]], and every CHAT_PING_INTERVAL_MS 10 min in ChatScreen [[6]]. Success sets _tabletPing and refetches tools if tools_version changed [[7]]; Unauthorized signs out [[8]]."
+      },
+      "timing": "on startup, on recovery, and every 10 min in chat (5 s timeout)",
+      "routes": [
+        "GET /phone/v1/ping"
+      ],
+      "fallback": {
+        "simple": "If the tablet doesn't answer, the app clears the connection status and falls back gently.",
+        "builder": "When unreachable, the ping state becomes null so the before-reply call falls back to the two older routes and tools use the 30-second default budget. A 401 signs you out.",
+        "developer": "Unreachable sets _tabletPing = null [[1]]; Unauthorized triggers handleTabletHttp401IfNeeded [[8]]."
+      },
+      "refs": [
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3963,
+          "symbol": "fun pingTablet() {",
+          "what": "pings tablet and updates PingInfo"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletPingClient.kt",
+          "line": 159,
+          "symbol": "suspend fun pingWithStatus(serverUrl: String, appToken: String): PingResult =",
+          "what": "GET /phone/v1/ping request"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletPingClient.kt",
+          "line": 142,
+          "symbol": ".connectTimeout(5, TimeUnit.SECONDS)",
+          "what": "5 s ping timeout"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 1331,
+          "symbol": "pingTablet()",
+          "what": "initial ping at ViewModel startup"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 1333,
+          "symbol": "tabletOutbox.recoveryEvents.collect { count ->",
+          "what": "re-pings when outbox recovers"
+        },
+        {
+          "repo": "app",
+          "path": "ui/screens/ChatScreen.kt",
+          "line": 312,
+          "symbol": "kotlinx.coroutines.delay(com.example.network.TabletToolBudget.CHAT_PING_INTERVAL_MS)",
+          "what": "10-minute chat ping loop"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3972,
+          "symbol": "TabletToolBudget.shouldRefetchTools(",
+          "what": "triggers tools refetch on version change"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3984,
+          "symbol": "if (appToken.isNotBlank()) handleTabletHttp401IfNeeded(\"http_401\")",
+          "what": "signs out on 401 ping"
+        }
+      ]
+    },
+    {
+      "id": "phone.outbox_flush",
+      "lane": "phone",
+      "title": {
+        "simple": "Retry queued copies",
+        "builder": "Retry queued copies",
+        "developer": "OutboxFlushWorker & network flush"
+      },
+      "text": {
+        "simple": "Whenever the phone gets back online or opens, it retries sending any waiting copies.",
+        "builder": "The outbox flushes automatically on four triggers: right after an item is queued, on app startup, when Android reports network availability, and every 15 minutes via WorkManager, respecting retry backoff and the 3-day, 500-item caps.",
+        "developer": "TabletOutbox flushes on enqueue [[1]], ViewModel init [[2]], ConnectivityManager.onAvailable [[3]], and periodic WorkManager job rivia_outbox_flush every 15 min (OutboxFlushWorker.schedule [[4]], UNIQUE_WORK_NAME [[5]], KEEP policy [[6]]). When a previously failing send succeeds, recoveryEvents triggers a fresh ping."
+      },
+      "timing": "on enqueue, startup, network return, and every 15 min",
+      "stores": [
+        "outbox table (Room database on the phone)"
+      ],
+      "refs": [
+        {
+          "repo": "app",
+          "path": "network/TabletOutbox.kt",
+          "line": 235,
+          "symbol": "flushInBackground()",
+          "what": "trigger 1: flush right after enqueue"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 1329,
+          "symbol": "viewModelScope.launch { tabletOutbox.flush() }",
+          "what": "trigger 2: flush at ViewModel startup"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletOutbox.kt",
+          "line": 261,
+          "symbol": "override fun onAvailable(network: Network) {",
+          "what": "trigger 3: flush when network returns"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletOutbox.kt",
+          "line": 410,
+          "symbol": "fun schedule(context: Context) {",
+          "what": "trigger 4: 15-min WorkManager flush"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletOutbox.kt",
+          "line": 408,
+          "symbol": "const val UNIQUE_WORK_NAME = \"rivia_outbox_flush\"",
+          "what": "periodic outbox work name"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletOutbox.kt",
+          "line": 423,
+          "symbol": "ExistingPeriodicWorkPolicy.KEEP,",
+          "what": "keeps existing 15-min schedule"
+        }
+      ]
+    },
+    {
+      "id": "phone.sign_out",
+      "lane": "phone",
+      "title": {
+        "simple": "Handle expired tablet sign-in",
+        "builder": "Handle expired tablet sign-in",
+        "developer": "RiviaViewModel.handleTabletHttp401IfNeeded"
+      },
+      "text": {
+        "simple": "If the tablet rejects an expired sign-in key, the app clears it and asks you to sign in again.",
+        "builder": "A 401 unauthorized answer from a ping, tool list, tool call, or tablet screen runs the sign-out handler, clearing the saved app token, Google profile, and cached tools and showing one sign-in prompt. Outbox, before-reply, and usage calls don't trigger sign-out.",
+        "developer": "handleTabletHttp401IfNeeded [[1]] clears token and Google profile [[2]], empties tabletToolsRefresher and _tabletToolsCache [[3]], and sets 'Signed out, sign in again' once [[4]]. Triggered by pingTablet [[5]], ensureTabletToolsLoaded [[6]], tool calls [[7]], loadMoodDial [[8]], and screens; sign-in itself uses GoogleRiviaAuthHelper [[9]], GoogleSignInSection [[10]], and loginWithGoogleAuthCode [[11]]."
+      },
+      "timing": "immediate on 401 from interactive routes",
+      "routes": [
+        "POST /phone/v1/login"
+      ],
+      "refs": [
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3940,
+          "symbol": "private suspend fun handleTabletHttp401IfNeeded(errorCode: String?): Boolean {",
+          "what": "central 401 sign-out handler"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3944,
+          "symbol": "keyRepository.clearTabletAuthAndProfile()",
+          "what": "clears saved tablet app token and profile"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3945,
+          "symbol": "tabletToolsRefresher.clear()",
+          "what": "drops cached tablet tools"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3950,
+          "symbol": "_googleSignInStatusText.value = \"Signed out, sign in again\"",
+          "what": "sets sign-out prompt"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3984,
+          "symbol": "if (appToken.isNotBlank()) handleTabletHttp401IfNeeded(\"http_401\")",
+          "what": "ping 401 trigger"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 4266,
+          "symbol": "handleTabletHttp401IfNeeded(outcome.errorCode)",
+          "what": "tools/list 401 trigger"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3068,
+          "symbol": "handleTabletHttp401IfNeeded(outcome.errorCode)",
+          "what": "tools/call 401 trigger"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 4004,
+          "symbol": "handleTabletHttp401IfNeeded(\"http_401\")",
+          "what": "tablet screen 401 trigger"
+        },
+        {
+          "repo": "app",
+          "path": "network/GoogleRiviaAuthHelper.kt",
+          "line": 37,
+          "symbol": "fun buildAuthorizationRequest(): AuthorizationRequest {",
+          "what": "Google sign-in auth request"
+        },
+        {
+          "repo": "app",
+          "path": "ui/components/GoogleSignInSection.kt",
+          "line": 158,
+          "symbol": ".authorize(GoogleRiviaAuthHelper.buildAuthorizationRequest())",
+          "what": "Google sign-in launcher"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 4073,
+          "symbol": "tabletMcpClient.loginWithGoogleAuthCode(",
+          "what": "exchanges auth code at /phone/v1/login"
+        }
+      ]
+    },
+    {
       "id": "cloud.gemini",
       "lane": "cloud",
       "title": {
@@ -2153,6 +2468,163 @@
           "line": 161,
           "symbol": "_appraisal.from_flash(con, message_id, status, raw, now=now)",
           "what": "hands Flash events to appraisal"
+        }
+      ]
+    },
+    {
+      "id": "cloud.dream_model",
+      "lane": "cloud",
+      "title": {
+        "simple": "Dream model reflects on the day",
+        "builder": "Dream model reflects on the day",
+        "developer": "rivia_dream._call"
+      },
+      "text": {
+        "simple": "A deep-thinking Gemini model reviews the day's log and proposes clean memories and reflections.",
+        "builder": "If the tablet has a Gemini key and hasn't hit Layer 5's limit, it sends the gathered day to the dream model with high thinking and a 600-second timeout, recording token usage in body.db.",
+        "developer": "rivia_dream.run checks key() and at_limit() [[1]], then calls _call [[2]] -> baseline.HTTP POST to /interactions [[3]] using MODEL gemini-4-hydrogen [[4]], THINKING high [[5]], and CALL_TIMEOUT_S 600 s [[6]], logging tokens via _record_usage [[7]] into body.db model_calls."
+      },
+      "timing": "up to 600 s",
+      "routes": [
+        "POST https://generativelanguage.googleapis.com/v1beta/interactions"
+      ],
+      "stores": [
+        "body.db model_calls (tokens only)"
+      ],
+      "fallback": {
+        "simple": "If the model fails or hits a limit, nothing is lost and tomorrow's dream reads today too.",
+        "builder": "When the key is missing, Layer 5 is at its limit, or the API call fails, the dream saves a failed report and leaves today's log untouched so the next night's dream includes it.",
+        "developer": "Failures log a 'failed' report in dream_reports [[1]] without moving META_UPTO or clearing today.db."
+      },
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 511,
+          "symbol": "if at_limit(now):",
+          "what": "checks Layer 5 limit before calling model"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 409,
+          "symbol": "res = baseline.HTTP(\"POST\", \"%s/interactions\" % baseline.API_BASE, b, api_key, timeout=CALL_TIMEOUT_S)",
+          "what": "calls Gemini Interactions API for dream"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/baseline.py",
+          "line": 61,
+          "symbol": "API_BASE = \"https://generativelanguage.googleapis.com/v1beta\"",
+          "what": "Gemini API base URL"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 33,
+          "symbol": "MODEL = \"gemini-4-hydrogen\"",
+          "what": "dream model identifier"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 34,
+          "symbol": "THINKING = \"high\"",
+          "what": "high thinking level for nightly dream"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 40,
+          "symbol": "CALL_TIMEOUT_S = 600",
+          "what": "600 s timeout"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 527,
+          "symbol": "_record_usage(tin, tout)",
+          "what": "logs dream token usage to body.db"
+        }
+      ]
+    },
+    {
+      "id": "cloud.drive",
+      "lane": "cloud",
+      "title": {
+        "simple": "Google Drive Live and Ledger",
+        "builder": "Google Drive Live and Ledger",
+        "developer": "upload_drive_file & _ledger_copy"
+      },
+      "text": {
+        "simple": "Changed files move their old version to the History Ledger first, then update the Live folder.",
+        "builder": "Before updating any file in the Rivia Live folder on Google Drive, the backup copies the previous version into the History Ledger so nothing is ever overwritten or deleted. Local backup copies and photos are uploaded once.",
+        "developer": "With drive.file scope [[1]], run_drive_backup copies any existing Drive file into LEDGER_FOLDER_NAME [[2]] via _ledger_copy [[3]] before calling upload_drive_file [[4]] into LIVE_FOLDER_NAME [[5]] and updating backup-state.db [[6]]. Unuploaded .bak items go once to the Ledger [[7]], and photos go once to the Live images subfolder [[8]]. Nothing in Drive is ever deleted."
+      },
+      "timing": "depends on changed bytes",
+      "routes": [
+        "Google Drive (drive.file)"
+      ],
+      "stores": [
+        "Google Drive Live and History Ledger",
+        "backup-state.db"
+      ],
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 1465,
+          "symbol": "require_scopes(SCOPE_DRIVE_FILE, tokens=tokens)",
+          "what": "requires drive.file OAuth scope"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 93,
+          "symbol": "LEDGER_FOLDER_NAME = \"Rivia (History Ledger) \" + MANAGED_MARK",
+          "what": "History Ledger folder name"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 1356,
+          "symbol": "def _ledger_copy(file_id, name, ledger_id, token):",
+          "what": "preserves previous Drive file in Ledger"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 772,
+          "symbol": "def upload_drive_file(path, *, name, file_id=None, token=None, parents=None, raw=None, mime=None):",
+          "what": "creates or updates Drive file"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 94,
+          "symbol": "LIVE_FOLDER_NAME = \"Rivia (Live) \" + MANAGED_MARK",
+          "what": "Live backup folder name"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 1485,
+          "symbol": "_store().set_meta(scon, \"drive_file_id.\" + name, uploaded[\"id\"])",
+          "what": "persists Drive file id map in backup-state.db"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 1500,
+          "symbol": "up = upload_drive_file(path, name=dname, token=token, parents=[ledger_id])",
+          "what": "uploads .bak copy once to Ledger"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 1510,
+          "symbol": "up = upload_drive_file(path, name=dname, token=token, parents=[images_id],",
+          "what": "uploads photo once to Live images subfolder"
         }
       ]
     },
@@ -3531,6 +4003,473 @@
       ]
     },
     {
+      "id": "tablet.late_copy",
+      "lane": "tablet",
+      "title": {
+        "simple": "Handle late queued copies",
+        "builder": "Handle late queued copies",
+        "developer": "rivia_trust_app.is_late_copy"
+      },
+      "text": {
+        "simple": "Messages that arrive late still enter the day log, but never move her mood.",
+        "builder": "When the phone flushes old messages after being offline, any copy older than the late-copy cutoff (default 30 minutes, editable from 5 to 240) is marked late. It still enters the day log, but skips Flash reading and mood pushes.",
+        "developer": "rivia_trust_app.is_late_copy [[1]] checks trusted sent_at against events.late_copy_min (default LATE_COPY_MIN 30 [[2]], range 5-240 [[3]]). handle_words still writes today.db (when l9 is on) and marks late=late in trust_feedback [[4]]; reading_after [[5]] releases _line_done and skips reading_run, and appraisal.tick [[6]] skips late words feedback."
+      },
+      "timing": "cutoff default 30 min (range 5 to 240 min)",
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_trust_app.py",
+          "line": 155,
+          "symbol": "def is_late_copy(body, now=None):",
+          "what": "compares sent_at age against late_copy_min"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_appraisal.py",
+          "line": 58,
+          "symbol": "LATE_COPY_MIN = 30      # 3.1 a words copy older than this many minutes is late (no Flash read, no mood move)",
+          "what": "30-minute default cutoff"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_trust_app.py",
+          "line": 167,
+          "symbol": "limit_min = asettings.effective()[\"values\"][\"events.late_copy_min\"]",
+          "what": "reads editable late_copy_min setting"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_trust_app.py",
+          "line": 212,
+          "symbol": "row = sat.add(con, \"words\", value, door=WORDS_DOOR, day=body.get(\"day\") or _today(now), now=now,",
+          "what": "marks late flag on trust_feedback"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_trust_app.py",
+          "line": 234,
+          "symbol": "if is_late_copy(body, now=now):",
+          "what": "skips Flash and style for late copies"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_appraisal.py",
+          "line": 558,
+          "symbol": "elif late:",
+          "what": "collector tick skips late words rows"
+        }
+      ]
+    },
+    {
+      "id": "tablet.emotion_state",
+      "lane": "tablet",
+      "title": {
+        "simple": "Rivia's emotion state store",
+        "builder": "Rivia's emotion state store",
+        "developer": "rivia_emotion state, decay & writers"
+      },
+      "text": {
+        "simple": "Her tablet holds fast emotion, slower mood, and baseline—fading naturally whenever read.",
+        "builder": "Three layers live in emotion.db: fast emotion (fades toward mood with a 10-minute half-life), mood (fades toward baseline with a 4-hour half-life), and baseline (strictly rate-limited). Only code, admin, or your app button can write—never Gemini.",
+        "developer": "mind/rivia_emotion.py defines LAYERS ('emotion', 'mood', 'baseline') [[1]] and WRITERS ('code', 'admin', 'app_button') [[2]], refusing door 'app' [[3]]. decayed [[4]] applies EMOTION_HALF_LIFE_S 10 min [[5]] and MOOD_HALF_LIFE_S 4 h [[6]] on read() [[7]] (no decay timer). Every write passes through _apply [[8]] into append-only change_log [[9]], with baseline bounded by _limit_baseline [[10]] (0.20 anchor, 0.02/day, 0.05/week). Gemini only reads it via for_gemini."
+      },
+      "timing": "decay computed on read (10 min emotion, 4 h mood half-lives)",
+      "stores": [
+        "emotion.db state, change_log, baseline_anchor, baseline_track"
+      ],
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 131,
+          "symbol": "LAYERS = (\"emotion\", \"mood\", \"baseline\")   # 2.1: one state row each, all starting at 0, 0, 0",
+          "what": "three emotion state layers"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 132,
+          "symbol": "WRITERS = (\"code\", \"admin\", \"app_button\")  # never \"app\": Gemini's MCP tools use that label.",
+          "what": "allowed writers; Gemini app door refused"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 555,
+          "symbol": "if door not in WRITERS:",
+          "what": "enforces writer allowlist"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 400,
+          "symbol": "def decayed(rows, now_s):",
+          "what": "computes natural decay on read"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 215,
+          "symbol": "EMOTION_HALF_LIFE_S = 10 * 60      # emotion -> mood",
+          "what": "10-minute emotion half-life"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 216,
+          "symbol": "MOOD_HALF_LIFE_S = 4 * 60 * 60     # mood -> baseline",
+          "what": "4-hour mood half-life"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 423,
+          "symbol": "def read(con=None, *, layer=LAYER):",
+          "what": "applies decay when reading state"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 537,
+          "symbol": "def _apply(step, *, cause, door, note=None, con=None, layer=LAYER, tag=None, _reanchor=False):",
+          "what": "single writer for all mood changes"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 108,
+          "symbol": "create trigger if not exists change_log_no_update before update on change_log",
+          "what": "append-only change_log guard"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 510,
+          "symbol": "def _limit_baseline(con, old, want, t):",
+          "what": "enforces 0.20 anchor, 0.02/day, 0.05/week bounds"
+        }
+      ]
+    },
+    {
+      "id": "tablet.collector",
+      "lane": "tablet",
+      "title": {
+        "simple": "Tablet minute collector",
+        "builder": "Tablet minute collector",
+        "developer": "rivia_body_collect.loop & collect_once"
+      },
+      "text": {
+        "simple": "Every minute, a quiet loop on the tablet checks system health, progress, trust, and events.",
+        "builder": "After a 30-second startup wait, the collector ticks every 60 seconds (with a 45-second timeout) in a worker thread, running only the parts whose switches and flags are enabled and skipping a tick if the last one is still busy.",
+        "developer": "start_body_collector [[1]] starts rivia_body_collect.loop [[2]] when loop_enabled() [[3]] is true. It waits FIRST_DELAY_S 30 s [[4]], runs collect_once [[5]] every INTERVAL_S 60 s [[6]] (min 30 s) in a thread with TICK_TIMEOUT_S 45 s [[7]], checking l4.collect, l5, l6.score, and l3 per tick."
+      },
+      "timing": "30 s first delay, then every 60 s (45 s timeout)",
+      "switches": [
+        "l4.collect",
+        "l5",
+        "l6.score",
+        "l3"
+      ],
+      "stores": [
+        "body.db reads (kept 2 days when l4.collect is on)"
+      ],
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "rivia_server.py",
+          "line": 170,
+          "symbol": "def start_body_collector():",
+          "what": "starts collector background task on server boot"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_body_collect.py",
+          "line": 231,
+          "symbol": "async def loop(*, sleep=None, tick=None, every=None, first_delay=None, timeout=None, log=None):",
+          "what": "60-second collector loop"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_body_collect.py",
+          "line": 78,
+          "symbol": "def loop_enabled():",
+          "what": "checks env/module enable flags"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_body_collect.py",
+          "line": 55,
+          "symbol": "FIRST_DELAY_S = 30       # wait after the server starts, so the first tunnel check doesn't catch the server half up",
+          "what": "30 s initial startup delay"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_body_collect.py",
+          "line": 124,
+          "symbol": "def collect_once(con=None, now=None, read=None):",
+          "what": "runs one collector tick"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_body_collect.py",
+          "line": 53,
+          "symbol": "INTERVAL_S = 60          # one reading a minute: 15 samples in each of 4.3's 15-minute windows",
+          "what": "60 s tick interval"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_body_collect.py",
+          "line": 56,
+          "symbol": "TICK_TIMEOUT_S = 45      # a tick that takes longer is given up on (the thread is left to finish and the next is skipped)",
+          "what": "45 s tick timeout"
+        }
+      ]
+    },
+    {
+      "id": "tablet.body",
+      "lane": "tablet",
+      "title": {
+        "simple": "Check tablet health dials",
+        "builder": "Check tablet health dials",
+        "developer": "rivia_body_signals, shadow & body_cap"
+      },
+      "text": {
+        "simple": "The tablet checks its own load, errors, and battery and turns them into small mood dials.",
+        "builder": "When body collection and dials are on, the collector reads system signals, updates rolling normals, computes stress, confidence, and caution dials, saves a row for 7 days, and gently pulls her mood (capped at 0.25) when the body live switch is on.",
+        "developer": "collect_once reads body.read_all and normal.record_many [[1]], then runs shadow.shadow_tick [[2]] to advance stress, confidence, caution, and cap.step_toward (stored in body.db dials for 7 days). When l4.live [[3]] is on, rivia_live.body_tick [[4]] calls cap.tick [[5]] (BODY_MAX_PULL 0.25 [[6]], BODY_MAX_STEP_S 15 min [[7]], skipping writes under 0.02 or during a hand test)."
+      },
+      "timing": "every 60 s collector tick",
+      "switches": [
+        "l4.collect",
+        "l4.live"
+      ],
+      "stores": [
+        "body.db samples, normals, dials (kept 7 days)"
+      ],
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "body/rivia_body_collect.py",
+          "line": 151,
+          "symbol": "res = normal.record_many(rows, con=con)",
+          "what": "records body signals into rolling normals"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_body_collect.py",
+          "line": 163,
+          "symbol": "out[\"shadow\"] = shadow.shadow_tick(con, now_epoch)",
+          "what": "computes stress, confidence, caution, and body share"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_live.py",
+          "line": 29,
+          "symbol": "return toggles.runs(\"l4.live\")",
+          "what": "gates live body mood pull on l4.live"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_live.py",
+          "line": 42,
+          "symbol": "def body_tick(stress_pull, confidence_pull, note=None):",
+          "what": "applies body cap pull when l4.live is on"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_body_cap.py",
+          "line": 218,
+          "symbol": "def tick(*pulls, con=None, write=False, note=None):",
+          "what": "computes bounded mood pull"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_body_cap.py",
+          "line": 66,
+          "symbol": "BODY_MAX_PULL = 0.25           # total pull from baseline, running badly (VAD distance)",
+          "what": "0.25 max pull from baseline"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_body_cap.py",
+          "line": 72,
+          "symbol": "BODY_MAX_STEP_S = 15 * 60      # a tick earns at most this much time's worth of movement, so a long quiet spell",
+          "what": "15-minute step cap"
+        }
+      ]
+    },
+    {
+      "id": "tablet.trend",
+      "lane": "tablet",
+      "title": {
+        "simple": "Track progress and trend mood",
+        "builder": "Track progress and trend mood",
+        "developer": "rivia_progress & trend_mood"
+      },
+      "text": {
+        "simple": "Once a minute, the tablet checks longer-term progress trends and can nudge mood slightly.",
+        "builder": "When Layer 5 is on, the collector evaluates progress metrics and computes a gentle trend mood share, staying quiet until at least 5 chat days of evidence exist. When the live trend switch is on, it nudges mood within the body cap.",
+        "developer": "collect_once calls progress.shadow_tick [[1]] (gated by l5), which delegates to rivia_trend_mood.shadow_tick [[2]] -> rivia_live.trend_tick [[3]] (gated by l5.live [[4]], staying quiet until 5 chat days of evidence exist [[5]])."
+      },
+      "timing": "every 60 s collector tick",
+      "switches": [
+        "l5",
+        "l5.live"
+      ],
+      "stores": [
+        "body.db trend_mood"
+      ],
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "body/rivia_body_collect.py",
+          "line": 172,
+          "symbol": "res = progress.shadow_tick(con, now_epoch, body_share=share)",
+          "what": "runs Layer 5 progress check in collector"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_progress.py",
+          "line": 173,
+          "symbol": "def shadow_tick(con, now, body_share=(0.0, 0.0, 0.0)):",
+          "what": "computes progress and trend share"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_trend_mood.py",
+          "line": 248,
+          "symbol": "def shadow_tick(con, now, reading, body_share=(0.0, 0.0, 0.0), tune=None):",
+          "what": "turns trend into bounded mood pull"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_live.py",
+          "line": 37,
+          "symbol": "return toggles.runs(\"l5.live\")",
+          "what": "gates live trend mood write on l5.live"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_live.py",
+          "line": 73,
+          "symbol": "def trend_tick(goal_share, now_s, note=None):",
+          "what": "applies trend mood pull through body cap"
+        }
+      ]
+    },
+    {
+      "id": "tablet.trust",
+      "lane": "tablet",
+      "title": {
+        "simple": "Update trust and skill tree",
+        "builder": "Update trust and skill tree",
+        "developer": "rivia_trust_shadow & rivia_skills.tick"
+      },
+      "text": {
+        "simple": "The tablet updates Rivia's trust areas and steps her skill tree every ten minutes.",
+        "builder": "Each collector tick updates area confidence, flags, and caution into body.db when trust scoring is on, while throttling the skill-tree update to once every 600 seconds.",
+        "developer": "collect_once calls trust_shadow.shadow_tick [[1]] (gated by l6.score), which calls rivia_skills.tick [[2]] throttled to TICK_EVERY_S 600 s [[3]], computes area confidence and caution, and writes body.db trust_state [[4]] (kept 1 month)."
+      },
+      "timing": "trust every 60 s; skill tree every 600 s",
+      "switches": [
+        "l6.score"
+      ],
+      "stores": [
+        "body.db trust_state & skill tables"
+      ],
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "body/rivia_body_collect.py",
+          "line": 182,
+          "symbol": "res6 = trust_shadow.shadow_tick(con, now_epoch)",
+          "what": "runs Layer 6 trust shadow in collector"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_trust_shadow.py",
+          "line": 83,
+          "symbol": "skills.tick(con, now, killed=bool(kill[\"killed\"]), half_life_days=tsettings.sat_tune(vals)[\"half_life_days\"])",
+          "what": "updates skill tree inside trust tick"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_skills.py",
+          "line": 78,
+          "symbol": "TICK_EVERY_S = 10 * 60",
+          "what": "600 s throttle for skill tree updates"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_trust_shadow.py",
+          "line": 110,
+          "symbol": "con.execute(\"insert or replace into trust_state values(?,?)\", (now, json.dumps(row, sort_keys=True,",
+          "what": "saves trust_state snapshot"
+        }
+      ]
+    },
+    {
+      "id": "tablet.appraisal_tick",
+      "lane": "tablet",
+      "title": {
+        "simple": "Notice code-detected events",
+        "builder": "Notice code-detected events",
+        "developer": "rivia_appraisal.tick"
+      },
+      "text": {
+        "simple": "The collector also notices tablet events—like tool failures, thumbs feedback, or unanswered asks.",
+        "builder": "Since the last tick, the appraisal check scans recent tool call successes and failures, new thumbs or on-time word feedback (never double-counting Flash), and unanswered asks, then nudges her mood within the same 0.30 cap.",
+        "developer": "collect_once calls appraisal.tick [[1]] (gated by l3). On first run it initializes tick_at [[2]]; thereafter it reads core.db calls for tool_worked/tool_failed, non-late trust_feedback [[3]] (skipping duplicates already heard by Flash [[4]]), and unanswered asks, applying one combined capped push via apply [[5]] with cause 'tick'."
+      },
+      "timing": "every 60 s collector tick",
+      "switches": [
+        "l3",
+        "l1",
+        "l2"
+      ],
+      "stores": [
+        "body.db appraisal_events & appraisal_log"
+      ],
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "body/rivia_body_collect.py",
+          "line": 190,
+          "symbol": "res3 = appraisal.tick(con, now_epoch)",
+          "what": "runs appraisal tick inside collector"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_appraisal.py",
+          "line": 534,
+          "symbol": "if last is None:              # first run: start from now, never replay history",
+          "what": "initializes cursor on first tick"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_appraisal.py",
+          "line": 558,
+          "symbol": "elif late:",
+          "what": "ignores late words feedback"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_appraisal.py",
+          "line": 564,
+          "symbol": "_log(con, \"not_counted\", now, {\"name\": name, \"why\": \"counted once: Flash heard it too\"}, mid)",
+          "what": "prevents Flash double-counting"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_appraisal.py",
+          "line": 575,
+          "symbol": "out[\"push\"] = apply(con, kept, now, t, live=live, cause=\"tick\")",
+          "what": "applies capped push to emotion.db"
+        }
+      ]
+    },
+    {
       "id": "output.reply",
       "lane": "output",
       "title": {
@@ -3903,6 +4842,750 @@
           "line": 3446,
           "symbol": "status = \"error\",",
           "what": "marks assistant message failed in Room"
+        }
+      ]
+    },
+    {
+      "id": "output.settings_line",
+      "lane": "output",
+      "title": {
+        "simple": "Tablet status in Settings",
+        "builder": "Tablet status in Settings",
+        "developer": "SettingsScreen tablet & outbox lines"
+      },
+      "text": {
+        "simple": "Settings shows whether the tablet is reachable and how many copies are waiting to send.",
+        "builder": "The Settings page displays the tablet's connection state from the latest ping ('not reachable' in red, or server version and uptime) plus 'Waiting to send: N' whenever items remain in the outbox.",
+        "developer": "SettingsScreen collects tabletPing [[1]] and outboxCount [[2]] (from Room outbox count [[3]]), rendering TabletPingClient.formatTabletLine [[4]] ('Tablet: not reachable' when null [[5]]) and 'Waiting to send: N' when outboxCount > 0 [[6]]. Settings reads state without starting a ping itself."
+      },
+      "timing": "live with ping and outbox changes",
+      "refs": [
+        {
+          "repo": "app",
+          "path": "ui/screens/SettingsScreen.kt",
+          "line": 896,
+          "symbol": "val tabletPing by viewModel.tabletPing.collectAsStateWithLifecycle()",
+          "what": "observes latest ping result"
+        },
+        {
+          "repo": "app",
+          "path": "ui/screens/SettingsScreen.kt",
+          "line": 897,
+          "symbol": "val outboxCount by viewModel.outboxCount.collectAsStateWithLifecycle()",
+          "what": "observes pending outbox row count"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 1228,
+          "symbol": "val outboxCount: StateFlow<Int> =",
+          "what": "Room outbox count flow"
+        },
+        {
+          "repo": "app",
+          "path": "ui/screens/SettingsScreen.kt",
+          "line": 1242,
+          "symbol": "text = TabletPingClient.formatTabletLine(tabletPing),",
+          "what": "renders Tablet status line"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletPingClient.kt",
+          "line": 129,
+          "symbol": "if (ping == null) return \"Tablet: not reachable\"",
+          "what": "unreachable status wording"
+        },
+        {
+          "repo": "app",
+          "path": "ui/screens/SettingsScreen.kt",
+          "line": 1250,
+          "symbol": "text = \"Waiting to send: $outboxCount\",",
+          "what": "renders queued outbox count"
+        }
+      ]
+    },
+    {
+      "id": "later.dream",
+      "lane": "later",
+      "title": {
+        "simple": "Wait for quiet dream window",
+        "builder": "Wait for quiet dream window",
+        "developer": "rivia_dream.loop & due"
+      },
+      "text": {
+        "simple": "Between 3:30 and 5:00 AM, the tablet waits for 30 quiet minutes before starting her dream.",
+        "builder": "Once a minute, the dream timer settles any pending archives and checks New York time: after 03:30 and before 05:00, once tonight hasn't run yet and no chat message arrived in the last 30 minutes, it starts the nightly dream.",
+        "developer": "start_dream_timer [[1]] starts rivia_dream.loop [[2]] when loop_enabled() [[3]] (RIVIA_DREAM != 0) is true. tick [[4]] calls settle(), checks due(now) [[5]] (DREAM_AT 03:30 [[6]] to LAST_START 05:00 [[7]] NY time, QUIET_S 30 min [[8]]), and calls run(now) when l9.dream [[9]] is on."
+      },
+      "timing": "checks every 60 s; window 03:30 to 05:00 NY after 30 min quiet",
+      "switches": [
+        "l9.dream"
+      ],
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "rivia_server.py",
+          "line": 151,
+          "symbol": "def start_dream_timer():",
+          "what": "starts nightly dream background loop"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 781,
+          "symbol": "async def loop(*, sleep=None, every=60.0, first_delay=30.0):",
+          "what": "checks dream schedule every 60 s"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 802,
+          "symbol": "def loop_enabled():",
+          "what": "checks RIVIA_DREAM master flag"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 753,
+          "symbol": "def tick(now=None):",
+          "what": "settles pending archives then checks due()"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 731,
+          "symbol": "def due(now):",
+          "what": "computes no/wait/skip/run for NY time"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 36,
+          "symbol": "DREAM_AT = (3, 30)                        # New York time",
+          "what": "03:30 NY earliest dream start"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 37,
+          "symbol": "LAST_START = (5, 0)                       # no dream starts after this; the night is skipped",
+          "what": "05:00 NY latest dream start"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 38,
+          "symbol": "QUIET_S = 30 * 60                         # a message this recent means he's still chatting",
+          "what": "30-minute quiet chat threshold"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 162,
+          "symbol": "return toggles.runs(\"l9.dream\")",
+          "what": "gates dream on l9.dream"
+        }
+      ]
+    },
+    {
+      "id": "later.dream_gather",
+      "lane": "later",
+      "title": {
+        "simple": "Gather the day for dreaming",
+        "builder": "Gather the day for dreaming",
+        "developer": "rivia_dream.gather"
+      },
+      "text": {
+        "simple": "The dream collects today's messages, active memories, open questions, and a brief mood summary.",
+        "builder": "Starting from the dream_upto bookmark so no day is dreamed twice, the gather step reads today's log events, active memories, open questions, and up to 40 read-only mood-change lines, capping the prompt at 400,000 characters.",
+        "developer": "rivia_dream.gather [[1]] reads today.db events since META_UPTO [[2]], active memories and open questions from memory.db [[3]], and up to 40 read-only mood lines from emotion.db change_log [[4]]. prompt_text caps input at INPUT_MAX 400,000 chars [[5]], dropping oldest lines first; an empty log skips the model call [[6]]."
+      },
+      "timing": "tens of milliseconds",
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 175,
+          "symbol": "def gather(cutoff):",
+          "what": "collects events, memories, questions, and mood lines"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 178,
+          "symbol": "upto = float(_meta(META_UPTO) or 0)",
+          "what": "resumes after last settled dream"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 191,
+          "symbol": "for r in con.execute(\"select id, kind, text, about, happened, confidence from memories \"",
+          "what": "loads active long-term memories"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 200,
+          "symbol": "def moods(start, end, limit=40):",
+          "what": "reads up to 40 emotion/mood lines read-only"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 44,
+          "symbol": "INPUT_MAX = 400_000                       # characters of day log sent (about 100k tokens); oldest lines dropped past it",
+          "what": "400k character input limit"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 503,
+          "symbol": "if not g[\"events\"]:",
+          "what": "skips model call when day log is empty"
+        }
+      ]
+    },
+    {
+      "id": "later.dream_check",
+      "lane": "later",
+      "title": {
+        "simple": "Validate dream output",
+        "builder": "Validate dream output",
+        "developer": "rivia_dream.check"
+      },
+      "text": {
+        "simple": "The tablet checks that the dream's memories cite real events, stay within caps, and don't copy long phrases.",
+        "builder": "Before anything is saved, the validator ensures valid JSON structure, real source event IDs, at most 60 new or replaced memories and 5 questions, and rejects any line copying 12 or more words in a row from your messages.",
+        "developer": "rivia_dream.check [[1]] validates schema lists, source_event_ids, MAX_NEW 60 [[2]], MAX_QUESTIONS 5 [[3]], and COPY_WORDS 12 [[4]] shingle overlap against your messages [[5]]. Any problem aborts saving and writes a failed report [[6]]."
+      },
+      "timing": "a few milliseconds",
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 293,
+          "symbol": "def check(result, g):",
+          "what": "validates dream JSON output"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 390,
+          "symbol": "if len(result[\"new\"]) + len(result[\"replaces\"]) > MAX_NEW:",
+          "what": "enforces 60-memory cap"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 392,
+          "symbol": "if len(result[\"questions\"]) > MAX_QUESTIONS:",
+          "what": "enforces 5-question cap"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 42,
+          "symbol": "COPY_WORDS = 12",
+          "what": "12-word consecutive copy ban"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 325,
+          "symbol": "elif copies(t, his):",
+          "what": "checks for 12-word overlap with user messages"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 535,
+          "symbol": "if problems:",
+          "what": "discards invalid dream and logs report"
+        }
+      ]
+    },
+    {
+      "id": "later.dream_save",
+      "lane": "later",
+      "title": {
+        "simple": "Save dream report and memories",
+        "builder": "Save dream report and memories",
+        "developer": "rivia_dream.run & apply_live"
+      },
+      "text": {
+        "simple": "The dream always saves a report; when live dreaming is on, it saves new memories and indexes them by meaning.",
+        "builder": "Every dream writes a report and shadow copy into memory.db. Only when the live-dream switch (default off) is turned on does it commit new memories, questions, and the updated bookmark in one transaction, then index embeddings locally.",
+        "developer": "rivia_dream.run always writes dream_reports [[1]] and dream_shadow [[2]]. When live_on() (l9.dream_live [[3]], default False [[4]]) is on, apply_live [[5]] saves memories, questions, changes rows, and META_UPTO in one transaction, triggers settle(), and runs rivia_embed.index [[6]]."
+      },
+      "timing": "a few seconds if indexing new memories",
+      "switches": [
+        "l9.dream",
+        "l9.dream_live"
+      ],
+      "stores": [
+        "memory.db dream_reports, dream_shadow, memories, questions, changes, memory_vectors"
+      ],
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 473,
+          "symbol": "cur = con.execute(\"insert into dream_reports(night, mode, status, model, lines, counts, started_at, \"",
+          "what": "saves nightly dream report"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 479,
+          "symbol": "con.execute(\"insert into dream_shadow(report_id, result) values (?,?)\", (rid, json.dumps(result)))",
+          "what": "saves shadow JSON result"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 583,
+          "symbol": "return toggles.runs(\"l9.dream_live\")",
+          "what": "gates live memory writes on l9.dream_live"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_toggles.py",
+          "line": 171,
+          "symbol": "_p(\"l9.dream_live\", 9, \"9.4\", \"Dream saves memories and clears the day\", \"switch\", needs=[(\"l9.dream\", H)],",
+          "what": "l9.dream_live switch definition (default off)"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 593,
+          "symbol": "def apply_live(result, g, cutoff, now=None):",
+          "what": "commits memories and dream_upto atomically"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 560,
+          "symbol": "counts[\"indexed\"] = embed.index(mcon)",
+          "what": "indexes new memories for local meaning search"
+        }
+      ]
+    },
+    {
+      "id": "later.settle",
+      "lane": "later",
+      "title": {
+        "simple": "Archive and clear old day logs",
+        "builder": "Archive and clear old day logs",
+        "developer": "rivia_dream.settle"
+      },
+      "text": {
+        "simple": "After a live dream saves its memories, older day-log rows move to a 3-night local archive and clear.",
+        "builder": "Live-only: once events are safely past the dream bookmark, settle copies them into a private local archive file with synchronous disk flush, verifies the copy matches, deletes those rows from today.db, and keeps only the newest 3 nights.",
+        "developer": "rivia_dream.settle [[1]] copies today.db events older than dream_upto into dream_archive/<night>.db using pragma synchronous = FULL [[2]] and mode 0600 [[3]], verifies row count and IDs before deleting from today.db [[4]], and prunes archives beyond ARCHIVE_NIGHTS 3 [[5]]. dream_archive and today.db are never backed up."
+      },
+      "timing": "a few milliseconds (live dream only)",
+      "switches": [
+        "l9.dream_live"
+      ],
+      "stores": [
+        "~/rivia/dream_archive/<night>.db (mode 600, max 3 nights, never backed up)"
+      ],
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 652,
+          "symbol": "def settle(now=None):",
+          "what": "archives settled day logs and clears today.db"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 675,
+          "symbol": "arc.execute(\"pragma synchronous = FULL\")   # the archive write is on disk before anything is cleared",
+          "what": "ensures archive durability before delete"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 689,
+          "symbol": "os.chmod(path, 0o600)",
+          "what": "private file permissions on archive"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 694,
+          "symbol": "con.executemany(\"delete from events where id = ?\", [(i,) for i in ids])",
+          "what": "clears verified rows from today.db"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 48,
+          "symbol": "ARCHIVE_NIGHTS = 3",
+          "what": "keeps only 3 nights of local archive"
+        }
+      ]
+    },
+    {
+      "id": "later.signin_check",
+      "lane": "later",
+      "title": {
+        "simple": "Morning Google sign-in check",
+        "builder": "Morning Google sign-in check",
+        "developer": "rivia_gcal.signin_check_loop"
+      },
+      "text": {
+        "simple": "Once a day after 5:30 AM, the tablet checks that Google sign-in is still active.",
+        "builder": "Every 60 seconds, the sign-in loop checks if it is past 05:30 New York time and hasn't checked today. It makes one read-only Calendar call to refresh Google tokens, verifies the Drive scope, and sends at most one notification per day if expired.",
+        "developer": "rivia_server launches signin_check_loop [[1]] when signin_check_enabled() [[2]]. Every DEFAULT_CHECK_INTERVAL_S 60 s [[3]], signin_check_due [[4]] checks 05:30 NY and backup-state.db; run_signin_check [[5]] performs one read-only calendar query, checks Drive scope [[6]], notifies at most once per day on expiry or missing scope [[7]], and marks the day."
+      },
+      "timing": "checks every 60 s; acts once a day from 05:30 NY",
+      "stores": [
+        "backup-state.db (sign-in check day and notice flags)"
+      ],
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 654,
+          "symbol": "async def signin_check_loop(*, get_now=None, sleep=None, interval_s=None):",
+          "what": "60-second morning sign-in loop"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 589,
+          "symbol": "def signin_check_enabled():",
+          "what": "checks RIVIA_SIGNIN_CHECK flag"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 386,
+          "symbol": "DEFAULT_CHECK_INTERVAL_S = 60",
+          "what": "60 s poll interval"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 566,
+          "symbol": "def signin_check_due(now, last_ran_day=None, check_hour=None, check_minute=None):",
+          "what": "due once daily from 05:30 NY"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 601,
+          "symbol": "def run_signin_check(now=None, *, mark_ran=True):",
+          "what": "refreshes Google token via read-only calendar check"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 624,
+          "symbol": "if scopes[\"scopes_complete\"]:",
+          "what": "verifies Calendar + Drive backup scopes"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 637,
+          "symbol": "rec = maybe_notify_signin_expired(e, now=now)",
+          "what": "sends at most one Termux notice per NY day"
+        }
+      ]
+    },
+    {
+      "id": "later.drift_weekly",
+      "lane": "later",
+      "title": {
+        "simple": "Weekly model drift check",
+        "builder": "Weekly model drift check",
+        "developer": "rivia_drift_weekly.run_weekly"
+      },
+      "text": {
+        "simple": "On Sunday mornings, if enabled, the tablet runs a quiet weekly drift check.",
+        "builder": "Piggybacking on the 60-second sign-in loop, the weekly drift check runs on Sundays at or after 05:30 New York time (catching up if the tablet was off) only when both its environment flag and switch 2.8 are turned on, making no Gemini calls.",
+        "developer": "Inside signin_check_loop [[1]], if rivia_drift_weekly.enabled() [[2]] (RIVIA_DRIFT_WEEKLY == '1'), toggles.runs('l2.8') [[3]] (default False [[4]]), and weekly_due(now) [[5]] (RUN_DAY 6 Sunday at RUN_AT 05:30 [[6]]) are all true, run_weekly [[7]] runs in a worker thread."
+      },
+      "timing": "Sundays at 05:30 NY (with catch-up)",
+      "switches": [
+        "l2.8"
+      ],
+      "stores": [
+        "~/rivia/drift/weekly_state.json"
+      ],
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 686,
+          "symbol": "if drift_weekly.enabled() and toggles.runs(\"l2.8\") and drift_weekly.weekly_due(now):",
+          "what": "gates weekly drift inside sign-in loop"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_drift_weekly.py",
+          "line": 43,
+          "symbol": "def enabled() -> bool:",
+          "what": "checks RIVIA_DRIFT_WEEKLY env flag"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_toggles.py",
+          "line": 70,
+          "symbol": "_p(\"l2.8\", 2, \"2.8\", \"2.8 Weekly update check\", \"switch\", default=False, env=\"RIVIA_DRIFT_WEEKLY\")",
+          "what": "switch l2.8 definition (default off)"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_drift_weekly.py",
+          "line": 86,
+          "symbol": "def weekly_due(now: datetime, state: dict | None = None) -> bool:",
+          "what": "Sunday 05:30 due check with catch-up"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_drift_weekly.py",
+          "line": 33,
+          "symbol": "RUN_DAY = 6                 # Sunday (Monday = 0)",
+          "what": "Sunday schedule"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_drift_weekly.py",
+          "line": 34,
+          "symbol": "RUN_AT = dtime(5, 30)       # after the morning tick",
+          "what": "05:30 NY run time"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_drift_weekly.py",
+          "line": 151,
+          "symbol": "def run_weekly(now: datetime | None = None, *, get=_get, notify=_notify_default,",
+          "what": "executes weekly drift check"
+        }
+      ]
+    },
+    {
+      "id": "later.backup_job",
+      "lane": "later",
+      "title": {
+        "simple": "Daily backup scheduler job",
+        "builder": "Daily backup scheduler job",
+        "developer": "rivia-agy-backup"
+      },
+      "text": {
+        "simple": "A scheduled Android job triggers the daily Drive backup once a morning starting at 5:30 AM.",
+        "builder": "Termux job scheduler runs the backup wrapper every 15 minutes. After 05:30 New York time, it grants Antigravity permission to run one exact shell command up to 3 tries a day, logging to agy-backup.log and alerting if all 3 tries fail.",
+        "developer": "~/bin/rivia-agy-backup checks START_HHMM 0530 NY [[1]] and TRIES_MAX 3 [[2]] against agy-backup.state, locks with flock, and invokes agy allowing only 'bash ~/storage/shared/rivia/rivia.sh sched backup' [[3]]. rivia.sh sched backup [[4]] -> sched_gcal [[5]] -> core/rivia_gcal.py backup -> cmd_backup [[6]]. On RESULT: OK [[7]] it runs rivia-prune-baks.py."
+      },
+      "timing": "checked every 15 min; runs once daily from 05:30 NY (max 3 tries)",
+      "stores": [
+        "~/rivia/agy-backup.state",
+        "~/rivia/logs/agy-backup.log"
+      ],
+      "refs": [
+        {
+          "repo": "bin",
+          "path": "rivia-agy-backup",
+          "line": 17,
+          "symbol": "START_HHMM=0530",
+          "what": "05:30 NY earliest daily backup"
+        },
+        {
+          "repo": "bin",
+          "path": "rivia-agy-backup",
+          "line": 18,
+          "symbol": "TRIES_MAX=3",
+          "what": "at most 3 tries per day"
+        },
+        {
+          "repo": "bin",
+          "path": "rivia-agy-backup",
+          "line": 23,
+          "symbol": "CMD=\"bash /data/data/com.termux/files/home/storage/shared/rivia/rivia.sh sched backup\"",
+          "what": "exact single command allowed"
+        },
+        {
+          "repo": "tablet",
+          "path": "rivia.sh",
+          "line": 242,
+          "symbol": "backup) sched_gcal \"$@\" ;;",
+          "what": "routes sched backup to rivia_gcal.py"
+        },
+        {
+          "repo": "tablet",
+          "path": "rivia.sh",
+          "line": 231,
+          "symbol": "\"$py\" core/rivia_gcal.py \"$@\"",
+          "what": "invokes core/rivia_gcal.py"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 1537,
+          "symbol": "def cmd_backup(argv=None):",
+          "what": "CLI entrypoint for backup"
+        },
+        {
+          "repo": "bin",
+          "path": "rivia-agy-backup",
+          "line": 50,
+          "symbol": "if tail -n 15 \"$LOG\" | grep -q -x -E '[*` ]*RESULT: OK[*` ]*'; then",
+          "what": "marks day done on RESULT: OK"
+        }
+      ]
+    },
+    {
+      "id": "later.drive_backup",
+      "lane": "later",
+      "title": {
+        "simple": "Prepare and compare backup files",
+        "builder": "Prepare and compare backup files",
+        "developer": "rivia_gcal.run_drive_backup"
+      },
+      "text": {
+        "simple": "The backup snapshots databases safely, skips private day logs, and uploads only what changed.",
+        "builder": "Using SQLite's backup API, it snapshots core, emotion, body, auth, and memory databases—never today's day log, dream archives, backup-state, or retired files—and compares hashes. Unchanged runs stop early without uploading.",
+        "developer": "run_drive_backup [[1]] gathers BACKUP_DBS [[2]] and extra DBs via _backup_names [[3]] (excluding PRIVATE_DBS today [[4]], PRIVATE_DIRS dream_archive [[5]], STATE_DB backup-state, and RETIRED_DBS/RETIRED_CODE [[6]]), snapshotted via _snapshot [[7]], plus ARCHIVES [[8]], EXTRA_FILES [[9]], unuploaded bak_items [[10]], and images. Only items with changed drive_hash in backup-state.db proceed."
+      },
+      "timing": "seconds when unchanged; longer when uploading big archives",
+      "stores": [
+        "backup-state.db (drive_hash.*, drive_file_id.*, drive_uploaded_at)"
+      ],
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 1406,
+          "symbol": "def run_drive_backup(*, force=False, only=None, light=False):",
+          "what": "executes incremental Drive backup"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 820,
+          "symbol": "BACKUP_DBS = (\"core\", \"emotion\", \"body\", \"auth\")",
+          "what": "core tablet databases backed up"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 874,
+          "symbol": "def _backup_names():",
+          "what": "discovers additional safe DBs"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 854,
+          "symbol": "PRIVATE_DBS = (\"today\",)",
+          "what": "never backs up today.db"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 855,
+          "symbol": "PRIVATE_DIRS = (\"dream_archive\",)",
+          "what": "never backs up dream_archive"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 863,
+          "symbol": "RETIRED_CODE = (\"rivia_sched\", \"rivia_planner\", \"rivia_places\", \"rivia_settings\", \"rivia_approvals\")",
+          "what": "keeps retired modules out of Drive"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 920,
+          "symbol": "def _snapshot(con, name):",
+          "what": "SQLite online backup snapshot"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 833,
+          "symbol": "ARCHIVES = (\"code\", \"secrets\", \"logs\", \"app\")",
+          "what": "code, secrets, logs, and app archives"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 838,
+          "symbol": "EXTRA_FILES = (\"embed-model\", \"restore\")",
+          "what": "extra restore files"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 1204,
+          "symbol": "def bak_items():",
+          "what": "finds unuploaded local .bak copies"
+        }
+      ]
+    },
+    {
+      "id": "later.prune",
+      "lane": "later",
+      "title": {
+        "simple": "Prune old local backup copies",
+        "builder": "Prune old local backup copies",
+        "developer": "rivia-prune-baks.py"
+      },
+      "text": {
+        "simple": "After a clean backup, the tablet deletes local backup copies older than 7 days already saved in Drive.",
+        "builder": "Only after the backup finishes cleanly, the pruner checks backup-state.db read-only, deletes local backup copies older than 7 days that are confirmed in the History Ledger, and trims server.log in place if it exceeds 50 MB.",
+        "developer": "~/bin/rivia-prune-baks.py runs only after RESULT: OK [[1]]. prune_baks [[2]] opens backup-state.db read-only [[3]] (note: its top docstring still mentions a retired DB name, though the code reads STATE_DB) and removes bak_items older than KEEP_DAYS 7 [[4]] that have a drive_bak.* key. trim_log [[5]] truncates server.log in place if over LOG_MAX_MB 50 MB [[6]]."
+      },
+      "timing": "a few seconds after successful daily backup",
+      "refs": [
+        {
+          "repo": "bin",
+          "path": "rivia-agy-backup",
+          "line": 56,
+          "symbol": "timeout 300 \"${RIVIA_PRUNE_PY:-$HOME/rivia-venv/bin/python}\" \"${RIVIA_PRUNE_SCRIPT:-$HOME/bin/rivia-prune-baks.py}\"",
+          "what": "runs pruner only after RESULT: OK"
+        },
+        {
+          "repo": "bin",
+          "path": "rivia-prune-baks.py",
+          "line": 52,
+          "symbol": "def prune_baks(dry_run, now):",
+          "what": "deletes aged local .bak copies in Drive"
+        },
+        {
+          "repo": "bin",
+          "path": "rivia-prune-baks.py",
+          "line": 57,
+          "symbol": "db = store.db_path(g.STATE_DB)",
+          "what": "reads upload map from backup-state.db"
+        },
+        {
+          "repo": "bin",
+          "path": "rivia-prune-baks.py",
+          "line": 31,
+          "symbol": "KEEP_DAYS = 7",
+          "what": "7-day local retention window"
+        },
+        {
+          "repo": "bin",
+          "path": "rivia-prune-baks.py",
+          "line": 83,
+          "symbol": "def trim_log(dry_run):",
+          "what": "trims oversized server.log in place"
+        },
+        {
+          "repo": "bin",
+          "path": "rivia-prune-baks.py",
+          "line": 32,
+          "symbol": "LOG_MAX_MB = 50",
+          "what": "50 MB server.log trim threshold"
         }
       ]
     }
@@ -4921,6 +6604,473 @@
             "builder": "Reached only when 3 tool rounds are exhausted and Gemini still returned no text.",
             "developer": "Triggered when fnCallRound reaches 3 with requires_action and blank assistantMsg.content."
           }
+        }
+      ]
+    },
+    {
+      "id": "background",
+      "title": {
+        "simple": "In the background",
+        "builder": "In the background",
+        "developer": "Background loops and sync"
+      },
+      "summary": {
+        "simple": "Quiet jobs running every minute on the tablet and periodically on the phone.",
+        "builder": "Covers the phone's 10-minute ping (refreshing tools when tools_version changes) and 15-minute outbox flush, alongside the tablet's 60-second collector for health dials, trend mood, trust, skills, and code-noticed events.",
+        "developer": "Periodic sync across TabletPingClient, TabletToolsRefresher, OutboxFlushWorker, and rivia_body_collect.loop (body dials, progress/trend, trust/skills, appraisal.tick)."
+      },
+      "style": "normal",
+      "next_path": null,
+      "steps": [
+        {
+          "n": 1,
+          "node": "phone.ping",
+          "from": [],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 2,
+          "node": "phone.tools_list",
+          "from": [
+            1
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "Fetches the fresh tool list whenever the ping reports a new tool version.",
+            "builder": "Refetches tools/list automatically when the ping's tools_version differs from the cached version.",
+            "developer": "pingTablet checks TabletToolBudget.shouldRefetchTools(fetchedVersion, pingVersion) before calling ensureTabletToolsLoaded."
+          }
+        },
+        {
+          "n": 3,
+          "node": "phone.outbox_flush",
+          "from": [],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 4,
+          "node": "tablet.collector",
+          "from": [],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 5,
+          "node": "tablet.body",
+          "from": [
+            4
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 6,
+          "node": "tablet.emotion_state",
+          "from": [
+            5
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "Tablet health dials pull her mood slightly when that switch is on.",
+            "builder": "When the live body switch is on, the body cap pulls her mood gently toward the body target.",
+            "developer": "rivia_live.body_tick calls rivia_body_cap.tick -> rivia_emotion.nudge on layer 'mood' (door 'code', max 0.25)."
+          }
+        },
+        {
+          "n": 7,
+          "node": "tablet.trend",
+          "from": [
+            4
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 8,
+          "node": "tablet.trust",
+          "from": [
+            4
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 9,
+          "node": "tablet.appraisal_tick",
+          "from": [
+            4
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 10,
+          "node": "tablet.emotion_state",
+          "from": [
+            9
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "Events noticed by code push her emotion and mood within strict caps.",
+            "builder": "Code-noticed events (tool errors, feedback, unanswered asks) push her emotion and soak 10% into mood, capped at 0.30.",
+            "developer": "appraisal.tick -> apply -> _apply_live nudges 'emotion' (cap 0.30) and 10% 'mood' via rivia_emotion.nudge(door='code')."
+          }
+        }
+      ]
+    },
+    {
+      "id": "overnight",
+      "title": {
+        "simple": "Overnight",
+        "builder": "Overnight",
+        "developer": "Dream, sign-in check, drift, and Drive backup"
+      },
+      "summary": {
+        "simple": "What happens while you sleep: her nightly dream, morning sign-in check, and Google Drive backup.",
+        "builder": "Follows the 03:30-05:00 dream cycle (gather, model, check, save, and 3-night archive settle), the 05:30 Google sign-in check and Sunday drift check, and the 05:30 Drive backup and local pruning job.",
+        "developer": "Overnight schedule across rivia_dream, rivia_gcal (signin_check_loop and run_drive_backup), rivia_drift_weekly, rivia-agy-backup, and rivia-prune-baks.py."
+      },
+      "style": "normal",
+      "next_path": null,
+      "steps": [
+        {
+          "n": 1,
+          "node": "later.dream",
+          "from": [],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 2,
+          "node": "later.dream_gather",
+          "from": [
+            1
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 3,
+          "node": "cloud.dream_model",
+          "from": [
+            2
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 4,
+          "node": "later.dream_check",
+          "from": [
+            3
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 5,
+          "node": "later.dream_save",
+          "from": [
+            4
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 6,
+          "node": "later.settle",
+          "from": [
+            5
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 7,
+          "node": "later.signin_check",
+          "from": [],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 8,
+          "node": "later.drift_weekly",
+          "from": [
+            7
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 9,
+          "node": "later.backup_job",
+          "from": [],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 10,
+          "node": "later.drive_backup",
+          "from": [
+            9
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 11,
+          "node": "cloud.drive",
+          "from": [
+            10
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 12,
+          "node": "later.prune",
+          "from": [
+            10
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "offline",
+      "title": {
+        "simple": "Tablet offline or signed out",
+        "builder": "Tablet offline or signed out",
+        "developer": "Offline and 401 fallback path"
+      },
+      "summary": {
+        "simple": "How Rivia keeps answering when the tablet is asleep, unreachable, or signed out.",
+        "builder": "Your typed message still reaches Gemini with Rivia's persona, style, and hard rules while copies wait in the outbox for up to 3 days. When the tablet returns, late copies enter the day log without moving her mood; 401s on interactive calls trigger sign-out.",
+        "developer": "Fallback path across ChatScreen, TabletOutbox, TurnContextFetcher/legacy fallback, GeminiInteractionsClient (no tablet tools), OutboxFlushWorker, rivia_trust_app.is_late_copy, handleTabletHttp401IfNeeded, and SettingsScreen."
+      },
+      "style": "fallback",
+      "next_path": null,
+      "steps": [
+        {
+          "n": 1,
+          "node": "you.type",
+          "from": [],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 2,
+          "node": "phone.send",
+          "from": [
+            1
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 3,
+          "node": "phone.words_copy",
+          "from": [
+            2
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 4,
+          "node": "phone.outbox",
+          "from": [
+            3
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "Copies stay safely queued for up to 3 days while the tablet is away.",
+            "builder": "Kept in Room with retry delays of 30 s, 1, 2, 5, and 15 min, and dropped only after 3 days.",
+            "developer": "BACKOFF_MS retries up to 15 min; rows older than MAX_AGE_MS (3 days) are deleted."
+          }
+        },
+        {
+          "n": 5,
+          "node": "phone.before_reply",
+          "from": [
+            2
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 6,
+          "node": "phone.legacy_context",
+          "from": [
+            5
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "Only tried when no ping was received; these also fail quietly when the tablet is off.",
+            "builder": "Used only when ping is null or lacks turn/context; both legacy calls fail silently if the tablet is unreachable.",
+            "developer": "TurnContextFetcher enters coroutineScope legacy branch when shouldUseCombined(ping) is false."
+          }
+        },
+        {
+          "n": 7,
+          "node": "phone.instructions",
+          "from": [
+            6
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "She answers using her personality, speaking style, and hard rules alone.",
+            "builder": "Without mood or memories from the tablet, instructions carry persona, style, and hard rules only.",
+            "developer": "assembleSystemInstruction receives empty moodLine when TurnContextFetcher returns empty BeforeReplyResult."
+          }
+        },
+        {
+          "n": 8,
+          "node": "cloud.gemini",
+          "from": [
+            7
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "Sent to Gemini with no tablet tools attached.",
+            "builder": "Calls Gemini without tablet tools when tools could not be loaded.",
+            "developer": "includeTabletTools is false when ensureTabletToolsLoaded returns null."
+          }
+        },
+        {
+          "n": 9,
+          "node": "output.reply",
+          "from": [
+            8
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 10,
+          "node": "phone.outbox_flush",
+          "from": [
+            4
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "Retries automatically when network returns, every 15 minutes, or when the app opens.",
+            "builder": "Flushes queued items once network returns, on app start, or on the 15-minute WorkManager tick.",
+            "developer": "Flushed by onAvailable, ViewModel init, or OutboxFlushWorker once tablet connectivity resumes."
+          }
+        },
+        {
+          "n": 11,
+          "node": "tablet.words",
+          "from": [
+            10
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 12,
+          "node": "tablet.late_copy",
+          "from": [
+            11
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 13,
+          "node": "phone.sign_out",
+          "from": [],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "Signing out happens only when an active check, tool call, or screen gets a 401.",
+            "builder": "Triggered by a 401 on ping, the tool list, a tool call, or a tablet screen—never by outbox or before-reply.",
+            "developer": "handleTabletHttp401IfNeeded is called on 401 from ping, tools/list, tools/call, and screen clients."
+          }
+        },
+        {
+          "n": 14,
+          "node": "output.settings_line",
+          "from": [
+            13
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
         }
       ]
     }
