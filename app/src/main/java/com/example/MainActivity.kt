@@ -33,6 +33,7 @@ import com.example.ui.screens.ComingSoonScreen
 import com.example.ui.screens.LayersScreen
 import com.example.ui.screens.LiveModeScreen
 import com.example.ui.screens.MemorySuiteScreen
+import com.example.ui.screens.PipelineScreen
 import com.example.ui.screens.RunSettingsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.TestsScreen
@@ -42,7 +43,7 @@ import com.example.viewmodel.RiviaViewModel
 
 enum class RiviaDestination {
   CHAT,
-  PIPELINE_COMING_SOON,
+  PIPELINE,
   LAYERS_COMING_SOON,
   LAYERS,
   MEMORY,
@@ -168,7 +169,7 @@ fun RiviaAppRoot(viewModel: RiviaViewModel) {
                   currentDestination = RiviaDestination.LIVE_MODE
                 },
                 onOpenPipeline = {
-                  currentDestination = RiviaDestination.PIPELINE_COMING_SOON
+                  currentDestination = RiviaDestination.PIPELINE
                 },
                 onOpenLayers = { focusLayer ->
                   layersFocusTarget = focusLayer
@@ -179,13 +180,11 @@ fun RiviaAppRoot(viewModel: RiviaViewModel) {
                 onOpenBots = { currentDestination = RiviaDestination.BOTS },
               )
             }
-            RiviaDestination.PIPELINE_COMING_SOON -> {
-              ComingSoonScreen(
-                title = "Pipeline",
-                subtitle =
-                  "Multi-stage turn routing, triage, and voice orchestration pipeline controls are coming soon.",
-                isPipeline = true,
+            RiviaDestination.PIPELINE -> {
+              val ping by viewModel.tabletPing.collectAsStateWithLifecycle()
+              PipelineScreen(
                 appUiMode = appUiMode,
+                ping = ping,
                 onBack = { currentDestination = RiviaDestination.CHAT },
               )
             }

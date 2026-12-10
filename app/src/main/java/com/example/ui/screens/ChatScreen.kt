@@ -1939,12 +1939,6 @@ private fun ChatDrawerContent(
           fontSize = 14.sp,
           color = Color(0xFFEDEDED),
         )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-          text = "Soon",
-          color = Color(0xFF8F8F8F),
-          fontSize = 11.sp,
-        )
       }
 
       // Labs-only Run settings and Tests rows (moved from Labs top bar into the drawer)
