@@ -56,6 +56,7 @@ import com.example.network.MemoryItems
 import com.example.network.MemoryResult
 import com.example.network.MemorySnapshot
 import com.example.network.MemoryStep
+import com.example.network.TabletDoors
 import com.example.network.TabletMemoryClient
 import com.example.network.TabletPingClient
 import com.example.ui.theme.AppUiMode
@@ -85,7 +86,7 @@ internal class MemoryCardState(private val viewModel: RiviaViewModel, private va
     val missing =
       TabletPingClient.routeMissingMessage(
         viewModel.tabletPing.value,
-        "/phone/v1/memory/items",
+        TabletDoors.Screens.MEMORY_ITEMS,
         TabletMemoryClient.NOT_INSTALLED_MESSAGE,
       )
     if (missing != null) {
@@ -115,7 +116,7 @@ internal class MemoryCardState(private val viewModel: RiviaViewModel, private va
     val missing =
       TabletPingClient.routeMissingMessage(
         viewModel.tabletPing.value,
-        "/phone/v1/memory",
+        TabletDoors.Screens.MEMORY,
         TabletMemoryClient.NOT_INSTALLED_MESSAGE,
       )
     if (missing != null) {
@@ -319,12 +320,12 @@ fun MemorySuiteScreen(viewModel: RiviaViewModel, onNavigateBack: () -> Unit) {
                 },
                 onForget = {
                   confirm = ("Forget this? She won't see it anymore." to {
-                    card.act("/item", org.json.JSONObject().put("id", m.id).put("action", "forget"))
+                    card.act(TabletDoors.Settings.MEMORY_ITEM, org.json.JSONObject().put("id", m.id).put("action", "forget"))
                   })
                 },
                 onDelete = {
                   confirm = ("Delete this for good? It can't be brought back." to {
-                    card.act("/item", org.json.JSONObject().put("id", m.id).put("action", "delete"))
+                    card.act(TabletDoors.Settings.MEMORY_ITEM, org.json.JSONObject().put("id", m.id).put("action", "delete"))
                   })
                 },
               )
@@ -335,7 +336,7 @@ fun MemorySuiteScreen(viewModel: RiviaViewModel, onNavigateBack: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                   Text("• ${q.text}", style = MaterialTheme.typography.bodySmall, color = RiviaTextPrimary, modifier = Modifier.weight(1f))
                   TextButton(onClick = {
-                    card.act("/question", org.json.JSONObject().put("id", q.id).put("action", "drop"))
+                    card.act(TabletDoors.Settings.MEMORY_QUESTION, org.json.JSONObject().put("id", q.id).put("action", "drop"))
                   }, modifier = Modifier.testTag("memory_q_drop_${q.id}")) {
                     Text("Drop", color = RiviaSecondaryText)
                   }
@@ -393,7 +394,7 @@ fun MemorySuiteScreen(viewModel: RiviaViewModel, onNavigateBack: () -> Unit) {
         TextButton(
           onClick = {
             if (editText.isNotBlank()) {
-              card.act("/item", org.json.JSONObject().put("id", m.id).put("action", "edit").put("text", editText.trim()))
+              card.act(TabletDoors.Settings.MEMORY_ITEM, org.json.JSONObject().put("id", m.id).put("action", "edit").put("text", editText.trim()))
             }
             editing = null
           },

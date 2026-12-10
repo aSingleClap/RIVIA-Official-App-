@@ -13,11 +13,11 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Step 6.9: the client for Layer 6 on the tablet (/phone/v1/trust): your satisfaction, sure-by-area,
+// Step 6.9: the client for Layer 6 on the tablet (TabletDoors.Screens.TRUST): your satisfaction, sure-by-area,
 // double-check flags, the skill tree, the off switch, hard limits, and thumbs and words on her messages.
-// Same door and rules as the mood dial and /phone/v1/progress: plain HTTP with the app token, never an MCP tool, so
+// Same door and rules as the mood dial and progress: plain HTTP with the app token, never an MCP tool, so
 // Gemini never sees it. No retries, 10 s timeouts, never logs or shows the app token.
-// The adjustable values on /phone/v1/trust come back in /phone/v1/progress's shape: TabletProgressClient("/phone/v1/trust") reads
+// The adjustable values for trust come back in progress's shape: TabletProgressClient(TabletDoors.Screens.TRUST, TabletDoors.Settings.TRUST) reads
 // those, so the small per-step card is the same one Layer 5 uses.
 
 data class TrustFlag(val area: String, val value: Double, val say: String)
@@ -79,8 +79,30 @@ class TabletTrustClient {
     const val NOT_INSTALLED_MESSAGE = "Layer 6 isn't installed on the tablet yet"
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
 
+    fun buildReadUrl(rawServerUrl: String): Result<String> =
+      TabletDoors.url(rawServerUrl, TabletDoors.Screens.TRUST)
+
+    fun buildFeedbackUrl(rawServerUrl: String): Result<String> =
+      TabletDoors.url(rawServerUrl, TabletDoors.Settings.TRUST_FEEDBACK)
+
+    fun buildWordsUrl(rawServerUrl: String): Result<String> =
+      TabletDoors.url(rawServerUrl, TabletDoors.Turn.WORDS)
+
+    fun buildSkillUrl(rawServerUrl: String): Result<String> =
+      TabletDoors.url(rawServerUrl, TabletDoors.Settings.TRUST_SKILL)
+
+    fun buildKillUrl(rawServerUrl: String): Result<String> =
+      TabletDoors.url(rawServerUrl, TabletDoors.Settings.TRUST_KILL)
+
     fun buildUrl(rawServerUrl: String, sub: String = ""): Result<String> =
-      TabletMcpClient.validateServerUrl(rawServerUrl).map { TabletDoors.origin(it) + "/phone/v1/trust" + sub }
+      when (sub) {
+        "" -> buildReadUrl(rawServerUrl)
+        "/feedback" -> buildFeedbackUrl(rawServerUrl)
+        "/words" -> buildWordsUrl(rawServerUrl)
+        "/skill" -> buildSkillUrl(rawServerUrl)
+        "/kill" -> buildKillUrl(rawServerUrl)
+        else -> TabletDoors.url(rawServerUrl, TabletDoors.Screens.TRUST + sub)
+      }
 
     private fun optDouble(o: JSONObject?, key: String): Double? =
       if (o == null || !o.has(key) || o.isNull(key)) null else o.optDouble(key).takeIf { !it.isNaN() }
@@ -240,11 +262,12 @@ class TabletTrustClient {
       .retryOnConnectionFailure(false)
       .build()
 
-  suspend fun getTrust(serverUrl: String, appToken: String): TrustResult = call(serverUrl, appToken, "", null)
+  suspend fun getTrust(serverUrl: String, appToken: String): TrustResult =
+    call(serverUrl, appToken, TabletDoors.Screens.TRUST, null)
 
   /** A thumbs up (1) or down (-1) on one of her messages. Pressing again replaces your earlier press. */
   suspend fun sendThumb(serverUrl: String, appToken: String, messageId: String, value: Int, text: String): TrustResult =
-    call(serverUrl, appToken, "/feedback", feedbackBody(messageId, value, text))
+    call(serverUrl, appToken, TabletDoors.Settings.TRUST_FEEDBACK, feedbackBody(messageId, value, text))
 
   /** Your words, so "good plan" and "that's wrong" count. Chats go phone to Google and never pass the tablet. */
   suspend fun sendWords(
@@ -257,13 +280,13 @@ class TabletTrustClient {
     replyAtMs: Long? = null,
     chatId: String? = null,
   ): TrustResult =
-    call(serverUrl, appToken, "/words", wordsBody(messageId, text, replyText, sentAtMs, replyAtMs, chatId))
+    call(serverUrl, appToken, TabletDoors.Turn.WORDS, wordsBody(messageId, text, replyText, sentAtMs, replyAtMs, chatId))
 
   /** Outbox delivery for a saved words copy body (keeps its original sent_at verbatim). */
   suspend fun sendWordsJson(serverUrl: String, appToken: String, bodyJson: String): OutboxSendResult =
     withContext(Dispatchers.IO) {
       val url =
-        buildUrl(serverUrl, "/words").getOrElse {
+        buildWordsUrl(serverUrl).getOrElse {
           return@withContext OutboxSendResult.RetryableError("invalid_url")
         }
       val cleanToken = TabletMcpClient.normalizeAppToken(appToken)
@@ -290,16 +313,16 @@ class TabletTrustClient {
 
   /** Skill tree: you step a tool skill up or down. The tablet refuses a step that isn't earned (403). */
   suspend fun setSkill(serverUrl: String, appToken: String, skill: String, mode: Int): TrustResult =
-    call(serverUrl, appToken, "/skill", JSONObject().put("skill", skill).put("mode", mode))
+    call(serverUrl, appToken, TabletDoors.Settings.TRUST_SKILL, JSONObject().put("skill", skill).put("mode", mode))
 
   /** The off switch: puts every tool skill back to asking first and counts satisfaction and sure-by-area from now. */
   suspend fun setKill(serverUrl: String, appToken: String, kill: Boolean): TrustResult =
-    call(serverUrl, appToken, "/kill", JSONObject().put("kill", kill))
+    call(serverUrl, appToken, TabletDoors.Settings.TRUST_KILL, JSONObject().put("kill", kill))
 
-  private suspend fun call(serverUrl: String, appToken: String, sub: String, body: JSONObject?): TrustResult =
+  private suspend fun call(serverUrl: String, appToken: String, path: String, body: JSONObject?): TrustResult =
     withContext(Dispatchers.IO) {
       val url =
-        buildUrl(serverUrl, sub).getOrElse { err ->
+        TabletDoors.url(serverUrl, path).getOrElse { err ->
           return@withContext TrustResult.Failure(err.message ?: TabletDoors.URL_RULE)
         }
       val cleanToken = TabletMcpClient.normalizeAppToken(appToken)

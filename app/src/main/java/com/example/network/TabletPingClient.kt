@@ -14,7 +14,8 @@ import okhttp3.Request
 import org.json.JSONObject
 
 /**
- * Refactor piece 5 (pass 2): the tablet's answer from GET /phone/v1/ping.
+ * Refactor pieces 5 and 9: the tablet's answer from GET /phone/v1/ping.
+ * Missing toolsVersion (null) or toolBudgets (empty) mean "unknown": no refetch logic and the 30 s fallback.
  */
 data class PingInfo(
   val server: String,
@@ -22,8 +23,15 @@ data class PingInfo(
   val switches: Map<String, Boolean>,
   val routes: Set<String>,
   val lateCopyMin: Int,
+  val toolsVersion: String? = null,
+  val toolBudgets: Map<String, Int> = emptyMap(),
 ) {
   fun hasRoute(path: String): Boolean = path in routes
+
+  fun budgetSecondsFor(
+    toolName: String,
+    fallbackSeconds: Int = TabletPingClient.DEFAULT_TOOL_BUDGET_S,
+  ): Int = toolBudgets[toolName]?.takeIf { it > 0 } ?: fallbackSeconds
 }
 
 sealed class PingResult {
@@ -42,9 +50,10 @@ class TabletPingClient(
 ) {
   companion object {
     const val DEFAULT_LATE_COPY_MIN = 30
+    const val DEFAULT_TOOL_BUDGET_S = 30
 
     fun buildUrl(rawServerUrl: String): Result<String> =
-      TabletMcpClient.validateServerUrl(rawServerUrl).map { TabletDoors.origin(it) + "/phone/v1/ping" }
+      TabletDoors.url(rawServerUrl, TabletDoors.PING)
 
     /**
      * Parses GET /phone/v1/ping JSON into PingInfo, or null when ok is not true.
@@ -78,12 +87,33 @@ class TabletPingClient(
         } else {
           DEFAULT_LATE_COPY_MIN
         }
+      val toolsVersion =
+        if (obj.has("tools_version") && !obj.isNull("tools_version")) {
+          obj.optString("tools_version", "").trim().ifBlank { null }
+        } else {
+          null
+        }
+      val toolBudgets = buildMap {
+        val budgetsObj = if (obj.isNull("tool_budgets")) null else obj.optJSONObject("tool_budgets")
+        budgetsObj?.keys()?.forEach { k ->
+          val cleanKey = k.trim()
+          if (cleanKey.isNotEmpty() && !budgetsObj.isNull(k)) {
+            val raw = budgetsObj.opt(k)
+            if (raw is Number) {
+              val secs = raw.toInt()
+              if (secs > 0) put(cleanKey, secs)
+            }
+          }
+        }
+      }
       return PingInfo(
         server = server,
         startedAt = startedAt,
         switches = switches,
         routes = routes,
         lateCopyMin = lateCopyMin,
+        toolsVersion = toolsVersion,
+        toolBudgets = toolBudgets,
       )
     }
 

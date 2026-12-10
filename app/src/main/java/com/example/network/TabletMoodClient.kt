@@ -136,11 +136,11 @@ class TabletMoodClient {
     const val NOT_INSTALLED_MESSAGE = "Mood control isn't installed on the tablet yet"
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
 
-    fun buildEmotionUrl(rawServerUrl: String): Result<String> {
-      return TabletMcpClient.validateServerUrl(rawServerUrl).map { cleanMcpUrl ->
-        TabletDoors.origin(cleanMcpUrl) + "/phone/v1/emotion"
-      }
-    }
+    fun buildEmotionUrl(rawServerUrl: String): Result<String> =
+      TabletDoors.url(rawServerUrl, TabletDoors.Screens.EMOTION)
+
+    fun buildEmotionWriteUrl(rawServerUrl: String): Result<String> =
+      TabletDoors.url(rawServerUrl, TabletDoors.Settings.EMOTION)
 
     internal fun buildCommandJson(command: MoodPostCommand): JSONObject {
       return when (command) {
@@ -236,7 +236,7 @@ class TabletMoodClient {
   ): MoodResult =
     withContext(Dispatchers.IO) {
       val emotionUrl =
-        buildEmotionUrl(serverUrl).getOrElse { err ->
+        buildEmotionWriteUrl(serverUrl).getOrElse { err ->
           return@withContext MoodResult.Failure(
             message = err.message ?: TabletDoors.URL_RULE
           )
@@ -300,7 +300,7 @@ class TabletMoodClient {
   ): MoodCommandResult =
     withContext(Dispatchers.IO) {
       val emotionUrl =
-        buildEmotionUrl(serverUrl).getOrElse { err ->
+        buildEmotionWriteUrl(serverUrl).getOrElse { err ->
           return@withContext MoodCommandResult.Failure(
             message = err.message ?: TabletDoors.URL_RULE
           )

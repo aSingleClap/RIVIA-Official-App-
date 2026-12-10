@@ -65,8 +65,13 @@ class TabletTogglesClient {
     const val NOT_INSTALLED_CODE = "not_installed"
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
 
-    fun buildUrl(rawServerUrl: String): Result<String> =
-      TabletMcpClient.validateServerUrl(rawServerUrl).map { TabletDoors.origin(it) + "/phone/v1/toggles" }
+    fun buildReadUrl(rawServerUrl: String): Result<String> =
+      TabletDoors.url(rawServerUrl, TabletDoors.Screens.TOGGLES)
+
+    fun buildWriteUrl(rawServerUrl: String): Result<String> =
+      TabletDoors.url(rawServerUrl, TabletDoors.Settings.TOGGLES)
+
+    fun buildUrl(rawServerUrl: String): Result<String> = buildReadUrl(rawServerUrl)
 
     private fun str(o: JSONObject?, key: String): String =
       if (o == null || !o.has(key) || o.isNull(key)) "" else o.optString(key, "")
@@ -134,7 +139,7 @@ class TabletTogglesClient {
   private suspend fun call(serverUrl: String, appToken: String, body: JSONObject?): TogglesResult =
     withContext(Dispatchers.IO) {
       val url =
-        buildUrl(serverUrl).getOrElse { err ->
+        (if (body == null) buildReadUrl(serverUrl) else buildWriteUrl(serverUrl)).getOrElse { err ->
           return@withContext TogglesResult.Failure(
             err.message ?: TabletDoors.URL_RULE
           )

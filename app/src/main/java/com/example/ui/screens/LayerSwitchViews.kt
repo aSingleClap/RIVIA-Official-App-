@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.network.LayerSwitches
+import com.example.network.TabletDoors
 import com.example.network.TabletPingClient
 import com.example.network.TabletTogglesClient
 import com.example.network.TogglePiece
@@ -64,7 +65,7 @@ internal class LayerSwitchActions(private val viewModel: RiviaViewModel, private
     if (
       TabletPingClient.routeMissingMessage(
         viewModel.tabletPing.value,
-        "/phone/v1/toggles",
+        TabletDoors.Screens.TOGGLES,
         TabletTogglesClient.NOT_INSTALLED_MESSAGE,
       ) != null
     ) {

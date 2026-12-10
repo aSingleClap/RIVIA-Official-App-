@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.network.StyleResult
 import com.example.network.StyleSnapshot
+import com.example.network.TabletDoors
 import com.example.network.TabletPingClient
 import com.example.network.TabletStyleClient
 import com.example.ui.theme.RiviaBorder
@@ -151,7 +152,7 @@ internal class StyleCardState(private val viewModel: RiviaViewModel, private val
     val missing =
       TabletPingClient.routeMissingMessage(
         viewModel.tabletPing.value,
-        "/phone/v1/style",
+        TabletDoors.Screens.STYLE,
         TabletStyleClient.NOT_INSTALLED_MESSAGE,
       )
     if (missing != null) {
@@ -376,7 +377,8 @@ private fun PhoneFixedRulesBox(viewModel: RiviaViewModel) {
 internal fun HowSheSoundsLayerCard(expanded: Boolean, onToggleExpanded: () -> Unit, viewModel: RiviaViewModel) {
   val scope = rememberCoroutineScope()
   val card = remember { StyleCardState(viewModel, scope) }
-  val adjust = remember { AdjustableValuesState(viewModel, scope, "/phone/v1/style") }
+  val adjust =
+    remember { AdjustableValuesState(viewModel, scope, TabletDoors.Screens.STYLE, TabletDoors.Settings.STYLE) }
   val open = remember { mutableStateMapOf<String, Boolean>() }
 
   LaunchedEffect(expanded) { if (expanded) card.loadIfNeeded() }

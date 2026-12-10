@@ -4,6 +4,7 @@ import com.example.network.AppraisalResult
 import com.example.network.PingInfo
 import com.example.network.PingResult
 import com.example.network.TabletAppraisalClient
+import com.example.network.TabletDoors
 import com.example.network.TabletPingClient
 import com.example.ui.screens.AppraisalCardState
 import java.io.IOException
@@ -72,20 +73,29 @@ class TabletPingTest {
           "server": "a1b2c3d",
           "started_at": 1765000000000,
           "switches": {"l3": true, "l6.words": false, "l9": true},
-          "routes": ["/phone/v1/ping", "/phone/v1/trust", "/phone/v1/appraisal", ""],
-          "late_copy_min": 45
+          "routes": ["/phone/v1/ping", "/phone/v1/screens/trust", "/phone/v1/screens/appraisal", ""],
+          "late_copy_min": 45,
+          "tools_version": "a1b2c3d4e5f6",
+          "tool_budgets": {"check_myself": 10, "my_tools": 5, "my_recent_tool_use": 5}
         }
         """.trimIndent()
       )
     val info = TabletPingClient.parsePing(json)
     assertNotNull(info)
-    assertEquals("a1b2c3d", info!!.server)
+    assertEquals("a1b2c3d4e5f6", info!!.toolsVersion)
+    assertEquals(mapOf("check_myself" to 10, "my_tools" to 5, "my_recent_tool_use" to 5), info.toolBudgets)
+    assertEquals(10, info.budgetSecondsFor("check_myself"))
+    assertEquals(TabletPingClient.DEFAULT_TOOL_BUDGET_S, info.budgetSecondsFor("unknown_tool"))
+    assertEquals("a1b2c3d", info.server)
     assertEquals(1765000000000L, info.startedAt)
     assertEquals(mapOf("l3" to true, "l6.words" to false, "l9" to true), info.switches)
-    assertEquals(setOf("/phone/v1/ping", "/phone/v1/trust", "/phone/v1/appraisal"), info.routes)
+    assertEquals(
+      setOf(TabletDoors.PING, TabletDoors.Screens.TRUST, TabletDoors.Screens.APPRAISAL),
+      info.routes,
+    )
     assertEquals(45, info.lateCopyMin)
-    assertTrue(info.hasRoute("/phone/v1/trust"))
-    assertFalse(info.hasRoute("/phone/v1/reading"))
+    assertTrue(info.hasRoute(TabletDoors.Screens.TRUST))
+    assertFalse(info.hasRoute(TabletDoors.Screens.READING))
   }
 
   @Test
@@ -97,11 +107,14 @@ class TabletPingTest {
     assertEquals(emptyMap<String, Boolean>(), minimal.switches)
     assertEquals(emptySet<String>(), minimal.routes)
     assertEquals(TabletPingClient.DEFAULT_LATE_COPY_MIN, minimal.lateCopyMin)
+    assertNull(minimal.toolsVersion)
+    assertEquals(emptyMap<String, Int>(), minimal.toolBudgets)
+    assertEquals(30, minimal.budgetSecondsFor("check_myself"))
 
     val withNulls =
       TabletPingClient.parsePing(
         JSONObject(
-          """{"ok": true, "server": null, "started_at": null, "switches": null, "routes": null, "late_copy_min": null}"""
+          """{"ok": true, "server": null, "started_at": null, "switches": null, "routes": null, "late_copy_min": null, "tools_version": null, "tool_budgets": null}"""
         )
       )
     assertNotNull(withNulls)
@@ -110,6 +123,8 @@ class TabletPingTest {
     assertEquals(emptyMap<String, Boolean>(), withNulls.switches)
     assertEquals(emptySet<String>(), withNulls.routes)
     assertEquals(TabletPingClient.DEFAULT_LATE_COPY_MIN, withNulls.lateCopyMin)
+    assertNull(withNulls.toolsVersion)
+    assertEquals(emptyMap<String, Int>(), withNulls.toolBudgets)
 
     assertNull(TabletPingClient.parsePing(JSONObject("""{"ok": false}""")))
     assertNull(TabletPingClient.parsePing(JSONObject("""{}""")))
@@ -190,7 +205,7 @@ class TabletPingTest {
         server = "abc1234",
         startedAt = 1765000000000L,
         switches = emptyMap(),
-        routes = setOf("/phone/v1/ping", "/phone/v1/appraisal"),
+        routes = setOf(TabletDoors.PING, TabletDoors.Screens.APPRAISAL),
         lateCopyMin = 30,
       )
     card.load()
