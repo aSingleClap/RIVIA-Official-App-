@@ -90,8 +90,8 @@ class TabletUsageClient {
       )
 
     fun buildUsageUrl(rawServerUrl: String, days: Int = DAYS): Result<String> =
-      TabletMcpClient.validateServerUrl(rawServerUrl).map { cleanMcpUrl ->
-        TabletDoors.origin(cleanMcpUrl) + "/phone/v1/progress/usage?days=" + days.coerceIn(1, 31)
+      TabletDoors.url(rawServerUrl, TabletDoors.Screens.PROGRESS_USAGE).map { base ->
+        base + "?days=" + days.coerceIn(1, 31)
       }
 
     fun modelName(id: String): String = MODEL_NAMES[id] ?: id

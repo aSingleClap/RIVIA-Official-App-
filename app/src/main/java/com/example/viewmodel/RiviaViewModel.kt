@@ -58,7 +58,10 @@ import com.example.network.TabletMcpClient
 import com.example.network.TabletMoodClient
 import com.example.network.TabletOutbox
 import com.example.network.TabletPingClient
+import com.example.network.TabletToolBudget
 import com.example.network.TabletToolDef
+import com.example.network.TabletToolsRefresher
+import com.example.network.TurnContextFetcher
 import com.example.plugin.PluginRegistry
 import com.example.plugin.RiviaBridgeHolder
 import com.example.plugin.RiviaChannel
@@ -1200,6 +1203,23 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
   val tabletMcpClient = TabletMcpClient()
   private val tabletMoodClient = TabletMoodClient()
   private val tabletPingClient = TabletPingClient()
+  private val turnContextFetcher = TurnContextFetcher()
+  private val tabletToolsRefresher =
+    TabletToolsRefresher(
+      fetchTools = {
+        val url = keyRepository.getTabletServerUrl()
+        val token = keyRepository.getTabletAppToken()
+        if (!TabletMcpClient.isValidServerUrl(url) || token.isBlank()) {
+          TabletCallOutcome.Failure(
+            message = "Tablet address or token is not set.",
+            errorCode = "missing_token",
+            latencyMs = 1L,
+          )
+        } else {
+          tabletMcpClient.listTools(serverUrl = url, appToken = token)
+        }
+      }
+    )
 
   // Refactor piece 5, pass 2: last /phone/v1/ping answer (null until first answer or when unreachable)
   private val _tabletPing = MutableStateFlow<PingInfo?>(null)
@@ -2605,26 +2625,18 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
       return
     }
 
-    // Layer 1 live (Nov 25): ask the tablet for her mood line now, while the rest of the turn gets ready.
-    // MoodLine.forTurn never throws and gives up after 1.5 s; "" means no line.
-    val moodLineDeferred =
+    // Refactor piece 6: one GET turn/context call before each Rivia reply when ping lists it,
+    // falling back to the two old calls (emotion/line + memory/context) for older tablets. Never throws.
+    val turnContextDeferred =
       if (isRivia) {
         viewModelScope.async {
-          MoodLine.forTurn(
+          turnContextFetcher.fetchForTurn(
             context = getApplication<Application>(),
             serverUrl = keyRepository.getTabletServerUrl(),
             appToken = keyRepository.getTabletAppToken(),
+            ping = _tabletPing.value,
+            record = true,
           )
-        }
-      } else {
-        null
-      }
-
-    // Memory M5 (Dec 4): what she remembers for this reply, fetched alongside her mood line. "" means none.
-    val memoryDeferred =
-      if (isRivia) {
-        viewModelScope.async {
-          com.example.network.MemoryLine.forTurn(keyRepository.getTabletServerUrl(), keyRepository.getTabletAppToken())
         }
       } else {
         null
@@ -2776,12 +2788,8 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
       }
     val includeTabletTools = !tabletToolsForTurn.isNullOrEmpty()
 
-    // Layer 1 live: the same line for every request in this reply ("" = none). Memory M5 (Dec 4): her memory block
-    // goes after it, in the same place in her instructions.
-    val moodLineForTurn =
-      listOf(moodLineDeferred?.await().orEmpty(), memoryDeferred?.await().orEmpty())
-        .filter { it.isNotBlank() }
-        .joinToString("\n\n")
+    // Layer 1 live + Memory M5 (via piece 6 turn/context or legacy fallback): combined block for this reply.
+    val moodLineForTurn = turnContextDeferred?.await()?.combined.orEmpty()
     // Dec 6 (Jordan: "Keep each orb's temperament from its own reply"): this reply keeps the temperament she has now
     if (isRivia) {
       assistantMsg = assistantMsg.copy(temperament = MoodLine.temperament)
@@ -3042,8 +3050,11 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
                   val resolvedArgs =
                     GeminiInteractionsClient.parseArgumentsObject(fnCall.arguments)
                       ?: fnCall.arguments
-                  val outcome =
-                    withContext(Dispatchers.IO) {
+                  val budgeted =
+                    TabletToolBudget.callWithBudget(
+                      toolName = fnCall.name,
+                      ping = _tabletPing.value,
+                    ) {
                       tabletMcpClient.callTool(
                         serverUrl = serverUrl,
                         appToken = appToken,
@@ -3051,31 +3062,12 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
                         arguments = resolvedArgs,
                       )
                     }
+                  val outcome = budgeted.outcome
                   logTabletCallOutcome(tool = fnCall.name, outcome = outcome)
-
-                  val toolResultJsonString =
-                    when (outcome) {
-                      is TabletCallOutcome.Success -> {
-                        outcome.value.toString()
-                      }
-                      is TabletCallOutcome.Failure -> {
-                        handleTabletHttp401IfNeeded(outcome.errorCode)
-                        // Section 4: If the tablet call fails (no connection, timeout, 401/403, 5xx),
-                        // send Gemini a function_result with {"ok":false,"error":{"code":"tablet_unreachable","msg":...}}
-                        JSONObject()
-                          .apply {
-                            put("ok", false)
-                            put(
-                              "error",
-                              JSONObject().apply {
-                                put("code", "tablet_unreachable")
-                                put("msg", outcome.message)
-                              },
-                            )
-                          }
-                          .toString()
-                      }
-                    }
+                  if (outcome is TabletCallOutcome.Failure) {
+                    handleTabletHttp401IfNeeded(outcome.errorCode)
+                  }
+                  val toolResultJsonString = budgeted.geminiResultJson
 
                   val singleResultArr =
                     geminiClient.buildFunctionResultInput(
@@ -3901,6 +3893,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
         autoSignOutBannerShown = false
       }
       // Invalidate tool cache so next call uses updated credentials
+      tabletToolsRefresher.clear()
       _tabletToolsCache.value = emptyList()
       showNotice("Tablet settings saved.")
     }
@@ -3932,6 +3925,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
     viewModelScope.launch {
       autoSignOutMutex.withLock {
         keyRepository.clearTabletAuthAndProfile()
+        tabletToolsRefresher.clear()
         _tabletToolsCache.value = emptyList()
         _tabletToolsUnavailable.value = true
         _googleSignInRunning.value = false
@@ -3948,6 +3942,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
     var shouldShowBanner = false
     autoSignOutMutex.withLock {
       keyRepository.clearTabletAuthAndProfile()
+      tabletToolsRefresher.clear()
       _tabletToolsCache.value = emptyList()
       _tabletToolsUnavailable.value = true
       _googleSignInRunning.value = false
@@ -3964,13 +3959,26 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
     return true
   }
 
-  /** Refactor piece 5, pass 2: pings GET /phone/v1/ping and updates tabletPing (401 -> signed out). */
+  /** Refactor pieces 5 & 9: pings GET TabletDoors.PING, updates tabletPing (401 -> signed out) and refetches tools if tools_version changed. */
   fun pingTablet() {
     viewModelScope.launch {
       val serverUrl = keyRepository.getTabletServerUrl()
       val appToken = keyRepository.getTabletAppToken()
       when (val res = tabletPingClient.pingWithStatus(serverUrl, appToken)) {
-        is PingResult.Success -> _tabletPing.value = res.info
+        is PingResult.Success -> {
+          _tabletPing.value = res.info
+          if (
+            tabletToolsRefresher.hasFetched &&
+            TabletToolBudget.shouldRefetchTools(
+              fetchedVersion = tabletToolsRefresher.fetchedVersion,
+              pingVersion = res.info.toolsVersion,
+            )
+          ) {
+            viewModelScope.launch(Dispatchers.IO) {
+              ensureTabletToolsLoaded()
+            }
+          }
+        }
         is PingResult.Unauthorized -> {
           _tabletPing.value = null
           if (appToken.isNotBlank()) handleTabletHttp401IfNeeded("http_401")
@@ -3983,7 +3991,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
   suspend fun loadMoodDial(): MoodResult {
     TabletPingClient.routeMissingMessage(
       _tabletPing.value,
-      "/phone/v1/emotion",
+      TabletDoors.Screens.EMOTION,
       TabletMoodClient.NOT_INSTALLED_MESSAGE,
     )?.let { return MoodResult.Failure(message = it) }
     val serverUrl = keyRepository.getTabletServerUrl()
@@ -4082,6 +4090,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
               pictureUrl = userInfo.pictureUrl,
             )
           }
+          tabletToolsRefresher.clear()
           _tabletToolsCache.value = emptyList()
           _tabletToolsUnavailable.value = false
           autoSignOutBannerShown = false
@@ -4178,12 +4187,8 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
             errorCode = null,
           )
           val names = allTools.map { it.name }
-          val geminiExposed =
-            allTools.filter {
-              !it.name.startsWith("app_") &&
-                it.description.isNotBlank() &&
-                it.inputSchemaJson.isNotBlank()
-            }
+          tabletToolsRefresher.acceptFetched(allTools, _tabletPing.value?.toolsVersion)
+          val geminiExposed = tabletToolsRefresher.cachedTools
           if (geminiExposed.isNotEmpty()) {
             _tabletToolsCache.value = geminiExposed
             _tabletToolsUnavailable.value = false
@@ -4224,16 +4229,10 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
   }
 
   /**
-   * Ensures exposed tablet tool schemas (every tool from tools/list with a description and input schema,
-   * except any tool whose name starts with app_) are cached in memory for the session.
+   * Ensures exposed tablet tool schemas (filtered on the tablet since piece 9; every tool from tools/list
+   * with a description and input schema) are cached in memory and refetched whenever ping's tools_version changes.
    */
   private suspend fun ensureTabletToolsLoaded(): List<TabletToolDef>? {
-    val cached = _tabletToolsCache.value
-    if (cached.isNotEmpty()) {
-      _tabletToolsUnavailable.value = false
-      return cached
-    }
-
     val url = keyRepository.getTabletServerUrl()
     val token = keyRepository.getTabletAppToken()
     if (!TabletMcpClient.isValidServerUrl(url) || token.isBlank()) {
@@ -4241,42 +4240,33 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
       return null
     }
 
-    val startMs = System.currentTimeMillis()
-    val res = tabletMcpClient.listTools(serverUrl = url, appToken = token)
-    val latencyMs = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+    val (outcome, tools) =
+      tabletToolsRefresher.ensureLoaded(pingVersion = _tabletPing.value?.toolsVersion)
 
-    return when (res) {
+    return when (outcome) {
+      null -> {
+        _tabletToolsCache.value = tools
+        _tabletToolsUnavailable.value = tools.isEmpty()
+        tools.ifEmpty { null }
+      }
       is TabletCallOutcome.Success -> {
-        val allTools = res.value
         logTabletCall(
           tool = "tools/list",
           ticket = null,
           ok = true,
           status = "ok",
-          latencyMs = latencyMs,
+          latencyMs = outcome.latencyMs.coerceAtLeast(1L),
           errorCode = null,
         )
-        val filtered =
-          allTools.filter {
-            !it.name.startsWith("app_") &&
-              it.description.isNotBlank() &&
-              it.inputSchemaJson.isNotBlank()
-          }
-        if (filtered.isNotEmpty()) {
-          _tabletToolsCache.value = filtered
-          _tabletToolsUnavailable.value = false
-          filtered
-        } else {
-          _tabletToolsCache.value = emptyList()
-          _tabletToolsUnavailable.value = true
-          null
-        }
+        _tabletToolsCache.value = tools
+        _tabletToolsUnavailable.value = tools.isEmpty()
+        tools.ifEmpty { null }
       }
       is TabletCallOutcome.Failure -> {
-        handleTabletHttp401IfNeeded(res.errorCode)
+        handleTabletHttp401IfNeeded(outcome.errorCode)
         val errCode =
-          res.errorCode.ifBlank {
-            if (res.message.contains("refused the app token", ignoreCase = true)) "unauthorized"
+          outcome.errorCode.ifBlank {
+            if (outcome.message.contains("refused the app token", ignoreCase = true)) "unauthorized"
             else "tablet_unreachable"
           }
         logTabletCall(
@@ -4284,11 +4274,11 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
           ticket = null,
           ok = false,
           status = "failed",
-          latencyMs = latencyMs,
+          latencyMs = outcome.latencyMs.coerceAtLeast(1L),
           errorCode = errCode,
         )
-        _tabletToolsUnavailable.value = true
-        null
+        _tabletToolsUnavailable.value = tools.isEmpty()
+        tools.ifEmpty { null }
       }
     }
   }
@@ -4557,12 +4547,13 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
     // Layer 1 live: show the mood sentence she would get right now. record = false keeps the 1.6 row's
     // "Last reply" status about real replies only.
     val previewMoodLine =
-      MoodLine.forTurn(
+      turnContextFetcher.fetchForTurn(
         context = getApplication<Application>(),
         serverUrl = keyRepository.getTabletServerUrl(),
         appToken = keyRepository.getTabletAppToken(),
+        ping = _tabletPing.value,
         record = false,
-      )
+      ).moodPart
 
     val sysInstruction =
       LayerConfigManager.assembleSystemInstruction(

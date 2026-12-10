@@ -38,7 +38,7 @@ class MemorySuiteTest {
 
   @Test
   fun memoryUrl_isNextToTheAppDoor() {
-    assertEquals("https://mcp.rivia.observer/phone/v1/memory", TabletMemoryClient.buildUrl(server).getOrThrow())
+    assertEquals("https://mcp.rivia.observer/phone/v1/screens/memory", TabletMemoryClient.buildUrl(server).getOrThrow())
   }
 
   @Test
@@ -116,12 +116,12 @@ class MemorySuiteTest {
   fun photoUrl_carriesHisMessageTheChatAndWhen() {
     // Dec 6 (photos: "Keep everywhere"): each photo goes to the tablet next to the memory door, under his message's id
     assertEquals(
-      "https://mcp.rivia.observer/phone/v1/memory/image?message_id=m-1&chat_id=chat-a&at=1765000000000",
+      "https://mcp.rivia.observer/phone/v1/turn/image?message_id=m-1&chat_id=chat-a&at=1765000000000",
       TabletMemoryClient.imageUrl(server, "m-1", "chat-a", 1765000000000L),
     )
     assertEquals(
       "a new chat has no id yet",
-      "https://mcp.rivia.observer/phone/v1/memory/image?message_id=m-2&at=5",
+      "https://mcp.rivia.observer/phone/v1/turn/image?message_id=m-2&at=5",
       TabletMemoryClient.imageUrl(server, "m-2", null, 5L),
     )
     assertTrue("odd characters are escaped", TabletMemoryClient.imageUrl(server, "a b&c", null, 1L)!!.contains("message_id=a%20b%26c"))

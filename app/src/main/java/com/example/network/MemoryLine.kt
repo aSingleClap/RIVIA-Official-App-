@@ -42,11 +42,16 @@ object MemoryLine {
   }
 
   fun buildUrl(rawServerUrl: String, afterId: String?): Result<String> =
-    TabletMcpClient.validateServerUrl(rawServerUrl).map { clean ->
-      val base = TabletDoors.origin(clean) + "/phone/v1/memory/context"
+    TabletDoors.url(rawServerUrl, TabletDoors.LegacyFallback.MEMORY_CONTEXT).map { base ->
       val id = afterId?.trim().orEmpty()
       if (id.isEmpty() || id.length > 80) base else base + "?after=" + java.net.URLEncoder.encode(id, "UTF-8")
     }
+
+  /** Parses the memory JSON object ({"ok": true, "text": "..."}) into cleaned text, or "" when off/failed. */
+  fun parseJson(json: JSONObject?): String {
+    if (json == null || !json.optBoolean("ok", false)) return ""
+    return clean(if (json.isNull("text")) "" else json.optString("text", ""))
+  }
 
   /** The tablet's text made safe: at most TEXT_MAX characters, no "fear" or "scared" line. "" when it fails. */
   fun clean(raw: String): String {
@@ -67,8 +72,7 @@ object MemoryLine {
           if (resp.code != 200) return@withContext ""
           val raw = resp.body?.string().orEmpty().trim()
           val json = if (raw.startsWith("{")) runCatching { JSONObject(raw) }.getOrNull() else null
-          if (json == null || !json.optBoolean("ok", false)) return@withContext ""
-          clean(if (json.isNull("text")) "" else json.optString("text", ""))
+          parseJson(json)
         }
       } catch (e: CancellationException) {
         throw e

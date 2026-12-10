@@ -84,11 +84,11 @@ class TabletMemoryClient {
 
     /**
      * Dec 6 (Jordan: "Let's give rivia the ability you see my screen and images"; photos: "Keep everywhere"): where one
-     * photo goes, /phone/v1/memory/image with his message's id, the chat and when he sent it. Null when the address is bad.
+     * photo goes, TabletDoors.Turn.IMAGE with his message's id, the chat and when he sent it. Null when the address is bad.
      */
     fun imageUrl(serverUrl: String, messageId: String, chatId: String?, atMs: Long): String? {
-      val base = buildUrl(serverUrl).getOrNull() ?: return null
-      val b = base.plus("/image").toHttpUrlOrNull()?.newBuilder() ?: return null
+      val base = TabletDoors.url(serverUrl, TabletDoors.Turn.IMAGE).getOrNull() ?: return null
+      val b = base.toHttpUrlOrNull()?.newBuilder() ?: return null
       b.addQueryParameter("message_id", messageId.take(80))
       if (!chatId.isNullOrBlank() && chatId.length <= 80) b.addQueryParameter("chat_id", chatId)
       b.addQueryParameter("at", atMs.toString())
@@ -96,7 +96,20 @@ class TabletMemoryClient {
     }
 
     fun buildUrl(rawServerUrl: String): Result<String> =
-      TabletMcpClient.validateServerUrl(rawServerUrl).map { TabletDoors.origin(it) + "/phone/v1/memory" }
+      TabletDoors.url(rawServerUrl, TabletDoors.Screens.MEMORY)
+
+    fun buildItemsUrl(rawServerUrl: String): Result<String> =
+      TabletDoors.url(rawServerUrl, TabletDoors.Screens.MEMORY_ITEMS)
+
+    fun buildPostUrl(rawServerUrl: String, pathOrSub: String): Result<String> {
+      val path =
+        when (pathOrSub) {
+          "/item", TabletDoors.Settings.MEMORY_ITEM -> TabletDoors.Settings.MEMORY_ITEM
+          "/question", TabletDoors.Settings.MEMORY_QUESTION -> TabletDoors.Settings.MEMORY_QUESTION
+          else -> pathOrSub
+        }
+      return TabletDoors.url(rawServerUrl, path)
+    }
 
     private fun str(o: JSONObject?, key: String): String =
       if (o == null || !o.has(key) || o.isNull(key)) "" else o.optString(key, "")
@@ -183,7 +196,7 @@ class TabletMemoryClient {
   /** M6: the memory screen's lists, or null on any problem (the card says so). */
   suspend fun getItems(serverUrl: String, appToken: String): MemoryItems? =
     withContext(Dispatchers.IO) {
-      val url = buildUrl(serverUrl).getOrNull()?.plus("/items") ?: return@withContext null
+      val url = buildItemsUrl(serverUrl).getOrNull() ?: return@withContext null
       val token = TabletMcpClient.normalizeAppToken(appToken)
       if (token.isBlank()) return@withContext null
       try {
@@ -253,7 +266,7 @@ class TabletMemoryClient {
   /** M6: forget, edit or delete one memory; drop one question. True when the tablet saved it. */
   suspend fun post(serverUrl: String, appToken: String, sub: String, body: JSONObject): Boolean =
     withContext(Dispatchers.IO) {
-      val url = buildUrl(serverUrl).getOrNull()?.plus(sub) ?: return@withContext false
+      val url = buildPostUrl(serverUrl, sub).getOrNull() ?: return@withContext false
       val token = TabletMcpClient.normalizeAppToken(appToken)
       if (token.isBlank()) return@withContext false
       val req =

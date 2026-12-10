@@ -58,8 +58,8 @@ object LayerSwitches {
       wouldAlsoTurnOff = emptyList(),
     )
 
-  /** Tablet switches the phone carries out by leaving a Gemini tool out: switch id -> tool name. */
-  private val TOOL_FOR = mapOf("l4.8" to "health_status")
+  // Refactor piece 9: the tablet now filters Rivia's tools directly on her door (including 4.8).
+  // Nothing non-tablet was ever in toolHidden, so toolHidden no longer hides any tool.
 
   private const val PREFS = "rivia_layer_switches"
 
@@ -175,12 +175,8 @@ object LayerSwitches {
    */
   fun memoryOnTablet(): Boolean = piece("l9") != null
 
-  /** True when a Gemini tool's switch is off on the tablet (4.8 health_status). Unknown: false, the tool stays. */
-  fun toolHidden(toolName: String): Boolean {
-    val id = TOOL_FOR.entries.firstOrNull { it.value == toolName }?.key ?: return false
-    if (snapshot == null || piece(id) == null) return false
-    return !tabletOn(id)
-  }
+  /** Refactor piece 9: tablet tools are filtered on the tablet now; nothing else is hidden here. */
+  fun toolHidden(toolName: String): Boolean = false
 
   /** Reads the tablet's switches. Quiet: on failure the last good answer is kept. */
   suspend fun refresh(serverUrl: String, appToken: String): TogglesResult {

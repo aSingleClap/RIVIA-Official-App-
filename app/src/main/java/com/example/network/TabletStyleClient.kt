@@ -11,11 +11,11 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Step 8.11: the client for Layer 8 on the tablet (/phone/v1/style): how she would sound (shadow: her replies don't change
+// Step 8.11: the client for Layer 8 on the tablet (TabletDoors.Screens.STYLE): how she would sound (shadow: her replies don't change
 // yet), the steady-then-calmer plan when you're worked up, what she has learned from your reactions, and bits cooling
-// down. Same door and rules as /phone/v1/reading: plain HTTP with the app token, never an MCP tool, so Gemini never sees
-// it. No retries, 10 s timeouts, never logs or shows the app token. The adjustable values on /phone/v1/style come back in
-// /phone/v1/progress's shape: TabletProgressClient("/phone/v1/style") reads and saves those, so the small per-step card is the
+// down. Same door and rules as reading: plain HTTP with the app token, never an MCP tool, so Gemini never sees
+// it. No retries, 10 s timeouts, never logs or shows the app token. The adjustable values for style come back in
+// progress's shape: TabletProgressClient(TabletDoors.Screens.STYLE, TabletDoors.Settings.STYLE) reads and saves those, so the small per-step card is the
 // same one Layers 5, 6 and 7 use. This client only reads.
 
 data class StyleLine(
@@ -67,7 +67,7 @@ class TabletStyleClient {
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
 
     fun buildUrl(rawServerUrl: String): Result<String> =
-      TabletMcpClient.validateServerUrl(rawServerUrl).map { TabletDoors.origin(it) + "/phone/v1/style" }
+      TabletDoors.url(rawServerUrl, TabletDoors.Screens.STYLE)
 
     private fun str(o: JSONObject?, key: String): String =
       if (o == null || !o.has(key) || o.isNull(key)) "" else o.optString(key, "")

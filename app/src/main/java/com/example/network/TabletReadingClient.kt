@@ -13,12 +13,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Step 7.11: the client for Layer 7 on the tablet (/phone/v1/reading): how she reads you against your own normal in each
+// Step 7.11: the client for Layer 7 on the tablet (TabletDoors.Screens.READING): how she reads you against your own normal in each
 // situation (before an HMC shift, after one, a day off, other), pattern guesses you confirm or reject, and the
 // questions she would have asked (shadow: she doesn't ask yet).
-// Same door and rules as /phone/v1/trust: plain HTTP with the app token, never an MCP tool, so Gemini never sees it.
-// No retries, 10 s timeouts, never logs or shows the app token. The adjustable values on /phone/v1/reading come back in
-// /phone/v1/progress's shape: TabletProgressClient("/phone/v1/reading") reads those, so the small per-step card is the same.
+// Same door and rules as trust: plain HTTP with the app token, never an MCP tool, so Gemini never sees it.
+// No retries, 10 s timeouts, never logs or shows the app token. The adjustable values for reading come back in
+// progress's shape: TabletProgressClient(TabletDoors.Screens.READING, TabletDoors.Settings.READING) reads those, so the small per-step card is the same.
 
 data class ReadingNormal(val measure: String, val words: String, val unit: String, val middle: Double?,
                          val enough: Boolean, val count: Int, val need: Int?)
@@ -68,8 +68,18 @@ class TabletReadingClient {
     const val NOT_INSTALLED_MESSAGE = "Layer 7 isn't installed on the tablet yet"
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
 
+    fun buildReadUrl(rawServerUrl: String): Result<String> =
+      TabletDoors.url(rawServerUrl, TabletDoors.Screens.READING)
+
+    fun buildPatternUrl(rawServerUrl: String): Result<String> =
+      TabletDoors.url(rawServerUrl, TabletDoors.Settings.READING_PATTERN)
+
     fun buildUrl(rawServerUrl: String, sub: String = ""): Result<String> =
-      TabletMcpClient.validateServerUrl(rawServerUrl).map { TabletDoors.origin(it) + "/phone/v1/reading" + sub }
+      when (sub) {
+        "" -> buildReadUrl(rawServerUrl)
+        "/pattern" -> buildPatternUrl(rawServerUrl)
+        else -> TabletDoors.url(rawServerUrl, TabletDoors.Screens.READING + sub)
+      }
 
     private fun str(o: JSONObject?, key: String): String =
       if (o == null || !o.has(key) || o.isNull(key)) "" else o.optString(key, "")
@@ -168,16 +178,17 @@ class TabletReadingClient {
       .retryOnConnectionFailure(false)
       .build()
 
-  suspend fun getReading(serverUrl: String, appToken: String): ReadingResult = call(serverUrl, appToken, "", null)
+  suspend fun getReading(serverUrl: String, appToken: String): ReadingResult =
+    call(serverUrl, appToken, TabletDoors.Screens.READING, null)
 
   /** You confirm (true) or reject (false) one of her pattern guesses. Only you can; in shadow it changes nothing. */
   suspend fun decidePattern(serverUrl: String, appToken: String, id: Int, confirm: Boolean): ReadingResult =
-    call(serverUrl, appToken, "/pattern", patternBody(id, confirm))
+    call(serverUrl, appToken, TabletDoors.Settings.READING_PATTERN, patternBody(id, confirm))
 
-  private suspend fun call(serverUrl: String, appToken: String, sub: String, body: JSONObject?): ReadingResult =
+  private suspend fun call(serverUrl: String, appToken: String, path: String, body: JSONObject?): ReadingResult =
     withContext(Dispatchers.IO) {
       val url =
-        buildUrl(serverUrl, sub).getOrElse { err ->
+        TabletDoors.url(serverUrl, path).getOrElse { err ->
           return@withContext ReadingResult.Failure(
             err.message ?: TabletDoors.URL_RULE
           )

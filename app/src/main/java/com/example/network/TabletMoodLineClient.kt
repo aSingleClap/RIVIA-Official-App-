@@ -54,7 +54,9 @@ data class MoodLineFetch(
   val permissions: String = "",
 )
 
-class TabletMoodLineClient {
+class TabletMoodLineClient(
+  private val httpClient: OkHttpClient = defaultHttpClient(),
+) {
   companion object {
     /** Total time the phone waits for the tablet before sending the reply without a mood line. */
     const val WAIT_MS = 1500L
@@ -66,8 +68,7 @@ class TabletMoodLineClient {
     const val AFTER_ID_MAX = 80
 
     fun buildLineUrl(rawServerUrl: String, afterId: String? = null): Result<String> =
-      TabletMcpClient.validateServerUrl(rawServerUrl).map { cleanMcpUrl ->
-        val base = TabletDoors.origin(cleanMcpUrl) + "/phone/v1/emotion/line"
+      TabletDoors.url(rawServerUrl, TabletDoors.LegacyFallback.EMOTION_LINE).map { base ->
         val id = afterId?.trim().orEmpty()
         if (id.isEmpty() || id.length > AFTER_ID_MAX) {
           base
@@ -75,15 +76,26 @@ class TabletMoodLineClient {
           base + "?after=" + java.net.URLEncoder.encode(id, "UTF-8")
         }
       }
-  }
 
-  private val httpClient: OkHttpClient =
-    OkHttpClient.Builder()
-      .connectTimeout(WAIT_MS, TimeUnit.MILLISECONDS)
-      .readTimeout(WAIT_MS, TimeUnit.MILLISECONDS)
-      .callTimeout(WAIT_MS, TimeUnit.MILLISECONDS)
-      .retryOnConnectionFailure(false)
-      .build()
+    fun parseOkJson(json: JSONObject): MoodLineFetch {
+      val shadow = if (json.has("shadow") && !json.isNull("shadow")) json.optBoolean("shadow") else null
+      val line = if (json.isNull("line")) "" else json.optString("line", "")
+      val read = if (json.isNull("read")) "" else json.optString("read", "")
+      val waited = if (json.has("waited_ms") && !json.isNull("waited_ms")) json.optInt("waited_ms") else null
+      val style = if (json.isNull("style")) "" else json.optString("style", "")
+      val caution = if (json.isNull("caution")) "" else json.optString("caution", "")
+      val permissions = if (json.isNull("permissions")) "" else json.optString("permissions", "")
+      return MoodLineFetch(line, shadow, "", read, waited, style, caution, permissions)
+    }
+
+    private fun defaultHttpClient(): OkHttpClient =
+      OkHttpClient.Builder()
+        .connectTimeout(WAIT_MS, TimeUnit.MILLISECONDS)
+        .readTimeout(WAIT_MS, TimeUnit.MILLISECONDS)
+        .callTimeout(WAIT_MS, TimeUnit.MILLISECONDS)
+        .retryOnConnectionFailure(false)
+        .build()
+  }
 
   /** Same client, with room for the tablet's wait for the Flash read (used only with ?after=). */
   private val afterClient: OkHttpClient =
@@ -121,16 +133,7 @@ class TabletMoodLineClient {
             json?.optString("code") == "layer_off" -> MoodLineFetch("", null, "Layer 1 is off on the tablet")
             resp.code != 200 || json == null || !json.optBoolean("ok", false) ->
               MoodLineFetch("", null, "the tablet answered with an error")
-            else -> {
-              val shadow = if (json.has("shadow") && !json.isNull("shadow")) json.optBoolean("shadow") else null
-              val line = if (json.isNull("line")) "" else json.optString("line", "")
-              val read = if (json.isNull("read")) "" else json.optString("read", "")
-              val waited = if (json.has("waited_ms") && !json.isNull("waited_ms")) json.optInt("waited_ms") else null
-              val style = if (json.isNull("style")) "" else json.optString("style", "")
-              val caution = if (json.isNull("caution")) "" else json.optString("caution", "")
-              val permissions = if (json.isNull("permissions")) "" else json.optString("permissions", "")
-              MoodLineFetch(line, shadow, "", read, waited, style, caution, permissions)
-            }
+            else -> parseOkJson(json)
           }
         }
       } catch (_: InterruptedIOException) {
@@ -258,6 +261,38 @@ object MoodLine {
     return oneLine
   }
 
+  internal fun recordSwitchOff(record: Boolean) {
+    if (record) lastStatus = "Last reply: no mood line. The App switch is off."
+  }
+
+  internal fun applyFetch(fetch: MoodLineFetch, record: Boolean): String {
+    if (fetch.problem.isNotEmpty()) {
+      if (record) lastStatus = "Last reply: no mood line. ${fetch.problem.replaceFirstChar { it.uppercase() }}."
+      return ""
+    }
+    val style = cleanStyle(fetch.style)
+    if (record) temperamentOf(fetch.style)?.let { temperament = it }
+    val styleNote = if (style != null) " Her style went too." else ""
+    if (fetch.line.isBlank()) {
+      if (record) {
+        lastStatus =
+          when (fetch.shadow) {
+            true -> "Last reply: no mood line. The tablet's mood line is still in shadow (logged only)."
+            false -> "Last reply: no mood line. She reads neutral, and neutral sends nothing."
+            null -> "Last reply: no mood line. She reads neutral, or the tablet is still in shadow."
+          } + styleNote + waitNote(fetch)
+      }
+      return withExtras(withStyle("", style), fetch.caution, fetch.permissions)
+    }
+    val safe = clean(fetch.line)
+    if (safe == null) {
+      if (record) lastStatus = "Last reply: no mood line. The tablet's line failed the app's checks." + styleNote
+      return withExtras(withStyle("", style), fetch.caution, fetch.permissions)
+    }
+    if (record) lastStatus = "Last reply: sent \"$safe\"." + styleNote + waitNote(fetch)
+    return withExtras(withStyle(frame(safe), style), fetch.caution, fetch.permissions)
+  }
+
   /**
    * Called once per Rivia reply, before the first request to Gemini. Returns the framed line, or "" for none.
    * Never throws. record = false (the request preview) leaves the 1.6 row's status alone.
@@ -266,37 +301,13 @@ object MoodLine {
     try {
       LayerSwitches.loadPhone(context)
       if (!LayerSwitches.moodLineOn()) {
-        if (record) lastStatus = "Last reply: no mood line. The App switch is off."
+        recordSwitchOff(record)
         return ""
       }
       // Line after Flash: only a real reply uses up the waiting id; the request preview (record = false) leaves it.
       val afterId = if (record) takeAfter() else null
       val fetch = client.getLine(serverUrl, appToken, afterId)
-      if (fetch.problem.isNotEmpty()) {
-        if (record) lastStatus = "Last reply: no mood line. ${fetch.problem.replaceFirstChar { it.uppercase() }}."
-        return ""
-      }
-      val style = cleanStyle(fetch.style)
-      if (record) temperamentOf(fetch.style)?.let { temperament = it }
-      val styleNote = if (style != null) " Her style went too." else ""
-      if (fetch.line.isBlank()) {
-        if (record) {
-          lastStatus =
-            when (fetch.shadow) {
-              true -> "Last reply: no mood line. The tablet's mood line is still in shadow (logged only)."
-              false -> "Last reply: no mood line. She reads neutral, and neutral sends nothing."
-              null -> "Last reply: no mood line. She reads neutral, or the tablet is still in shadow."
-            } + styleNote + waitNote(fetch)
-        }
-        return withExtras(withStyle("", style), fetch.caution, fetch.permissions)
-      }
-      val safe = clean(fetch.line)
-      if (safe == null) {
-        if (record) lastStatus = "Last reply: no mood line. The tablet's line failed the app's checks." + styleNote
-        return withExtras(withStyle("", style), fetch.caution, fetch.permissions)
-      }
-      if (record) lastStatus = "Last reply: sent \"$safe\"." + styleNote + waitNote(fetch)
-      return withExtras(withStyle(frame(safe), style), fetch.caution, fetch.permissions)
+      return applyFetch(fetch, record)
     } catch (e: CancellationException) {
       throw e
     } catch (_: Exception) {

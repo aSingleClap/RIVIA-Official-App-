@@ -31,6 +31,9 @@ class PhoneUsageReporter(
     private val CLEAN_ID_REGEX = Regex("[^a-zA-Z0-9\\-_.:]")
 
     fun clean(raw: String): String = CLEAN_ID_REGEX.replace(raw, "_")
+
+    fun buildUrl(rawServerUrl: String): Result<String> =
+      TabletDoors.url(rawServerUrl, TabletDoors.Turn.USAGE)
   }
 
   private val prefs =
@@ -50,8 +53,7 @@ class PhoneUsageReporter(
     withContext(Dispatchers.IO) {
       mutex.withLock {
         val url =
-          TabletMcpClient.validateServerUrl(keyRepository.getTabletServerUrl())
-            .map { cleanMcpUrl -> TabletDoors.origin(cleanMcpUrl) + "/phone/v1/progress/usage" }
+          buildUrl(keyRepository.getTabletServerUrl())
             .getOrElse { return@withLock }
         val token = TabletMcpClient.normalizeAppToken(keyRepository.getTabletAppToken())
         if (token.isBlank()) return@withLock

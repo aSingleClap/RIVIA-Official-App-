@@ -39,6 +39,7 @@ import com.example.network.AppraisalResult
 import com.example.network.AppraisalSnapshot
 import com.example.network.PingInfo
 import com.example.network.TabletAppraisalClient
+import com.example.network.TabletDoors
 import com.example.network.TabletPingClient
 import com.example.ui.theme.RiviaBorder
 import com.example.ui.theme.RiviaMint as RiviaTeal
@@ -170,7 +171,7 @@ internal class AppraisalCardState(
     val missing =
       TabletPingClient.routeMissingMessage(
         pingProvider(),
-        "/phone/v1/appraisal",
+        TabletDoors.Screens.APPRAISAL,
         TabletAppraisalClient.NOT_INSTALLED_MESSAGE,
       )
     if (missing != null) {
@@ -273,7 +274,8 @@ private fun AppraisalReadout(shows: String, snap: AppraisalSnapshot) {
 internal fun AppraisalLayerCard(expanded: Boolean, onToggleExpanded: () -> Unit, viewModel: RiviaViewModel) {
   val scope = rememberCoroutineScope()
   val card = remember { AppraisalCardState(viewModel, scope) }
-  val adjust = remember { AdjustableValuesState(viewModel, scope, "/phone/v1/appraisal") }
+  val adjust =
+    remember { AdjustableValuesState(viewModel, scope, TabletDoors.Screens.APPRAISAL, TabletDoors.Settings.APPRAISAL) }
   val open = remember { mutableStateMapOf<String, Boolean>() }
 
   LaunchedEffect(expanded) { if (expanded) card.loadIfNeeded() }

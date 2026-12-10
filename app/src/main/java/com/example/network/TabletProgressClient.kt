@@ -107,18 +107,24 @@ data class AdjustableDraft(
   val texts: Map<String, String> = emptyMap(),
 )
 
-/** path: "/phone/v1/progress" for Layer 5, "/phone/v1/trust" for Layer 6 (Step 6.9). Both answer in the same shape. */
-class TabletProgressClient(private val path: String = "/phone/v1/progress") {
+/** readPath (GET under screens/) and writePath (POST under settings/) for adjustable values cards. */
+class TabletProgressClient(
+  private val readPath: String = TabletDoors.Screens.PROGRESS,
+  private val writePath: String = TabletDoors.Settings.PROGRESS,
+) {
   companion object {
     private val JSON_MEDIA_TYPE = "application/json".toMediaType()
     const val NOT_INSTALLED_MESSAGE = "These settings aren't installed on the tablet yet"
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
 
-    fun buildProgressUrl(rawServerUrl: String, path: String = "/phone/v1/progress"): Result<String> {
-      return TabletMcpClient.validateServerUrl(rawServerUrl).map { cleanMcpUrl ->
-        TabletDoors.origin(cleanMcpUrl) + path
-      }
-    }
+    fun buildReadUrl(rawServerUrl: String, path: String = TabletDoors.Screens.PROGRESS): Result<String> =
+      TabletDoors.url(rawServerUrl, path)
+
+    fun buildWriteUrl(rawServerUrl: String, path: String = TabletDoors.Settings.PROGRESS): Result<String> =
+      TabletDoors.url(rawServerUrl, path)
+
+    fun buildProgressUrl(rawServerUrl: String, path: String = TabletDoors.Screens.PROGRESS): Result<String> =
+      TabletDoors.url(rawServerUrl, path)
 
     /**
      * 5.2 only: the weights of the scores that are switched on, after the draft, for the card's "Total" line.
@@ -335,7 +341,7 @@ class TabletProgressClient(private val path: String = "/phone/v1/progress") {
   suspend fun getProgress(serverUrl: String, appToken: String): ProgressResult =
     withContext(Dispatchers.IO) {
       val url =
-        buildProgressUrl(serverUrl, path).getOrElse { err ->
+        buildReadUrl(serverUrl, readPath).getOrElse { err ->
           return@withContext ProgressResult.Failure(
             message = err.message ?: TabletDoors.URL_RULE
           )
@@ -349,7 +355,7 @@ class TabletProgressClient(private val path: String = "/phone/v1/progress") {
   suspend fun post(serverUrl: String, appToken: String, payload: JSONObject): ProgressResult =
     withContext(Dispatchers.IO) {
       val url =
-        buildProgressUrl(serverUrl, path).getOrElse { err ->
+        buildWriteUrl(serverUrl, writePath).getOrElse { err ->
           return@withContext ProgressResult.Failure(
             message = err.message ?: TabletDoors.URL_RULE
           )

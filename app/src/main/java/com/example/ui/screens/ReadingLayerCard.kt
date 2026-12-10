@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.network.ReadingResult
 import com.example.network.ReadingSnapshot
+import com.example.network.TabletDoors
 import com.example.network.TabletPingClient
 import com.example.network.TabletReadingClient
 import com.example.ui.theme.RiviaBorder
@@ -139,7 +140,7 @@ internal class ReadingCardState(private val viewModel: RiviaViewModel, private v
     val missing =
       TabletPingClient.routeMissingMessage(
         viewModel.tabletPing.value,
-        "/phone/v1/reading",
+        TabletDoors.Screens.READING,
         TabletReadingClient.NOT_INSTALLED_MESSAGE,
       )
     if (missing != null) {
@@ -336,7 +337,8 @@ private fun ReadingReadout(shows: String, snap: ReadingSnapshot, onDecide: (Int,
 internal fun ReadingLayerCard(expanded: Boolean, onToggleExpanded: () -> Unit, viewModel: RiviaViewModel) {
   val scope = rememberCoroutineScope()
   val card = remember { ReadingCardState(viewModel, scope) }
-  val adjust = remember { AdjustableValuesState(viewModel, scope, "/phone/v1/reading") }
+  val adjust =
+    remember { AdjustableValuesState(viewModel, scope, TabletDoors.Screens.READING, TabletDoors.Settings.READING) }
   val open = remember { mutableStateMapOf<String, Boolean>() }
 
   LaunchedEffect(expanded) { if (expanded) card.loadIfNeeded() }

@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.network.TabletDoors
 import com.example.network.TabletPingClient
 import com.example.network.TabletTrustClient
 import com.example.network.TrustResult
@@ -118,7 +119,7 @@ internal class TrustCardState(private val viewModel: RiviaViewModel, private val
     val missing =
       TabletPingClient.routeMissingMessage(
         viewModel.tabletPing.value,
-        "/phone/v1/trust",
+        TabletDoors.Screens.TRUST,
         TabletTrustClient.NOT_INSTALLED_MESSAGE,
       )
     if (missing != null) {
@@ -181,7 +182,8 @@ internal class TrustCardState(private val viewModel: RiviaViewModel, private val
 internal fun TrustLayerCard(expanded: Boolean, onToggleExpanded: () -> Unit, viewModel: RiviaViewModel) {
   val scope = rememberCoroutineScope()
   val card = remember { TrustCardState(viewModel, scope) }
-  val adjust = remember { AdjustableValuesState(viewModel, scope, "/phone/v1/trust") }
+  val adjust =
+    remember { AdjustableValuesState(viewModel, scope, TabletDoors.Screens.TRUST, TabletDoors.Settings.TRUST) }
   val open = remember { mutableStateMapOf<String, Boolean>() }
   // Asks before any switch changes: (title, words, what to do on yes).
   var confirm by remember { mutableStateOf<Triple<String, String, () -> Unit>?>(null) }

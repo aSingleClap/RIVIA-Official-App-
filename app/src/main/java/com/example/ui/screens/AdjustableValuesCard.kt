@@ -42,6 +42,7 @@ import com.example.network.AdjustablePiece
 import com.example.network.AdjustableSetting
 import com.example.network.AdjustableSnapshot
 import com.example.network.ProgressResult
+import com.example.network.TabletDoors
 import com.example.network.TabletPingClient
 import com.example.network.TabletProgressClient
 import com.example.ui.theme.ChivoMonoFontFamily as MonoFontFamily
@@ -74,10 +75,11 @@ import kotlinx.coroutines.launch
 internal class AdjustableValuesState(
   private val viewModel: RiviaViewModel,
   private val scope: CoroutineScope,
-  /** "/phone/v1/progress" (Layer 5) or "/phone/v1/trust" (Layer 6). */
-  private val path: String = "/phone/v1/progress",
+  /** GET path (under TabletDoors.Screens) and POST path (under TabletDoors.Settings). */
+  private val readPath: String = TabletDoors.Screens.PROGRESS,
+  private val writePath: String = TabletDoors.Settings.PROGRESS,
 ) {
-  private val client = TabletProgressClient(path)
+  private val client = TabletProgressClient(readPath = readPath, writePath = writePath)
   var snapshot by mutableStateOf<AdjustableSnapshot?>(null)
   var isLoading by mutableStateOf(false)
   var loadError by mutableStateOf<String?>(null)
@@ -108,7 +110,7 @@ internal class AdjustableValuesState(
     val missing =
       TabletPingClient.routeMissingMessage(
         viewModel.tabletPing.value,
-        path,
+        readPath,
         TabletProgressClient.NOT_INSTALLED_MESSAGE,
       )
     if (missing != null) {

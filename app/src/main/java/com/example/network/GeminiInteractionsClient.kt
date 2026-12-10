@@ -420,14 +420,12 @@ class GeminiInteractionsClient {
       }
 
       // Section 4: Tablet tools (Labs chats only).
-      // Expose every tool from tools/list that has a description and input schema, except any tool whose name starts with app_
-      // (the phone's own place tools). Dec 6: the bot door's tools were removed long ago, so their filter went (refactor piece 1).
+      // Refactor piece 9: the tablet filters Rivia's door directly, so expose every tool from tools/list
+      // that has a description and input schema (no app_ or LayerSwitches.toolHidden filtering here).
       if (settings.tabletToolsEnabled && !tabletToolDefs.isNullOrEmpty()) {
         for (toolDef in tabletToolDefs) {
           if (
-            !toolDef.name.startsWith("app_") &&
-              !LayerSwitches.toolHidden(toolDef.name) &&
-              toolDef.description.isNotBlank() &&
+            toolDef.description.isNotBlank() &&
               toolDef.inputSchemaJson.isNotBlank()
           ) {
             toolsArray.put(toolDef.toGeminiFunctionToolJson())
@@ -628,9 +626,7 @@ class GeminiInteractionsClient {
       val toolsArray = JSONArray()
       for (toolDef in tabletToolDefs) {
         if (
-          !toolDef.name.startsWith("app_") &&
-            !LayerSwitches.toolHidden(toolDef.name) &&
-            toolDef.description.isNotBlank() &&
+          toolDef.description.isNotBlank() &&
             toolDef.inputSchemaJson.isNotBlank()
         ) {
           toolsArray.put(toolDef.toGeminiFunctionToolJson())

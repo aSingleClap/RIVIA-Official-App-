@@ -13,12 +13,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Step 3.9: the client for Layer 3 on the tablet (/phone/v1/appraisal): what just happened and how far it would move her
+// Step 3.9: the client for Layer 3 on the tablet (TabletDoors.Screens.APPRAISAL): what just happened and how far it would move her
 // (shadow: her real mood isn't changed), and the shadow rewording of her finished replies. It also sends the tablet a
-// copy of each finished typed reply of hers (/phone/v1/appraisal/reply), after you've seen it, so the rewording can be
-// tried quietly. Same door and rules as /phone/v1/style: plain HTTP with the app token, never an MCP tool, so Gemini never
-// sees it. No retries, 10 s timeouts, never logs or shows the app token. The adjustable values on /phone/v1/appraisal come
-// back in /phone/v1/progress's shape: TabletProgressClient("/phone/v1/appraisal") reads and saves those, so the small per-step
+// copy of each finished typed reply of hers (TabletDoors.Turn.REPLY), after you've seen it, so the rewording can be
+// tried quietly. Same door and rules as style: plain HTTP with the app token, never an MCP tool, so Gemini never
+// sees it. No retries, 10 s timeouts, never logs or shows the app token. The adjustable values for appraisal come
+// back in progress's shape: TabletProgressClient(TabletDoors.Screens.APPRAISAL, TabletDoors.Settings.APPRAISAL) reads and saves those, so the small per-step
 // card is the same one Layers 5 to 8 use.
 
 data class AppraisalPush(
@@ -78,8 +78,18 @@ class TabletAppraisalClient {
     /** The tablet takes up to 16 KB; her text is cut well under that. */
     const val TEXT_MAX = 6000
 
+    fun buildReadUrl(rawServerUrl: String): Result<String> =
+      TabletDoors.url(rawServerUrl, TabletDoors.Screens.APPRAISAL)
+
+    fun buildReplyUrl(rawServerUrl: String): Result<String> =
+      TabletDoors.url(rawServerUrl, TabletDoors.Turn.REPLY)
+
     fun buildUrl(rawServerUrl: String, sub: String = ""): Result<String> =
-      TabletMcpClient.validateServerUrl(rawServerUrl).map { TabletDoors.origin(it) + "/phone/v1/appraisal" + sub }
+      when (sub) {
+        "" -> buildReadUrl(rawServerUrl)
+        "/reply" -> buildReplyUrl(rawServerUrl)
+        else -> TabletDoors.url(rawServerUrl, TabletDoors.Screens.APPRAISAL + sub)
+      }
 
     private fun str(o: JSONObject?, key: String): String =
       if (o == null || !o.has(key) || o.isNull(key)) "" else o.optString(key, "")
@@ -167,7 +177,8 @@ class TabletAppraisalClient {
       .retryOnConnectionFailure(false)
       .build()
 
-  suspend fun getAppraisal(serverUrl: String, appToken: String): AppraisalResult = call(serverUrl, appToken, "", null)
+  suspend fun getAppraisal(serverUrl: String, appToken: String): AppraisalResult =
+    call(serverUrl, appToken, TabletDoors.Screens.APPRAISAL, null)
 
   /**
    * A copy of one finished typed reply of hers, sent after you've seen it. The tablet answers at once and tries the
@@ -181,13 +192,13 @@ class TabletAppraisalClient {
     atMs: Long,
     toolOnly: Boolean,
     chatId: String? = null,
-  ): AppraisalResult = call(serverUrl, appToken, "/reply", replyBody(messageId, text, atMs, toolOnly, chatId))
+  ): AppraisalResult = call(serverUrl, appToken, TabletDoors.Turn.REPLY, replyBody(messageId, text, atMs, toolOnly, chatId))
 
   /** Outbox delivery for a saved reply copy body (keeps its original timestamp verbatim). */
   suspend fun sendReplyJson(serverUrl: String, appToken: String, bodyJson: String): OutboxSendResult =
     withContext(Dispatchers.IO) {
       val url =
-        buildUrl(serverUrl, "/reply").getOrElse {
+        buildReplyUrl(serverUrl).getOrElse {
           return@withContext OutboxSendResult.RetryableError("invalid_url")
         }
       val cleanToken = TabletMcpClient.normalizeAppToken(appToken)
@@ -212,10 +223,10 @@ class TabletAppraisalClient {
       }
     }
 
-  private suspend fun call(serverUrl: String, appToken: String, sub: String, body: JSONObject?): AppraisalResult =
+  private suspend fun call(serverUrl: String, appToken: String, path: String, body: JSONObject?): AppraisalResult =
     withContext(Dispatchers.IO) {
       val url =
-        buildUrl(serverUrl, sub).getOrElse { err ->
+        TabletDoors.url(serverUrl, path).getOrElse { err ->
           return@withContext AppraisalResult.Failure(err.message ?: TabletDoors.URL_RULE)
         }
       val cleanToken = TabletMcpClient.normalizeAppToken(appToken)
