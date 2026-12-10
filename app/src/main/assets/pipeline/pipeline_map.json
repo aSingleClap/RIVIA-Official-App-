@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "meta": {
-    "tablet_commit": "95bcf11",
+    "tablet_commit": "fb82b16",
     "checked_on": "2026-12-10"
   },
   "lanes": [
@@ -963,7 +963,7 @@
       "text": {
         "simple": "The app wraps Rivia's mood, style, caution, permissions, and memories into clean notes. She can feel her mood, but nothing Gemini does can change it.",
         "builder": "Before handing the tablet's answer to Rivia, the phone checks each piece for length and drops any lines with words from the banned list. It frames her mood on a 1-to-4 scale, adds how she should sound, any caution, what she may do alone, and attaches the memory block. Gemini only reads this framed mood line; no tool or route lets Gemini change her mood.",
-        "developer": "MoodLine.applyFetch [[1]] validates the line via clean [[2]] (max length 120 [[3]], drops banned words) and frames it in frame [[4]] ('Your mood right now: ... (1 is faint, 4 is strong)' [[5]]), cleans style via cleanStyle [[6]] (STYLE_MAX 300 [[7]]), captures temperament for the orb [[8]], appends caution and permissions in withExtras [[9]], and joins moodPart and memoryPart with a blank line in BeforeReplyResult.combined [[10]]. MemoryLine.parseJson [[11]] caps memory text at TEXT_MAX 4000 [[12]] and drops lines with banned words. This is read-only context: Gemini reads her mood as text here and has no path to alter emotion.db (enforced by rivia_emotion WRITERS)."
+        "developer": "MoodLine.applyFetch [[1]] validates the line via clean [[2]] (max length 120 [[3]], drops banned words) and frames it in frame [[4]] ('Your mood right now: ... (1 is faint, 4 is strong)' [[5]]), cleans style via cleanStyle [[6]] (STYLE_MAX 300 [[7]]), captures temperament for the orb [[8]], appends caution and permissions in withExtras [[9]], and joins moodPart and memoryPart with a blank line in BeforeReplyResult.combined [[10]]. MemoryLine.parseJson [[11]] caps memory text at TEXT_MAX 4000 [[12]] and drops lines with banned words. This is read-only context: Gemini reads her mood as text here and can never change emotion.db (rivia_emotion WRITERS refuses door 'app' [[13]], _apply enforces WRITERS [[14]], and phone routes are never listed as tools [[15]])."
       },
       "timing": "instant",
       "refs": [
@@ -1050,6 +1050,27 @@
           "line": 20,
           "symbol": "const val TEXT_MAX = 4000",
           "what": "max 4000 chars for memory text"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 132,
+          "symbol": "WRITERS = (\"code\", \"admin\", \"app_button\")  # never \"app\": Gemini's MCP tools use that label.",
+          "what": "mechanism: refuses Gemini app door"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 555,
+          "symbol": "if door not in WRITERS:",
+          "what": "mechanism: _apply enforces WRITERS allowlist"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_emotion_app.py",
+          "line": 24,
+          "symbol": "# what the app hands Gemini (minus whatever the app's own filter hides). A route is never in tools/list,",
+          "what": "phone routes are HTTP routes, never MCP tools"
         }
       ]
     },
@@ -1158,7 +1179,7 @@
       "text": {
         "simple": "When Rivia asks for a tablet tool, the app runs it and hands the answer back to Gemini. Nothing Gemini asks for here can change her mood.",
         "builder": "If Gemini pauses and asks to call one or more tools, the app runs them in order, packs the answers as tool results, and sends a follow-up request to Gemini. At most 3 tool rounds can run per reply so a loop can never spin forever. Gemini can read her mood from her instructions, but no tool in this loop can ever change her mood.",
-        "developer": "RiviaViewModel loops while continueFnLoop && fnCallRound <= 3 [[1]]. When Gemini emits requires_action with functionCalls and fnCallRound < 3 [[2]], each tool runs through TabletToolBudget.callWithBudget [[3]], results are packed via geminiClient.buildFunctionResultInput [[4]], saved in currentOverrideInputSteps, and fnCallRound increments [[5]]. Exhausting rounds with blank text triggers the No reply error [[6]]. Tools run on Rivia's door only, where Gemini can read mood context but cannot change her mood."
+        "developer": "RiviaViewModel loops while continueFnLoop && fnCallRound <= 3 [[1]]. When Gemini emits requires_action with functionCalls and fnCallRound < 3 [[2]], each tool runs through TabletToolBudget.callWithBudget [[3]], results are packed via geminiClient.buildFunctionResultInput [[4]], saved in currentOverrideInputSteps, and fnCallRound increments [[5]]. Exhausting rounds with blank text triggers the No reply error [[6]]. Tools run on Rivia's door only, where Gemini can read mood context but can never change her mood (rivia_emotion WRITERS refuses door 'app' [[7]], _apply enforces WRITERS [[8]], and phone routes are never in tools/list [[9]])."
       },
       "timing": "up to 3 tool rounds (max 4 Gemini requests)",
       "refs": [
@@ -1203,6 +1224,27 @@
           "line": 3110,
           "symbol": "\"No reply: Rivia wanted to use $toolName but it could not run (tool rounds used up or tablet tools off).\"",
           "what": "error when 3 rounds finish without text"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 132,
+          "symbol": "WRITERS = (\"code\", \"admin\", \"app_button\")  # never \"app\": Gemini's MCP tools use that label.",
+          "what": "mechanism: refuses Gemini app door"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 555,
+          "symbol": "if door not in WRITERS:",
+          "what": "mechanism: _apply enforces WRITERS allowlist"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_emotion_app.py",
+          "line": 24,
+          "symbol": "# what the app hands Gemini (minus whatever the app's own filter hides). A route is never in tools/list,",
+          "what": "phone routes are HTTP routes, never MCP tools"
         }
       ]
     },
@@ -1281,7 +1323,7 @@
       "text": {
         "simple": "The app sends Rivia's tool request to the tablet and waits for its answer. No tool call here can change her mood.",
         "builder": "The phone sends a tool request to Rivia's tablet door using your app sign-in pass, retrying once if the connection hiccups, and signs you out if the tablet rejects the pass with 401. Every call goes to Rivia's tool door only, never to phone routes, so Gemini can read her mood but never change it.",
-        "developer": "TabletMcpClient.callTool [[1]] POSTs JSON-RPC method tools/call [[2]] to /rivia/v1/mcp via postJsonRpcWithRetry [[3]] (10 s connect [[4]], 30 s read [[5]], retrying once on transient failure). RiviaViewModel logs the outcome and calls handleTabletHttp401IfNeeded [[6]] if errorCode is http_401. Because this calls only /rivia/v1/mcp (door 'app'), Gemini can never write to emotion.db."
+        "developer": "TabletMcpClient.callTool [[1]] POSTs JSON-RPC method tools/call [[2]] to /rivia/v1/mcp via postJsonRpcWithRetry [[3]] (10 s connect [[4]], 30 s read [[5]], retrying once on transient failure). RiviaViewModel logs the outcome and calls handleTabletHttp401IfNeeded [[6]] if errorCode is http_401. Because this calls only /rivia/v1/mcp (door 'app'), Gemini can never write to emotion.db (WRITERS excludes 'app' [[7]], _apply enforces WRITERS [[8]], and phone routes are plain HTTP routes never in tools/list [[9]])."
       },
       "timing": "10 s connect, 30 s read (bounded by tool budget)",
       "routes": [
@@ -1329,6 +1371,27 @@
           "line": 3068,
           "symbol": "handleTabletHttp401IfNeeded(outcome.errorCode)",
           "what": "signs out on 401"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 132,
+          "symbol": "WRITERS = (\"code\", \"admin\", \"app_button\")  # never \"app\": Gemini's MCP tools use that label.",
+          "what": "mechanism: refuses Gemini app door"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 555,
+          "symbol": "if door not in WRITERS:",
+          "what": "mechanism: _apply enforces WRITERS allowlist"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_emotion_app.py",
+          "line": 24,
+          "symbol": "# what the app hands Gemini (minus whatever the app's own filter hides). A route is never in tools/list,",
+          "what": "phone routes are HTTP routes, never MCP tools"
         }
       ]
     },
@@ -2664,7 +2727,7 @@
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 1465,
+          "line": 1466,
           "symbol": "require_scopes(SCOPE_DRIVE_FILE, tokens=tokens)",
           "what": "requires drive.file OAuth scope"
         },
@@ -2678,7 +2741,7 @@
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 1356,
+          "line": 1357,
           "symbol": "def _ledger_copy(file_id, name, ledger_id, token):",
           "what": "preserves previous Drive file in Ledger"
         },
@@ -2699,21 +2762,21 @@
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 1485,
+          "line": 1486,
           "symbol": "_store().set_meta(scon, \"drive_file_id.\" + name, uploaded[\"id\"])",
           "what": "persists Drive file id map in backup-state.db"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 1500,
+          "line": 1501,
           "symbol": "up = upload_drive_file(path, name=dname, token=token, parents=[ledger_id])",
           "what": "uploads .bak copy once to Ledger"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 1510,
+          "line": 1511,
           "symbol": "up = upload_drive_file(path, name=dname, token=token, parents=[images_id],",
           "what": "uploads photo once to Live images subfolder"
         }
@@ -3223,7 +3286,7 @@
       ],
       "fallback": {
         "simple": "If the quick read didn't finish or reactions are switched off, her mood stays as it is.",
-        "builder": "When Layer 3 or message events are turned off, or the Flash read did not return an ok result, the tablet logs a skip reason and leaves Rivia's mood untouched. The reply still goes ahead normally.",
+        "builder": "When Layer 3 is off, message event appraisal is never called and nothing is logged. If Layer 3 is on but message events are turned off on the Layer 3 card or the Flash read did not succeed, a skip row is logged and her mood stays untouched while the reply still goes ahead normally.",
         "developer": "events_on() [[1]] skips calling from_flash when l3 is off; from_flash [[2]] logs a skip row when message_events_on is off [[3]] or status != 'ok' [[4]]; _apply_live [[10]] skips writes when l1 is off."
       },
       "refs": [
@@ -4036,8 +4099,8 @@
       },
       "text": {
         "simple": "The tablet checks which tools Rivia is allowed to see and blocks anything switched off. She can feel her mood, but nothing Gemini does can change it.",
-        "builder": "Today Rivia's door lists three built-in read-only tools, and the registry also checks for any enabled database tool rows on her door (there are none today, though future rows could be acting tools behind a switch). Switch filtering applies to those switch-gated rows, while the name filter keeps phone and hub names off her door. Gemini can read her mood but can never change it: the registry states that rule, emotion writes refuse Gemini's door, and phone routes are not tools.",
-        "developer": "doors/rivia_registry.py all_entries() [[1]] combines REGISTRY [[2]] (three built-ins, all kind='reads', switch=None) with enabled core.db door='app' tool rows via _core_row_entries [[3]] ('none today'; could be kind='acts' with a switch). _is_forbidden_name [[4]] keeps phone (app_*, /phone/) and hub names off the door. _RiviaDoorFilter.on_list_tools [[5]] and per-call guards [[6]] filter by is_listed [[7]] (which matters only for switch-gated rows). Mood safety: the registry header states the rule that no tool may change her mood [[8]]; the enforcement mechanism is mind/rivia_emotion.py WRITERS ('code', 'admin', 'app_button', never 'app') [[9]] checked in _apply [[10]], plus phone routes are plain HTTP routes never listed in tools/list [[11]]."
+        "builder": "Today Rivia's door lists three built-in read-only tools, and the registry also checks for any enabled database tool rows on her door (none exist today, according to the code's own note, though future rows could be acting tools behind a switch). Switch filtering applies to those switch-gated rows, while the name filter keeps phone and hub names off her door. Gemini can read her mood but can never change it: the registry states that rule, emotion writes refuse Gemini's door, and phone routes are not tools.",
+        "developer": "doors/rivia_registry.py all_entries() [[1]] combines REGISTRY [[2]] (three built-ins, all kind='reads', switch=None) with enabled core.db door='app' tool rows via _core_row_entries [[3]] (none exist today, according to the code's own note; could be kind='acts' with a switch). _is_forbidden_name [[4]] keeps phone (app_*, /phone/) and hub names off the door. _RiviaDoorFilter.on_list_tools [[5]] and per-call guards [[6]] filter by is_listed [[7]] (which matters only for switch-gated rows). Mood safety: the registry header states the rule that no tool may change her mood [[8]]; the enforcement mechanism is mind/rivia_emotion.py WRITERS ('code', 'admin', 'app_button', never 'app') [[9]] checked in _apply [[10]], plus phone routes are plain HTTP routes never listed in tools/list [[11]]."
       },
       "timing": "instant",
       "refs": [
@@ -4060,7 +4123,7 @@
           "path": "doors/rivia_registry.py",
           "line": 281,
           "symbol": "def _core_row_entries(seen_names: set[str]) -> list[ToolEntry]:",
-          "what": "loads enabled core.db door='app' rows (none today)"
+          "what": "loads enabled core.db door='app' rows (none exist today, according to the code's own note)"
         },
         {
           "repo": "tablet",
@@ -4131,7 +4194,7 @@
       "text": {
         "simple": "The tablet runs Rivia's read-only check and returns numbers or status. None of her tools can change her mood.",
         "builder": "Today Rivia has three built-in read-only tools: one checks tablet health and backup numbers (10-second budget), one lists her active tools and skill modes (5-second budget), and one lists her recent tool calls (5-second budget). None of them can change her mood, and the phone enforces the time budgets.",
-        "developer": "check_myself [[1]] (time_budget_s 10 [[2]]) returns numeric uptime, clock, battery, Google, backup, dream, health (when l4.8 is on), errors, and restarts; my_tools [[3]] (time_budget_s 5 [[4]]) lists active tools and skill modes; my_recent_tool_use [[5]] (time_budget_s 5 [[6]]) queries core.db calls clamped from 1 [[7]] to 100 [[8]] (default 20 [[5]]), excluding phone routes and app_*. All three are read-only; Gemini can read her mood in instructions, never change it through tools."
+        "developer": "check_myself [[1]] (time_budget_s 10 [[2]]) returns numeric uptime, clock, battery, Google, backup, dream, health (when l4.8 is on), errors, and restarts; my_tools [[3]] (time_budget_s 5 [[4]]) lists active tools and skill modes; my_recent_tool_use [[5]] (time_budget_s 5 [[6]]) queries core.db calls clamped from 1 [[7]] to 100 [[8]] (default 20 [[5]]), excluding phone routes and app_*. All three are read-only; Gemini can read her mood in instructions, never change it through tools (rivia_emotion WRITERS refuses door 'app' [[9]], _apply enforces WRITERS [[10]], and phone routes are never in tools/list [[11]])."
       },
       "timing": "advertised budgets: 10 s, 5 s, 5 s (enforced by phone)",
       "switches": [
@@ -4196,6 +4259,27 @@
           "line": 185,
           "symbol": "limit_n = 100",
           "what": "clamps limit upper bound to 100"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 132,
+          "symbol": "WRITERS = (\"code\", \"admin\", \"app_button\")  # never \"app\": Gemini's MCP tools use that label.",
+          "what": "mechanism: refuses Gemini app door"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 555,
+          "symbol": "if door not in WRITERS:",
+          "what": "mechanism: _apply enforces WRITERS allowlist"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_emotion_app.py",
+          "line": 24,
+          "symbol": "# what the app hands Gemini (minus whatever the app's own filter hides). A route is never in tools/list,",
+          "what": "phone routes are HTTP routes, never MCP tools"
         }
       ]
     },
@@ -4298,7 +4382,7 @@
         "developer": "rivia_trust_app.is_late_copy"
       },
       "text": {
-        "simple": "Messages that arrive late still enter the day log, but never move her mood.",
+        "simple": "Messages that arrive late still enter the day log when the words-copy switch is on, but never move her mood.",
         "builder": "When the phone flushes old messages after being offline, any copy older than the late-copy cutoff (default 30 minutes, editable from 5 to 240) is marked late. It still reaches the day log when both the words-copy switch and day log are on, but skips Flash reading and mood pushes. The tablet also reports this cutoff in its ping, though the phone app does not use it yet.",
         "developer": "rivia_trust_app.is_late_copy [[1]] compares trusted sent_at against events.late_copy_min (default LATE_COPY_MIN 30 [[2]], editable range 5 to 240 min [[3]][[4]]). Late copies reach today.db only when l6.words is on (handle_words returns before log_words when l6.words is off [[5]]) and l9 is on; handle_words marks late=late in trust_feedback [[6]], reading_after [[7]] releases _line_done and skips reading_run, and appraisal.tick [[8]] skips late words feedback. /phone/v1/ping advertises late_copy_min [[9]] and TabletPingClient parses it [[10]], though no phone code reads it yet."
       },
@@ -4387,7 +4471,7 @@
       "text": {
         "simple": "Her tablet tracks how she feels right now, her slower mood, and her usual resting self, gently fading back toward normal over time. She can feel her mood, but nothing Gemini does can change it.",
         "builder": "Three layers live in emotion.db: fast emotion (fades toward mood with a 10-minute half-life), slower mood (fades toward baseline with a 4-hour half-life), and baseline (strictly rate-limited). Only tablet code, admin tools, or your app button can write here. Gemini can read her mood as a line of words, never change it.",
-        "developer": "mind/rivia_emotion.py defines LAYERS ('emotion', 'mood', 'baseline') [[1]] and WRITERS ('code', 'admin', 'app_button') [[2]], refusing door 'app' in _apply [[3]][[4]]. decayed [[5]] applies EMOTION_HALF_LIFE_S 10 min [[6]] and MOOD_HALF_LIFE_S 4 h [[7]] on read() [[8]] (no decay timer). Every write appends to change_log (protected by triggers [[9]]), and baseline drift is bounded by _limit_baseline [[10]] to BASELINE_MAX_FROM_ANCHOR 0.20 [[11]], BASELINE_MAX_PER_DAY 0.02 [[12]], and BASELINE_MAX_PER_WEEK 0.05 [[13]]. Gemini only reads her mood via rivia_inject.for_gemini and has no write path."
+        "developer": "mind/rivia_emotion.py defines LAYERS ('emotion', 'mood', 'baseline') [[1]] and WRITERS ('code', 'admin', 'app_button') [[2]], refusing door 'app' in _apply [[3]][[4]]. decayed [[5]] applies EMOTION_HALF_LIFE_S 10 min [[6]] and MOOD_HALF_LIFE_S 4 h [[7]] on read() [[8]] (no decay timer). Every write appends to change_log (protected by triggers [[9]]), and baseline drift is bounded by _limit_baseline [[10]] to BASELINE_MAX_FROM_ANCHOR 0.20 [[11]], BASELINE_MAX_PER_DAY 0.02 [[12]], and BASELINE_MAX_PER_WEEK 0.05 [[13]]. Gemini only reads her mood via rivia_inject.for_gemini [[14]] and has no write path."
       },
       "timing": "decay computed on read (10 min emotion, 4 h mood half-lives)",
       "stores": [
@@ -4484,6 +4568,13 @@
           "line": 142,
           "symbol": "BASELINE_MAX_PER_WEEK = 0.05     # a quarter of that range: reaching the edge takes at least four weeks",
           "what": "0.05 max baseline move per week"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_inject.py",
+          "line": 107,
+          "symbol": "def for_gemini(con=None):",
+          "what": "read-only mood line builder for Gemini"
         }
       ]
     },
@@ -4829,7 +4920,7 @@
         "developer": "rivia_trust_shadow & rivia_skills.tick"
       },
       "text": {
-        "simple": "The tablet updates Rivia's trust areas and steps her skill tree every ten minutes.",
+        "simple": "Every minute, the tablet updates Rivia's trust areas, and every ten minutes it steps her skill tree.",
         "builder": "When trust scoring is on, each collector tick checks your correction history to update Rivia's per-area confidence and raise or clear double-check flags. Inside the same tick, the skill tree runs once every 10 minutes to score her skills and reset tool modes if the off switch is active, saving a snapshot kept for 31 days.",
         "developer": "collect_once calls rivia_trust_shadow.shadow_tick [[1]] (defined at [[2]], gated by l6.score). First, rivia_skills.tick [[3]] resets any tool mode above 1 if Layer 6's kill switch is on [[4]], and once every TICK_EVERY_S 10 min [[5]] collects evidence, computes scores, logs 'ready' transitions, writes skill_state, and prunes rows older than KEEP_DAYS 90 days [[6]]. Next, shadow_tick loads satisfaction rows and computes per-area confidence via rivia_area_confidence.confidence [[7]] (PENALTY 0.15 [[8]], HALF_LIFE_DAYS 7.0 [[9]], FLOOR 0.30 [[10]]) and double-check flags via aconf.flags [[11]] (FLAG_BELOW 0.70 [[12]], FLAG_CLEAR 0.80 [[13]]), logging flag_on/flag_off changes. It writes body.db trust_state [[14]] whenever state changes or STATE_EVERY_S 3600 s passes [[15]] and prunes past STATE_KEEP_S 31 days [[16]]."
       },
@@ -5682,8 +5773,8 @@
       },
       "text": {
         "simple": "The dream always saves a report; when live dreaming is on, it saves new memories and indexes them by meaning.",
-        "builder": "Every dream saves a report and shadow copy in memory.db so you can review what it proposed. The live-dream switch is off by default; when it is on, the tablet commits new memories, questions, and the updated bookmark in one transaction and indexes them locally for meaning search.",
-        "developer": "rivia_dream.run always writes dream_reports [[1]] and dream_shadow [[2]]. l9.dream_live is off by default [[4]]; when it is on (live_on() [[3]]), apply_live [[5]] saves memories, questions, changes rows, and META_UPTO in one transaction, triggers settle(), and runs rivia_embed.index [[6]]."
+        "builder": "Every dream saves a report, plus a shadow copy when it produced a result, so you can review what it proposed. The live-dream switch is off by default; when it is on, the tablet commits new memories, questions, and the updated bookmark in one transaction and indexes them locally for meaning search.",
+        "developer": "rivia_dream.run always writes dream_reports [[1]], plus dream_shadow only when result is not None [[2]][[3]]. l9.dream_live is off by default [[4]][[5]]; when it is on (live_on() [[6]]), apply_live [[7]] saves memories, questions, changes rows, and META_UPTO in one transaction, triggers settle(), and runs rivia_embed.index [[8]]."
       },
       "timing": "a few seconds if indexing new memories",
       "switches": [
@@ -5704,9 +5795,30 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
+          "line": 478,
+          "symbol": "if result is not None:",
+          "what": "writes shadow copy only when dream produced a result"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
           "line": 479,
           "symbol": "con.execute(\"insert into dream_shadow(report_id, result) values (?,?)\", (rid, json.dumps(result)))",
           "what": "saves shadow JSON result"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_toggles.py",
+          "line": 171,
+          "symbol": "_p(\"l9.dream_live\", 9, \"9.4\", \"Dream saves memories and clears the day\", \"switch\", needs=[(\"l9.dream\", H)],",
+          "what": "l9.dream_live switch definition"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_toggles.py",
+          "line": 172,
+          "symbol": "default=False)",
+          "what": "l9.dream_live is off by default"
         },
         {
           "repo": "tablet",
@@ -5714,13 +5826,6 @@
           "line": 583,
           "symbol": "return toggles.runs(\"l9.dream_live\")",
           "what": "gates live memory writes on l9.dream_live"
-        },
-        {
-          "repo": "tablet",
-          "path": "core/rivia_toggles.py",
-          "line": 171,
-          "symbol": "_p(\"l9.dream_live\", 9, \"9.4\", \"Dream saves memories and clears the day\", \"switch\", needs=[(\"l9.dream\", H)],",
-          "what": "l9.dream_live switch definition (default off)"
         },
         {
           "repo": "tablet",
@@ -5876,14 +5981,14 @@
       "id": "later.drift_weekly",
       "lane": "later",
       "title": {
-        "simple": "Weekly baseline drift check",
-        "builder": "Weekly baseline drift check",
+        "simple": "Weekly check for model or prompt changes",
+        "builder": "Weekly check for model or prompt changes",
         "developer": "rivia_drift_weekly.run_weekly"
       },
       "text": {
-        "simple": "Once a week on Sunday morning, if switched on, the tablet checks whether model or prompt updates might have shifted Rivia's usual resting baseline.",
-        "builder": "Drift is when a Gemini model update or prompt change shifts Rivia's usual resting baseline away from her measured reference runs. Running inside the 60-second sign-in loop on Sundays from 05:30 New York time (with catch-up if the tablet was off), this check only runs when both its environment flag and switch 2.8 are on. It fetches her app config files and Google's public changelog, compares them against stored reference runs without calling Gemini or touching her baseline, writes a report, and sends at most one notification if a fresh baseline rerun is needed.",
-        "developer": "Inside signin_check_loop [[1]], if rivia_drift_weekly.enabled() (RIVIA_DRIFT_WEEKLY == '1' [[2]]), toggles.runs('l2.8') (default False [[3]]), and weekly_due(now) [[4]] (RUN_DAY 6 Sunday [[5]] at RUN_AT 05:30 [[6]]) are all true, run_weekly [[7]] runs in a worker thread. It fetches Rivia's config files via fetch_config [[8]] and Google's public changelog via fetch_changelog [[9]], runs rivia_drift.watch [[10]] against ~/rivia/drift/history to check whether model or prompt updates invalidate her baseline reference runs, writes last_check.txt [[11]], and sends at most one notification for NOTIFY_KINDS [[12]]. It never calls Gemini or alters emotion.db's baseline layer."
+        "simple": "Once a week, the tablet checks whether a Gemini update or a change to her settings might make her answer differently than in her saved test runs. It never touches her mood.",
+        "builder": "Drift means a Gemini model update or a change to Rivia's prompts or settings could make her answer differently from her saved reference test runs; it never touches her mood. Running inside the 60-second sign-in loop on Sundays from 05:30 New York time (with catch-up if the tablet was off), this check runs only when both its environment flag and switch 2.8 are on, making no Gemini calls. It fetches her app config files and Google's public changelog, writes a report, and sends at most one notification per run—and only for new findings: when a Gemini change suggests a fresh reference rerun, when Rivia's prompt or the test prompt set changed, or once per failure streak if the check couldn't run.",
+        "developer": "Inside signin_check_loop [[1]], if rivia_drift_weekly.enabled() (RIVIA_DRIFT_WEEKLY == '1' [[2]]), toggles.runs('l2.8') (default False [[3]]), and weekly_due(now) [[4]] (RUN_DAY 6 Sunday [[5]] at RUN_AT 05:30 [[6]]) are all true, run_weekly [[7]] runs in a worker thread. It fetches Rivia's config files via fetch_config [[8]] and Google's public changelog via fetch_changelog [[9]], runs rivia_drift.watch [[10]] against saved reference test runs in ~/rivia/drift/history (the reference set in rivia_drift, not her emotion baseline layer), and writes last_check.txt [[11]]. notification [[12]] picks at most one notice for NOTIFY_KINDS [[13]] (rerun targets, system prompt change, or test-prompts change) sent only when the finding signature is new [[14]], or once per failure streak if the check failed [[15]]. It makes no Gemini calls and never touches her mood."
       },
       "timing": "Sundays at 05:30 NY (with catch-up)",
       "switches": [
@@ -5961,7 +6066,7 @@
           "path": "mind/rivia_drift.py",
           "line": 564,
           "symbol": "def watch(config_dir: Path, h: History, changelog: str | None, prompts_path: Path) -> list[dict]:",
-          "what": "compares config and changelog against baseline reference runs"
+          "what": "compares config and changelog against saved reference test runs"
         },
         {
           "repo": "tablet",
@@ -5973,9 +6078,30 @@
         {
           "repo": "tablet",
           "path": "mind/rivia_drift_weekly.py",
+          "line": 139,
+          "symbol": "def notification(findings: list[dict], targets: list[dict]) -> str | None:",
+          "what": "builds single notice for rerun targets, prompt, or test-prompt changes"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_drift_weekly.py",
           "line": 40,
           "symbol": "NOTIFY_KINDS = (\"engine\", \"changelog\", \"system\", \"prompts\")",
-          "what": "finding kinds that trigger a single notification"
+          "what": "finding kinds that can trigger a notification"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_drift_weekly.py",
+          "line": 184,
+          "symbol": "if is_new and msg:",
+          "what": "notifies only when findings signature is new"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_drift_weekly.py",
+          "line": 175,
+          "symbol": "if not state.get(\"failing\"):",
+          "what": "notifies once per failure streak when check fails"
         }
       ]
     },
@@ -6036,7 +6162,7 @@
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 1537,
+          "line": 1538,
           "symbol": "def cmd_backup(argv=None):",
           "what": "CLI entrypoint for backup"
         },
@@ -6070,7 +6196,7 @@
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 1406,
+          "line": 1407,
           "symbol": "def run_drive_backup(*, force=False, only=None, light=False):",
           "what": "executes incremental Drive backup"
         },
@@ -6084,112 +6210,112 @@
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 874,
+          "line": 875,
           "symbol": "def _backup_names():",
           "what": "discovers additional safe DBs"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 920,
+          "line": 921,
           "symbol": "def _snapshot(con, name):",
           "what": "SQLite online backup snapshot"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 833,
+          "line": 834,
           "symbol": "ARCHIVES = (",
           "what": "code, logs, app, and a separate archive of sign-in files"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 838,
+          "line": 839,
           "symbol": "EXTRA_FILES = (\"embed-model\", \"restore\")",
           "what": "extra restore files"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 1204,
+          "line": 1205,
           "symbol": "def bak_items():",
           "what": "finds unuploaded local .bak copies"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 840,
+          "line": 841,
           "symbol": "NOT_BACKED_UP = (",
           "what": "lists files and folders excluded from backup"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 854,
+          "line": 855,
           "symbol": "PRIVATE_DBS = (\"today\",)",
           "what": "never backs up today.db"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 855,
+          "line": 856,
           "symbol": "PRIVATE_DIRS = (\"dream_archive\",)",
           "what": "never backs up dream_archive"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 847,
+          "line": 848,
           "symbol": "today.db",
           "what": "excludes day log from backup"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 848,
+          "line": 849,
           "symbol": "dream_archive",
           "what": "excludes 3-night dream archive from backup"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 849,
+          "line": 850,
           "symbol": "backup-state.db",
           "what": "excludes backup-state.db from backup"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 843,
+          "line": 844,
           "symbol": "/rivia/backup",
           "what": "excludes local backup snapshot folder"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 841,
+          "line": 842,
           "symbol": "~/models",
           "what": "excludes local chat models folder"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 844,
+          "line": 845,
           "symbol": "g2audio",
           "what": "excludes local audio folder"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 824,
+          "line": 825,
           "symbol": "RETIRED_DBS = (",
           "what": "never backs up retired DBs; Drive copies stay untouched"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 863,
+          "line": 864,
           "symbol": "RETIRED_CODE = (\"rivia_sched\", \"rivia_planner\", \"rivia_places\", \"rivia_settings\", \"rivia_approvals\")",
           "what": "keeps retired modules out of Drive"
         }
@@ -7281,7 +7407,7 @@
       },
       "summary": {
         "simple": "Quiet jobs running every minute on the tablet and periodically on the phone.",
-        "builder": "Covers the phone's 10-minute ping (refreshing tools when tools_version changes) and 15-minute outbox flush, alongside the tablet's 60-second collector for health dials, trend mood, trust, skills, and code-noticed events.",
+        "builder": "Covers a quick check-in with the tablet every 10 minutes (refreshing her tools when her tool list changes) and retrying anything waiting to send every 15 minutes, alongside the tablet's 60-second collector for health dials, trend mood, trust, skills, and code-noticed events.",
         "developer": "Periodic sync across TabletPingClient, TabletToolsRefresher, OutboxFlushWorker, and rivia_body_collect.loop (body dials, progress/trend, trust/skills, appraisal.tick)."
       },
       "style": "normal",
