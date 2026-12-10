@@ -151,14 +151,14 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 2371,
+          "line": 2365,
           "symbol": "rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(ImageStore.MAX_PER_MESSAGE))",
           "what": "photo picker up to 4 images"
         },
         {
           "repo": "app",
           "path": "MainActivity.kt",
-          "line": 88,
+          "line": 89,
           "symbol": "private fun takeSharedImages(intent: Intent?) {",
           "what": "receives shared images or Show Rivia capture"
         }
@@ -182,7 +182,7 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4920,
+          "line": 4914,
           "symbol": "onClick = onListen,",
           "what": "listen button on finished reply"
         },
@@ -1591,35 +1591,35 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4139,
+          "line": 4133,
           "symbol": "private fun SphereDictationPanel(",
           "what": "dictation UI and recognizer host"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4211,
+          "line": 4205,
           "symbol": "val recognizer = SpeechRecognizer.createSpeechRecognizer(context)",
           "what": "Android speech recognizer instance"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4284,
+          "line": 4278,
           "symbol": "putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)",
           "what": "optional on-device recognition preference"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4236,
+          "line": 4230,
           "symbol": "(error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||",
           "what": "restarts dictation after silence"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 3956,
+          "line": 3950,
           "symbol": "onDone = { finalDictatedText ->",
           "what": "places dictated words into composerText"
         }
@@ -1964,7 +1964,7 @@
         {
           "repo": "app",
           "path": "MainActivity.kt",
-          "line": 131,
+          "line": 132,
           "symbol": "currentDestination = RiviaDestination.CHAT",
           "what": "opens chat when photo arrives"
         }
@@ -5156,14 +5156,14 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4793,
+          "line": 4787,
           "symbol": "internal fun AssistantMessageBubble(",
           "what": "renders Rivia reply bubble"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4809,
+          "line": 4803,
           "symbol": "val waitingForText = isStreaming && message.errorMessage.isNullOrBlank()",
           "what": "waits until stream finishes before reveal"
         },
@@ -5177,14 +5177,14 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4831,
+          "line": 4825,
           "symbol": "val ms = 900 + (message.content.length / 1000 * 150).coerceAtMost(600)",
           "what": "900-1500 ms reveal duration"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4900,
+          "line": 4894,
           "symbol": "if (!waitingForText && revealDone) Row(",
           "what": "shows listen and thumbs buttons after reveal"
         }
@@ -5288,7 +5288,7 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 3412,
+          "line": 3406,
           "symbol": "VoicePlaybackPanel(",
           "what": "hosts playback bar in typed chat"
         },
