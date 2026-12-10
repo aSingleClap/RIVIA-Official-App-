@@ -22,12 +22,14 @@ class PipelineMapTest {
     val LANES = listOf("you", "phone", "cloud", "tablet", "output", "later")
     val PATHS = listOf("typed", "dictation", "live", "photo", "voice_reply", "tool", "background", "overnight", "offline")
     val SIMPLE_BANNED = listOf(".kt", ".py", ".db", ".sh", ".json", "/phone/", "/rivia/", "/hub/", "()", "[[")
+    val SIMPLE_BANNED_WORDS = Regex("""\b(?:Flash|JPEG|ping|token|MCP|JSON|API|outbox)\b|Layer \d""")
+    val BUILDER_SENTENCE_END = Regex("""[.!?](?:\s+|$)""")
     val TABLET_FILES = setOf("rivia_server.py", "rivia_paths.py", "rivia.sh")
     val TABLET_FOLDERS = listOf("core/", "doors/", "body/", "mind/", "memory/")
     val PRIVACY_BANNED =
       listOf(
         OWNER_FIRST_NAME, "@gmail", "~/.rivia", ".rivia/", "admin_token", "app-token", "token.json", "tell-grok",
-        "trycloudflare", "cfargotunnel", ".ts.net", "tailscale", "aiza", "bearer ey", "mailbox",
+        "trycloudflare", "cfargotunnel", ".ts.net", "tailscale", "aiza", "bearer ey", "mailbox", "secrets",
         "fear", "scared", "afraid", "terrified",
       )
     val ALLOWED_HTTPS = listOf("generativelanguage.googleapis.com", "api.elevenlabs.io")
@@ -99,10 +101,21 @@ class PipelineMapTest {
       for (bad in SIMPLE_BANNED) {
         assertFalse("$where: simple contains \"$bad\"", l.simple.contains(bad))
       }
+      val badWord = SIMPLE_BANNED_WORDS.find(l.simple)
+      assertTrue("$where: simple contains jargon \"${badWord?.value}\"", badWord == null)
       assertFalse(
         "$where: developer has a raw file:line; use [[n]]",
         Regex("""\.(kt|py):\d""").containsMatchIn(l.developer),
       )
+    }
+  }
+
+  @Test
+  fun everyNodeBuilderHasTwoToFiveSentences() {
+    val m = map()
+    for (n in m.nodes) {
+      val count = BUILDER_SENTENCE_END.findAll(n.text.builder.trim()).count()
+      assertTrue("node ${n.id}: builder has $count sentences (expected 2..5)", count in 2..5)
     }
   }
 

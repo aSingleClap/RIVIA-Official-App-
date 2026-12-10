@@ -95,7 +95,7 @@
       },
       "text": {
         "simple": "You type a message in the box and tap send.",
-        "builder": "You enter text in the chat composer, either by keyboard or after dictation drops words into the box, and tap the send button.",
+        "builder": "You enter text in the chat composer, either by keyboard or after dictation drops words into the box. When you tap send, the phone starts both the reply and any background copies to the tablet.",
         "developer": "Composer text lives in ChatScreen state until the send button invokes onSendMessage with the trimmed text."
       },
       "timing": "when you tap send",
@@ -111,7 +111,7 @@
       },
       "text": {
         "simple": "You tap the microphone button in the chat bar to speak instead of typing.",
-        "builder": "You open the dictation panel from the chat bar so your spoken words turn into text in the message box before you decide to send.",
+        "builder": "You tap the microphone button in the chat bar to open the dictation panel. Your spoken words appear in the message box so you can review or edit them before deciding to send.",
         "developer": "Tapping the mic button opens SphereDictationPanel inside ChatScreen, letting you review or edit speech before sending."
       },
       "timing": "until you tap done",
@@ -127,7 +127,7 @@
       },
       "text": {
         "simple": "You open Live voice mode for a hands-free back-and-forth conversation.",
-        "builder": "You enter Live mode from chat so Rivia listens continuously, detects when you stop speaking, and answers aloud without tapping send.",
+        "builder": "You enter Live mode from chat for a hands-free back-and-forth voice conversation. Rivia listens continuously, detects when you stop speaking, and replies aloud without needing you to tap send.",
         "developer": "Opening Live mode starts LiveVoiceService and activates LiveSessionManager's hands-free listening loop."
       },
       "timing": "hands-free session",
@@ -143,7 +143,7 @@
       },
       "text": {
         "simple": "You pick up to four photos, share one from another app, or tap Show Rivia.",
-        "builder": "You attach images by choosing up to 4 photos in chat, sharing an image from another app into Rivia, or tapping the Show Rivia quick-settings tile to capture your screen.",
+        "builder": "You can attach up to 4 photos from the chat picker, share an image from another app, or tap the Show Rivia quick-settings tile to capture your screen. The images wait in the message bar until you send them.",
         "developer": "Images enter via ChatScreen PickMultipleVisualMedia [[1]], MainActivity.takeSharedImages for SEND/SEND_MULTIPLE [[2]], or ShowRiviaTileService."
       },
       "timing": "before sending",
@@ -174,7 +174,7 @@
       },
       "text": {
         "simple": "You tap the speaker button on a reply, or auto read-aloud starts after she answers.",
-        "builder": "You trigger read-aloud manually with the listen icon under a finished reply or enable automatic read-aloud in chat settings so typed replies play aloud right away.",
+        "builder": "You can tap the speaker icon under any finished reply to hear Rivia read it aloud. If automatic read-aloud is enabled in chat settings, typed replies start speaking as soon as they finish.",
         "developer": "AssistantMessageBubble onListen [[1]] routes through onListenMessage [[2]] to speakMarkdownMessage; typed replies also check settings.autoReadAloud [[3]]."
       },
       "timing": "on tap or right after typed reply",
@@ -206,13 +206,13 @@
       "id": "phone.send",
       "lane": "phone",
       "title": {
-        "simple": "Send button handler",
+        "simple": "You tap send",
         "builder": "Send button handler",
         "developer": "ChatScreen onSendMessage"
       },
       "text": {
         "simple": "The app grabs any attached photos and starts sending your message right away.",
-        "builder": "When you tap send in a normal Rivia chat, the app reads attached photos first, queues your words and photos for the tablet without waiting, and hands the message to the chat engine.",
+        "builder": "When you tap send in a Rivia chat, the app grabs any attached photos first so they stay paired with your message. It queues copies of your words and photos for the tablet without waiting, then starts saving the message and asking Gemini to reply.",
         "developer": "ChatScreen onSendMessage [[1]] (second copy at [[2]]) reads pendingImages [[3]], checks !isStreaming && !isActiveChatLab && layersLoadError == null [[4]], calls trustThumbs.sendWords [[5]], trustThumbs.sendPhotos [[6]], and viewModel.sendUserMessage [[7]]."
       },
       "timing": "instant; runs before the model call",
@@ -278,8 +278,8 @@
       },
       "text": {
         "simple": "The app packs a copy of your message so the tablet can read your tone and remember it.",
-        "builder": "For typed Rivia chats, the app creates a unique message ID, holds that ID for 30 seconds so the before-reply call can wait on it, and queues a copy for the tablet without slowing down your reply.",
-        "developer": "TrustThumbs.sendWords [[1]] returns early on blank text or when LayerSwitches.wordsCopyOn [[2]] is false (true if unknown, else tablet l6.words or l7 [[3]]). It generates a UUID, calls MoodLine.expectAfter [[4]] and MemoryLine.expectAfter [[5]] (held PENDING_MAX_MS 30000 ms [[6]]), adds chat_id only when LayerSwitches.memoryOnTablet [[7]] lists l9, builds JSON in TabletTrustClient.wordsBody [[8]] (text cut at 4000, reply_text at 1500 [[9]]), and enqueues KIND_WORDS in tabletOutbox [[10]]."
+        "builder": "For typed Rivia chats, the app makes a unique message ID and holds it in memory for 30 seconds so the before-reply call can wait for this exact message to be read. It then packs a copy (trimming your text to 4000 characters and her prior reply to 1500) and drops it in the outbox without slowing down your reply.",
+        "developer": "TrustThumbs.sendWords [[1]] returns early on blank text or when LayerSwitches.wordsCopyOn [[2]] is false (true if unknown, else tablet l6.words or l7 [[3]]). It generates a UUID, calls MoodLine.expectAfter [[4]] and MemoryLine.expectAfter [[5]] (held PENDING_MAX_MS 30000 ms [[6]]), adds chat_id only when LayerSwitches.memoryOnTablet [[7]] lists l9, builds JSON in TabletTrustClient.wordsBody [[8]] (text cut at 4000 [[9]], reply_text at 1500 [[10]]), and enqueues KIND_WORDS in tabletOutbox [[11]]."
       },
       "timing": "instant; doesn't hold up the reply",
       "switches": [
@@ -355,6 +355,13 @@
         {
           "repo": "app",
           "path": "network/TabletTrustClient.kt",
+          "line": 246,
+          "symbol": "JSONObject().put(\"message_id\", messageId.take(80)).put(\"text\", text.take(4000)).also { b ->",
+          "what": "truncates user text to 4000 chars"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletTrustClient.kt",
           "line": 247,
           "symbol": "if (!replyText.isNullOrBlank()) b.put(\"reply_text\", replyText.take(1500))",
           "what": "truncates prior reply to 1500 chars"
@@ -372,14 +379,14 @@
       "id": "phone.outbox",
       "lane": "phone",
       "title": {
-        "simple": "Phone outbox queue",
+        "simple": "Waiting queue on the phone",
         "builder": "Phone outbox queue",
         "developer": "TabletOutbox.enqueue & flushLocked"
       },
       "text": {
         "simple": "The copy waits in a small local queue until it reaches the tablet safely.",
         "builder": "The outbox saves copies in a phone database table capped at 500 items and starts sending right away. If the tablet is offline or busy, items stay queued with growing retry delays for up to 3 days.",
-        "developer": "TabletOutbox.enqueue [[1]] caps the Room table at MAX_ITEMS 500 [[2]] (dropping oldest images first), inserts the row, and calls flushInBackground [[3]]. flushLocked [[4]] prunes rows older than MAX_AGE_MS 3 days [[5]], sends oldest due rows via sendWordsJson [[6]], sendReplyJson [[7]], or postImageWithResult [[8]], deletes on 2xx or non-retryable 4xx, stops on 401 with stoppedBy http_401 [[9]], and retries 408, 429, 5xx, or network errors with BACKOFF_MS (30 s, 1, 2, 5, 15 min) [[10]]."
+        "developer": "TabletOutbox.enqueue [[1]] caps the Room table at MAX_ITEMS 500 [[2]] (dropping oldest images first), inserts the row, and calls flushInBackground [[3]]. flushLocked [[4]] prunes rows older than MAX_AGE_MS 3 days [[5]], sends oldest due rows via sendWordsJson [[6]], sendReplyJson [[7]], or postImageWithResult [[8]], deletes on 2xx or non-retryable 4xx, stops on 401 with stoppedBy http_401 [[9]], and retries 408, 429, 5xx, or network errors with BACKOFF_MS (30 s [[10]], 1 min [[11]], 2 min [[12]], 5 min [[13]], 15 min [[14]])."
       },
       "timing": "background; 30 s to 15 min backoff, 3-day max age",
       "routes": [
@@ -393,7 +400,7 @@
       "fallback": {
         "simple": "If the tablet is away or signs you out, the item stays safely in the queue.",
         "builder": "On 401, blank credentials, or network trouble, the flush stops and keeps the queued item for a later retry without disturbing your reply.",
-        "developer": "Missing token returns stoppedBy signed_out [[11]], invalid URL returns stoppedBy invalid_url [[12]], and 401 returns stoppedBy http_401 [[9]] without triggering sign-out."
+        "developer": "Missing token returns stoppedBy signed_out [[15]], invalid URL returns stoppedBy invalid_url [[16]], and 401 returns stoppedBy http_401 [[9]] without triggering sign-out."
       },
       "refs": [
         {
@@ -462,9 +469,37 @@
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 127,
-          "symbol": "val BACKOFF_MS: LongArray =",
-          "what": "backoff schedule 30 s to 15 min"
+          "line": 129,
+          "symbol": "30_000L, // 30 s",
+          "what": "first retry backoff: 30 s"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletOutbox.kt",
+          "line": 130,
+          "symbol": "60_000L, // 1 min",
+          "what": "second retry backoff: 1 min"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletOutbox.kt",
+          "line": 131,
+          "symbol": "120_000L, // 2 min",
+          "what": "third retry backoff: 2 min"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletOutbox.kt",
+          "line": 132,
+          "symbol": "300_000L, // 5 min",
+          "what": "fourth retry backoff: 5 min"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletOutbox.kt",
+          "line": 133,
+          "symbol": "900_000L, // 15 min",
+          "what": "max retry backoff: 15 min"
         },
         {
           "repo": "app",
@@ -492,7 +527,7 @@
       },
       "text": {
         "simple": "The app saves your message in your phone's chat history before asking Rivia to answer.",
-        "builder": "Under a per-chat lock so turns never overlap, the app verifies the Rivia layers loaded, saves your message row and any attached photo paths in the phone database, and launches the reply turn.",
+        "builder": "The app takes a per-chat lock so two replies can never overlap in the same conversation. It verifies Rivia's configuration layers loaded safely, saves your message and any attached photo paths in the phone database, and launches the reply turn.",
         "developer": "RiviaViewModel.sendUserMessage [[1]] ignores empty input or active streaming [[2]], fails closed when !willBeLab && _layersLoadError.value != null [[3]], acquires getChatTurnMutex [[4]], inserts the user MessageEntity with ImageStore.join paths [[5]], and calls executeAssistantTurn with channel = RiviaChannel.TYPED_CHAT [[6]]."
       },
       "timing": "a few milliseconds",
@@ -548,13 +583,13 @@
       "id": "phone.turn",
       "lane": "phone",
       "title": {
-        "simple": "Start Rivia's reply turn",
+        "simple": "Start Rivia's reply",
         "builder": "Start Rivia's reply turn",
         "developer": "RiviaViewModel.executeAssistantTurn"
       },
       "text": {
         "simple": "The app opens a blank reply bubble and kicks off prep work for her answer.",
-        "builder": "At the start of a Rivia turn, the app starts the before-reply tablet fetch in parallel, picks the live model profile, creates a streaming reply row, and checks that her tablet tools are loaded.",
+        "builder": "At the start of a Rivia turn, the app kicks off the before-reply tablet call in parallel so it doesn't waste time waiting serially. While that runs, it picks the live model profile, creates a blank streaming message row, checks that her tablet tools are ready, and then waits for the mood and memory block.",
         "developer": "executeAssistantTurn [[1]] fails closed if layers didn't load [[2]], launches turnContextFetcher.fetchForTurn asynchronously [[3]], resolves the model from engine.profiles or gemini-3.8-flash fallback [[4]], inserts a streaming assistant MessageEntity [[5]], reads the Gemini key, ensures tablet tools via ensureTabletToolsLoaded [[6]], awaits turnContextDeferred [[7]], and saves MoodLine.temperament on the message [[8]]."
       },
       "timing": "runs prep in parallel while awaiting before-reply",
@@ -837,9 +872,9 @@
         "developer": "TabletMoodLineClient & MemoryLine"
       },
       "text": {
-        "simple": "If the phone hasn't heard a recent ping, it falls back to two separate quick calls.",
+        "simple": "If the phone hasn't checked in with the tablet recently, it makes two separate quick calls instead.",
         "builder": "When no ping is available or the tablet doesn't advertise the combined before-reply route, the phone runs the older mood-line and memory-context calls in parallel. When the tablet is offline, both fail quietly too.",
-        "developer": "When TurnContextFetcher.shouldUseCombined [[1]] is false, fetchForTurn runs two parallel async calls [[2]]: TabletMoodLineClient.getLine [[3]] (GET /phone/v1/emotion/line [[4]], 1500 ms or 5000 ms with ?after=) and MemoryLine.forTurn [[5]] (GET /phone/v1/memory/context [[6]], WAIT_MS 5000 ms [[7]])."
+        "developer": "When TurnContextFetcher.shouldUseCombined [[1]] is false, fetchForTurn runs two parallel async calls [[2]]: TabletMoodLineClient.getLine [[3]] (GET /phone/v1/emotion/line [[4]], WAIT_MS 1500 ms [[5]] or AFTER_WAIT_MS 5000 ms [[6]] with ?after=) and MemoryLine.forTurn [[7]] (GET /phone/v1/memory/context [[8]], WAIT_MS 5000 ms [[9]])."
       },
       "timing": "up to 1.5 s or 5 s",
       "routes": [
@@ -849,7 +884,7 @@
       "fallback": {
         "simple": "When the tablet is offline, both calls fail silently and she still answers.",
         "builder": "Both legacy clients catch network and HTTP errors without throwing, returning empty context so your reply goes out with persona, style, and hard rules.",
-        "developer": "getLine [[3]] and forTurn [[5]] swallow IO/HTTP failures and return empty strings."
+        "developer": "getLine [[3]] and forTurn [[7]] swallow IO/HTTP failures and return empty strings."
       },
       "refs": [
         {
@@ -879,6 +914,20 @@
           "line": 64,
           "symbol": "const val EMOTION_LINE = \"/phone/v1/emotion/line\"",
           "what": "legacy emotion line route"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletMoodLineClient.kt",
+          "line": 62,
+          "symbol": "const val WAIT_MS = 1500L",
+          "what": "1500 ms legacy mood timeout"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletMoodLineClient.kt",
+          "line": 65,
+          "symbol": "const val AFTER_WAIT_MS = 5000L",
+          "what": "5000 ms legacy mood timeout with after id"
         },
         {
           "repo": "app",
@@ -912,9 +961,9 @@
         "developer": "MoodLine.applyFetch & BeforeReplyResult"
       },
       "text": {
-        "simple": "The app wraps Rivia's mood, style, caution, permissions, and memories into clean instructions.",
-        "builder": "Before handing the tablet's answer to Rivia, the phone checks each piece for length and filters out banned words. It frames her mood on a 1-to-4 scale, appends how she should sound, any caution, what she may do alone, and attaches the memory block.",
-        "developer": "MoodLine.applyFetch [[1]] validates the line via clean [[2]] (120 chars max, drops banned words) and frames it in frame [[3]] ('Your mood right now: ... (1 is faint, 4 is strong)'), cleans style via cleanStyle [[4]] (STYLE_MAX 300 [[5]]), captures temperament for the orb [[6]], appends caution and permissions in withExtras [[7]], and joins moodPart and memoryPart with a blank line in BeforeReplyResult.combined [[8]]. MemoryLine.parseJson [[9]] caps memory text at TEXT_MAX 4000 [[10]] and drops lines with banned words."
+        "simple": "The app wraps Rivia's mood, style, caution, permissions, and memories into clean notes. She can feel her mood, but nothing Gemini does can change it.",
+        "builder": "Before handing the tablet's answer to Rivia, the phone checks each piece for length and drops any lines with words from the banned list. It frames her mood on a 1-to-4 scale, adds how she should sound, any caution, what she may do alone, and attaches the memory block. Gemini only reads this framed mood line; no tool or route lets Gemini change her mood.",
+        "developer": "MoodLine.applyFetch [[1]] validates the line via clean [[2]] (max length 120 [[3]], drops banned words) and frames it in frame [[4]] ('Your mood right now: ... (1 is faint, 4 is strong)' [[5]]), cleans style via cleanStyle [[6]] (STYLE_MAX 300 [[7]]), captures temperament for the orb [[8]], appends caution and permissions in withExtras [[9]], and joins moodPart and memoryPart with a blank line in BeforeReplyResult.combined [[10]]. MemoryLine.parseJson [[11]] caps memory text at TEXT_MAX 4000 [[12]] and drops lines with banned words. This is read-only context: Gemini reads her mood as text here and has no path to alter emotion.db (enforced by rivia_emotion WRITERS)."
       },
       "timing": "instant",
       "refs": [
@@ -930,7 +979,14 @@
           "path": "network/TabletMoodLineClient.kt",
           "line": 256,
           "symbol": "fun clean(raw: String): String? {",
-          "what": "enforces 120-char single-line mood limit and banned list"
+          "what": "enforces single-line mood limit and banned list"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletMoodLineClient.kt",
+          "line": 258,
+          "symbol": "if (oneLine.isEmpty() || oneLine.length > 120) return null",
+          "what": "120-character mood line cap"
         },
         {
           "repo": "app",
@@ -942,9 +998,16 @@
         {
           "repo": "app",
           "path": "network/TabletMoodLineClient.kt",
+          "line": 218,
+          "symbol": "return \"Your mood right now: $words (1 is faint, 4 is strong). Let it color how you speak, never what you do.\"",
+          "what": "exact 1-to-4 mood framing"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletMoodLineClient.kt",
           "line": 227,
           "symbol": "fun cleanStyle(raw: String): String? {",
-          "what": "enforces 300-char style limit and banned list"
+          "what": "enforces style limit and banned list"
         },
         {
           "repo": "app",
@@ -1093,9 +1156,9 @@
         "developer": "RiviaViewModel tool loop"
       },
       "text": {
-        "simple": "When Rivia asks for a tablet tool, the app runs it and hands the result back to Gemini.",
-        "builder": "If Gemini stops and asks to call one or more tools, the app runs them in order, packs the JSON results as a function result, and sends a follow-up request to Gemini. At most 3 tool rounds can run per reply.",
-        "developer": "RiviaViewModel loops while continueFnLoop && fnCallRound <= 3 [[1]]. When Gemini emits requires_action with functionCalls and fnCallRound < 3 [[2]], each tool runs through TabletToolBudget.callWithBudget [[3]], results are packed via geminiClient.buildFunctionResultInput [[4]], saved in currentOverrideInputSteps, and fnCallRound increments [[5]] for up to 4 Gemini requests total. Exhausting rounds with blank text triggers the No reply error [[6]]."
+        "simple": "When Rivia asks for a tablet tool, the app runs it and hands the answer back to Gemini. Nothing Gemini asks for here can change her mood.",
+        "builder": "If Gemini pauses and asks to call one or more tools, the app runs them in order, packs the answers as tool results, and sends a follow-up request to Gemini. At most 3 tool rounds can run per reply so a loop can never spin forever. Gemini can read her mood from her instructions, but no tool in this loop can ever change her mood.",
+        "developer": "RiviaViewModel loops while continueFnLoop && fnCallRound <= 3 [[1]]. When Gemini emits requires_action with functionCalls and fnCallRound < 3 [[2]], each tool runs through TabletToolBudget.callWithBudget [[3]], results are packed via geminiClient.buildFunctionResultInput [[4]], saved in currentOverrideInputSteps, and fnCallRound increments [[5]]. Exhausting rounds with blank text triggers the No reply error [[6]]. Tools run on Rivia's door only, where Gemini can read mood context but cannot change her mood."
       },
       "timing": "up to 3 tool rounds (max 4 Gemini requests)",
       "refs": [
@@ -1154,13 +1217,13 @@
       "text": {
         "simple": "The phone gives each tool a strict time limit so a slow tablet cannot hang the reply.",
         "builder": "Using the per-tool budgets advertised by the tablet's ping (or 30 seconds by default), the phone wraps each tool call in a timeout. The phone enforces this cap; the tablet only advertises the numbers.",
-        "developer": "TabletToolBudget.callWithBudget [[1]] reads ping.toolBudgets[toolName] or DEFAULT_BUDGET_S 30 s [[2]] and wraps the call in withTimeoutOrNull [[3]]. On timeout it returns timeoutResultJson [[4]] (code 'timeout'); other failures return code 'tablet_unreachable' [[5]] so Gemini can explain what didn't answer."
+        "developer": "TabletToolBudget.callWithBudget [[1]] reads ping.toolBudgets[toolName] or DEFAULT_BUDGET_S [[2]] (DEFAULT_TOOL_BUDGET_S 30 s [[3]]) and wraps the call in withTimeoutOrNull [[4]]. On timeout it returns timeoutResultJson [[5]] (code 'timeout'); other failures return code 'tablet_unreachable' [[6]] so Gemini can explain what didn't answer."
       },
       "timing": "per-tool ping budget, or 30 s default",
       "fallback": {
         "simple": "If a tool times out, Gemini receives a clear timeout note and tells you.",
         "builder": "When a tool runs past its budget or fails, the phone passes a structured error JSON back to Gemini so Rivia can answer honestly instead of stalling.",
-        "developer": "Timeout yields timeoutResultJson [[4]]; other failures yield tablet_unreachable [[5]] inside callWithBudget [[1]]."
+        "developer": "Timeout yields timeoutResultJson [[5]]; other failures yield tablet_unreachable [[6]] inside callWithBudget [[1]]."
       },
       "refs": [
         {
@@ -1175,6 +1238,13 @@
           "path": "network/TabletToolBudget.kt",
           "line": 28,
           "symbol": "const val DEFAULT_BUDGET_S = TabletPingClient.DEFAULT_TOOL_BUDGET_S",
+          "what": "default per-tool budget alias"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletPingClient.kt",
+          "line": 53,
+          "symbol": "const val DEFAULT_TOOL_BUDGET_S = 30",
           "what": "30 s default per-tool budget"
         },
         {
@@ -1209,9 +1279,9 @@
         "developer": "TabletMcpClient.callTool"
       },
       "text": {
-        "simple": "The app sends Rivia's tool request to the tablet and waits for its structured answer.",
-        "builder": "The phone sends a JSON-RPC tools/call request to Rivia's tablet MCP endpoint using the app bearer token, retrying once on a transient error, and signs out if the tablet replies with 401.",
-        "developer": "TabletMcpClient.callTool [[1]] POSTs JSON-RPC method tools/call [[2]] to /rivia/v1/mcp via postJsonRpcWithRetry [[3]] (10 s connect [[4]], 30 s read [[5]], 2 attempts). RiviaViewModel logs the outcome and calls handleTabletHttp401IfNeeded [[6]] if errorCode is http_401."
+        "simple": "The app sends Rivia's tool request to the tablet and waits for its answer. No tool call here can change her mood.",
+        "builder": "The phone sends a tool request to Rivia's tablet door using your app sign-in pass, retrying once if the connection hiccups, and signs you out if the tablet rejects the pass with 401. Every call goes to Rivia's tool door only, never to phone routes, so Gemini can read her mood but never change it.",
+        "developer": "TabletMcpClient.callTool [[1]] POSTs JSON-RPC method tools/call [[2]] to /rivia/v1/mcp via postJsonRpcWithRetry [[3]] (10 s connect [[4]], 30 s read [[5]], retrying once on transient failure). RiviaViewModel logs the outcome and calls handleTabletHttp401IfNeeded [[6]] if errorCode is http_401. Because this calls only /rivia/v1/mcp (door 'app'), Gemini can never write to emotion.db."
       },
       "timing": "10 s connect, 30 s read (bounded by tool budget)",
       "routes": [
@@ -1346,12 +1416,12 @@
       "id": "phone.usage",
       "lane": "phone",
       "title": {
-        "simple": "Send token counts",
+        "simple": "Send usage counts",
         "builder": "Send token counts",
         "developer": "PhoneUsageReporter.sendPending"
       },
       "text": {
-        "simple": "The app reports how many tokens each AI reply used, without sending any message words.",
+        "simple": "The app sends how much AI work each reply used, without sending any of your words.",
         "builder": "After each reply and on app startup, the phone sends batches of up to 200 token records directly to the tablet, counting output and thought tokens together and skipping empty calls. It sends numbers only, not through the outbox.",
         "developer": "RiviaViewModel.logRequest [[1]] launches PhoneUsageReporter.sendPending [[2]] (also run at init [[3]]). It sends up to MAX_BATCHES 5 [[4]] batches of BATCH_LIMIT 200 [[5]], skipping zero-token rows [[6]], tagging kind as rivia/lab plus _text/_voice [[7]], POSTing to TabletDoors.Turn.USAGE [[8]] (/phone/v1/turn/usage [[9]]), and advancing last_sent_ts only on HTTP 200 [[10]]."
       },
@@ -1449,8 +1519,8 @@
         "developer": "SphereDictationPanel"
       },
       "text": {
-        "simple": "Android turns your voice into words and drops them into the message box.",
-        "builder": "The dictation panel runs Android's speech recognizer with your chosen language and optional offline mode, restarts automatically on brief silence, and places the finished words into the composer box without sending.",
+        "simple": "Your phone turns your voice into words and drops them into the message box.",
+        "builder": "The dictation panel uses your phone's speech recognizer with your chosen language and optional offline mode. It automatically restarts after brief silence and drops the finished words into the message box without sending them yet.",
         "developer": "SphereDictationPanel [[1]] creates Android SpeechRecognizer [[2]], sets EXTRA_LANGUAGE and optional EXTRA_PREFER_OFFLINE [[3]], restarts on ERROR_NO_MATCH or ERROR_SPEECH_TIMEOUT [[4]], and writes final text into composerText in onDone [[5]]."
       },
       "timing": "live partials; lands in composer on Done",
@@ -1502,7 +1572,7 @@
       },
       "text": {
         "simple": "A background voice service listens for your speech and detects when you finish talking.",
-        "builder": "Live mode runs a foreground microphone and media service while listening with Android speech recognition, Silero voice activity detection to spot end of speech, and an on-device acoustic emotion model guarded by a 300-millisecond barrier.",
+        "builder": "Live mode keeps a foreground microphone and media service running so you can talk hands-free even with the screen dimmed. It pairs speech recognition with Silero voice activity detection to spot when you stop talking, plus an on-device acoustic emotion model capped at a 300-millisecond wait so replies stay snappy.",
         "developer": "LiveVoiceService [[1]] starts LiveSessionManager.onServiceStarted [[2]]. startListening [[3]] pairs SpeechRecognizer with MicSharingRecorder.startCaptureForLiveTurn [[4]] using SileroVadManager [[5]], a 3000 ms PIPE_CLOSE_FALLBACK_TIMEOUT_MS [[6]], and EmotionModelManager [[7]] capped at EMOTION_BARRIER_TIMEOUT_MS 300 ms [[8]] before processUserSpokenTurn [[9]]."
       },
       "timing": "300 ms emotion barrier, 3 s transcript fallback",
@@ -1587,7 +1657,7 @@
       },
       "text": {
         "simple": "The app saves your spoken turn locally and starts Rivia's Live voice reply.",
-        "builder": "Before calling Gemini, the app saves your spoken message with a voice duration label, logs local dispatch telemetry in the phone database, and enters the shared turn runner in Live voice mode with no words copy.",
+        "builder": "Before calling Gemini, the app saves your spoken message with a voice duration label and logs local dispatch timing in the phone database. It then enters the shared turn runner in Live voice mode without queuing a words copy to the tablet.",
         "developer": "LiveSessionManager wires into RiviaViewModel.executeLiveVoiceTurnInChat [[1]], which inserts the voice MessageEntity [[2]], writes a local TurnDispatchLogEntity payload [[3]] (acoustic and dispatch data stay on phone), and calls executeAssistantTurn with channel = RiviaChannel.LIVE_VOICE [[4]] (voice style and H7 cap)."
       },
       "timing": "a few milliseconds",
@@ -1636,7 +1706,7 @@
       },
       "text": {
         "simple": "As Rivia's answer streams in, each finished sentence is sent straight to voice synthesis.",
-        "builder": "Rather than waiting for the entire reply to finish, the phone splits incoming text deltas at sentence boundaries, respects any spoken sentence limit, updates the Live caption, and pushes each complete sentence onto the audio channel.",
+        "builder": "Rather than waiting for Gemini to finish the whole reply, the phone watches incoming text deltas and splits them at sentence boundaries. It enforces any spoken sentence limit, updates the Live caption, and pushes each finished sentence straight to the audio queue so Rivia starts speaking quickly.",
         "developer": "LiveSessionManager.processUserSpokenTurn starts player.startLiveTurnStream [[1]]. Inside onReplyDelta [[2]], TextAudioTagProcessor.splitIntoSentences [[3]] extracts completed sentences and calls player.enqueueLiveSentence [[4]], stopping at h7Limit if active [[5]], while onTurnComplete flushes the final sentence [[6]]."
       },
       "timing": "real-time per completed sentence",
@@ -1695,8 +1765,8 @@
       },
       "text": {
         "simple": "Tapping the Show Rivia quick tile takes a screenshot and opens chat with it attached.",
-        "builder": "The quick-settings tile launches a transparent capture activity that asks Android for screen projection permission, waits briefly for the prompt to fade, grabs a frame, saves it to app storage, and brings Rivia chat to the front.",
-        "developer": "ShowRiviaTileService.onClick [[1]] launches ScreenCaptureActivity [[2]], which requests MediaProjection [[3]], starts ScreenCaptureService (3 s ready timeout [[4]]), waits 500 ms [[5]], retries frame grab every 100 ms [[6]], saves via ImageStore.save [[7]], and sends ACTION_SHOW_RIVIA [[8]] to MainActivity."
+        "builder": "Tapping the Show Rivia quick-settings tile opens a transparent capture screen that asks Android for screen projection permission. Once granted, it waits half a second for the prompt to fade, grabs a frame, saves it to app storage, and brings Rivia chat to the front.",
+        "developer": "ShowRiviaTileService.onClick [[1]] launches ScreenCaptureActivity [[2]], which requests MediaProjection [[3]], starts ScreenCaptureService (withTimeoutOrNull 3000 ms [[4]]), waits 500 ms [[5]], retries frame grab every 100 ms [[6]], saves via ImageStore.save [[7]], and sends ACTION_SHOW_RIVIA [[8]] to MainActivity."
       },
       "timing": "about 0.6 s after capture consent",
       "stores": [
@@ -1771,7 +1841,7 @@
       },
       "text": {
         "simple": "Photos are copied into app storage, resized to fit cleanly, and held ready in the message bar.",
-        "builder": "Selected or shared images are copied immediately into private app storage so permissions from other apps never expire, scaled down to at most 1600 pixels on the longest side at 85% JPEG quality, and capped at 4 per message.",
+        "builder": "Picked or shared photos are copied right away into private app storage so another app's temporary permission can never expire. Each image is scaled down to at most 1600 pixels on its longest side at 85% quality, capped at 4 per message, and held in the chat bar.",
         "developer": "RiviaViewModel.addPendingImages [[1]] imports URIs through ImageStore.import [[2]], while addPendingImagePath [[3]] accepts Show Rivia files passing ImageStore.isOurs [[4]]. ImageStore scales to MAX_SIDE 1600 px [[5]] at JPEG_QUALITY 85 [[6]] (MAX_PER_MESSAGE 4 [[7]]), and MainActivity pulls the user back to CHAT when pendingImages is non-empty [[8]]."
       },
       "timing": "tens of milliseconds per photo",
@@ -1898,7 +1968,7 @@
       },
       "text": {
         "simple": "The app strips formatting and splits Rivia's reply into sentences to turn into speech.",
-        "builder": "When read-aloud starts, the app checks for an ElevenLabs key and chosen voice, strips markdown while keeping audio tags if the chosen model supports them, splits the reply into sentences, and initializes the playback timeline.",
+        "builder": "When read-aloud starts, the app verifies your ElevenLabs key and chosen voice are set before calling the network. It strips markdown while keeping audio tags if the model supports them, splits the reply into sentences, and initializes the playback timeline so you can scrub right away.",
         "developer": "AudioPlayerManager.speakMarkdownMessage [[1]] calls speakMarkdownMessageInternalOnMain [[2]], checks ElevenLabs key and voiceId [[3]], selects voicePrefs.readAloudModelId (default eleven_v4) or liveModelId [[4]], runs TextAudioTagProcessor.toSpeakableText [[5]] and splitIntoSentences [[6]], builds PlaybackTimeline [[7]], and streams each sentence via streamSentenceToFile [[8]]."
       },
       "timing": "starts streaming first sentence right away",
@@ -1965,14 +2035,14 @@
       "id": "phone.ping",
       "lane": "phone",
       "title": {
-        "simple": "Ping tablet status",
+        "simple": "Check in with the tablet",
         "builder": "Ping tablet status",
         "developer": "TabletPingClient.pingWithStatus"
       },
       "text": {
         "simple": "The app checks in with the tablet now and then to see if it is awake and what changed.",
-        "builder": "On startup, after the outbox recovers from a failure, and every 10 minutes while chat stays open, the phone pings the tablet with a 5-second timeout to learn its routes, tool version, per-tool budgets, and start time.",
-        "developer": "RiviaViewModel.pingTablet [[1]] calls TabletPingClient.pingWithStatus [[2]] (GET /phone/v1/ping, 5 s timeouts [[3]]) at init [[4]], on outbox recoveryEvents [[5]], and every CHAT_PING_INTERVAL_MS 10 min in ChatScreen [[6]]. Success sets _tabletPing and refetches tools if tools_version changed [[7]]; Unauthorized signs out [[8]]."
+        "builder": "The phone checks in with the tablet on startup, right after the outbox recovers from an error, and every 10 minutes while chat stays open, waiting at most 5 seconds. Each check-in reports which tablet routes are installed, whether her tool list changed, per-tool time budgets, and when the server started.",
+        "developer": "RiviaViewModel.pingTablet [[1]] calls TabletPingClient.pingWithStatus [[2]] (GET /phone/v1/ping, 5 s timeouts [[3]]) at init [[4]], on outbox recoveryEvents [[5]], and every CHAT_PING_INTERVAL_MS 10 min [[6]] in ChatScreen [[7]]. Success sets _tabletPing and refetches tools if tools_version changed [[8]]; Unauthorized signs out [[9]]."
       },
       "timing": "on startup, on recovery, and every 10 min in chat (5 s timeout)",
       "routes": [
@@ -1981,7 +2051,7 @@
       "fallback": {
         "simple": "If the tablet doesn't answer, the app clears the connection status and falls back gently.",
         "builder": "When unreachable, the ping state becomes null so the before-reply call falls back to the two older routes and tools use the 30-second default budget. A 401 signs you out.",
-        "developer": "Unreachable sets _tabletPing = null [[1]]; Unauthorized triggers handleTabletHttp401IfNeeded [[8]]."
+        "developer": "Unreachable sets _tabletPing = null [[1]]; Unauthorized triggers handleTabletHttp401IfNeeded [[9]]."
       },
       "refs": [
         {
@@ -2021,6 +2091,13 @@
         },
         {
           "repo": "app",
+          "path": "network/TabletToolBudget.kt",
+          "line": 31,
+          "symbol": "const val CHAT_PING_INTERVAL_MS = 10L * 60L * 1000L",
+          "what": "10-minute chat ping interval"
+        },
+        {
+          "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
           "line": 312,
           "symbol": "kotlinx.coroutines.delay(com.example.network.TabletToolBudget.CHAT_PING_INTERVAL_MS)",
@@ -2052,8 +2129,8 @@
       },
       "text": {
         "simple": "Whenever the phone gets back online or opens, it retries sending any waiting copies.",
-        "builder": "The outbox flushes automatically on four triggers: right after an item is queued, on app startup, when Android reports network availability, and every 15 minutes via WorkManager, respecting retry backoff and the 3-day, 500-item caps.",
-        "developer": "TabletOutbox flushes on enqueue [[1]], ViewModel init [[2]], ConnectivityManager.onAvailable [[3]], and periodic WorkManager job rivia_outbox_flush every 15 min (OutboxFlushWorker.schedule [[4]], UNIQUE_WORK_NAME [[5]], KEEP policy [[6]]). When a previously failing send succeeds, recoveryEvents triggers a fresh ping."
+        "builder": "The outbox retries waiting copies on four triggers: right after an item is queued, on app startup, when the phone regains network, and every 15 minutes in the background. It obeys retry backoff delays and the 3-day, 500-item caps, and triggers a fresh check-in once a failing queue recovers.",
+        "developer": "TabletOutbox flushes on enqueue [[1]], ViewModel init [[2]], ConnectivityManager.onAvailable [[3]], and periodic WorkManager job rivia_outbox_flush every 15 min [[4]] (OutboxFlushWorker.schedule [[5]], UNIQUE_WORK_NAME [[6]], KEEP policy [[7]]). When a previously failing send succeeds, recoveryEvents triggers a fresh ping."
       },
       "timing": "on enqueue, startup, network return, and every 15 min",
       "stores": [
@@ -2084,9 +2161,16 @@
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
+          "line": 417,
+          "symbol": "PeriodicWorkRequestBuilder<OutboxFlushWorker>(15, TimeUnit.MINUTES)",
+          "what": "15-minute WorkManager interval"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletOutbox.kt",
           "line": 410,
           "symbol": "fun schedule(context: Context) {",
-          "what": "trigger 4: 15-min WorkManager flush"
+          "what": "trigger 4: schedules periodic flush"
         },
         {
           "repo": "app",
@@ -2301,8 +2385,8 @@
       },
       "text": {
         "simple": "ElevenLabs turns each sentence into an audio clip, falling back to a backup voice model if needed.",
-        "builder": "For every sentence, the app calls ElevenLabs' streaming text-to-speech API (typically eleven_v4 for typed replies or eleven_v4_turbo for Live) and saves an MP3 clip in cache. If the primary model rejects the request, it automatically falls back to eleven_flash_v2_5.",
-        "developer": "ElevenLabsClient.executeTtsStreamRequest [[1]] POSTs to https://api.elevenlabs.io/v1/text-to-speech/{voiceId}/stream [[2]] (BASE_URL [[3]]) with xi-api-key, previous_text continuity, and 25 s connect / 60 s read timeouts [[4]]. On failure in streamSentenceToFile [[5]], it retries with FALLBACK_MODEL_ID eleven_flash_v2_5 [[6]] (stripping audio tags) and emits a notice [[7]]."
+        "builder": "For every sentence, the app calls ElevenLabs' streaming voice service (using the main voice model for typed replies or the faster Live voice model for Live) and caches an audio clip. If the first attempt fails for any reason, it automatically strips audio tags and retries once with the backup Flash voice model.",
+        "developer": "ElevenLabsClient.executeTtsStreamRequest [[1]] POSTs to https://api.elevenlabs.io/v1/text-to-speech/{voiceId}/stream [[2]] (BASE_URL [[3]]) with xi-api-key, previous_text continuity, 25 s connect [[4]], and 60 s read [[5]] timeouts. In streamSentenceToFile, any failed first try (not only a rejected model) when modelId != FALLBACK_MODEL_ID [[6]] retries with FALLBACK_MODEL_ID eleven_flash_v2_5 [[7]] (stripping audio tags) and emits a notice [[8]]."
       },
       "timing": "25 s connect, 60 s read per sentence",
       "routes": [
@@ -2312,9 +2396,9 @@
         "temporary MP3 files in app cacheDir"
       ],
       "fallback": {
-        "simple": "If the main voice model rejects a line, it retries with a faster backup model.",
-        "builder": "When the primary model fails, ElevenLabsClient automatically strips audio tags and retries with eleven_flash_v2_5; if both fail, Live or read-aloud reports the error.",
-        "developer": "streamSentenceToFile [[5]] falls back to FALLBACK_MODEL_ID [[6]] with a notice [[7]], returning Result.failure if the fallback also fails."
+        "simple": "If the first voice try fails, the app retries with a faster backup voice model.",
+        "builder": "Whenever the first attempt fails for any reason, the voice client automatically strips audio tags and retries with the backup Flash voice model. If the backup fails too, Live or read-aloud reports the error.",
+        "developer": "Any non-success firstTry [[6]] retries with FALLBACK_MODEL_ID [[7]] and surfaces fallbackNotice [[8]], returning Result.failure if the fallback also fails."
       },
       "refs": [
         {
@@ -2341,16 +2425,23 @@
         {
           "repo": "app",
           "path": "network/ElevenLabsClient.kt",
-          "line": 69,
-          "symbol": ".readTimeout(60, TimeUnit.SECONDS)",
-          "what": "60 s read timeout (25 s connect)"
+          "line": 67,
+          "symbol": ".connectTimeout(25, TimeUnit.SECONDS)",
+          "what": "25 s connect timeout"
         },
         {
           "repo": "app",
           "path": "network/ElevenLabsClient.kt",
-          "line": 280,
-          "symbol": "val fallbackTry =",
-          "what": "retries with fallback model on rejection"
+          "line": 69,
+          "symbol": ".readTimeout(60, TimeUnit.SECONDS)",
+          "what": "60 s read timeout"
+        },
+        {
+          "repo": "app",
+          "path": "network/ElevenLabsClient.kt",
+          "line": 267,
+          "symbol": "if (firstTry.isSuccess || modelId == FALLBACK_MODEL_ID) {",
+          "what": "triggers fallback on any failed first try"
         },
         {
           "repo": "app",
@@ -2372,13 +2463,13 @@
       "id": "cloud.flash",
       "lane": "cloud",
       "title": {
-        "simple": "Flash reads your message",
+        "simple": "Quick read of your message",
         "builder": "Flash reads your message",
         "developer": "rivia_reading_flash.read"
       },
       "text": {
-        "simple": "The tablet asks a fast Gemini Flash model to score the tone of your message.",
-        "builder": "When Flash reading is on, within your limits, and a Gemini key is set on the tablet, the tablet calls the fast Flash model with low thinking to rate tone and emotional events, logs token counts, and stores the scores without keeping your text.",
+        "simple": "The tablet asks a fast cloud model to read the tone of your message.",
+        "builder": "When the Flash read is on, within your limits, and a Gemini key is set on the tablet, it sends your message to Gemini Flash with low thinking to rate tone and emotional events. It records only token counts and numeric scores, then immediately drops your words.",
         "developer": "rivia_reading_flash.read [[1]] checks flash_on, key() [[2]], and at_limit [[3]] (Layer 5 limits), then calls baseline.interaction [[4]] using MODEL gemini-3.8-flash [[5]] and THINKING low [[6]] (API_BASE https://generativelanguage.googleapis.com/v1beta [[7]]). It records tokens via usage.record_call [[8]], stores flash_v/a/d via reading.store_flash [[9]], passes events to appraisal.from_flash [[10]], and clears raw text."
       },
       "timing": "usually 0.5 to 2.5 s in the background",
@@ -2394,8 +2485,8 @@
         "body.db model_calls (tokens only)"
       ],
       "fallback": {
-        "simple": "If Flash is off, at its limit, or unreachable, the read is marked and Rivia still answers.",
-        "builder": "Missing keys, Layer 5 limits, or network errors record a status like no_key, at_limit, or failed without raising, so reading_run still finishes style and releases the mood-line wait.",
+        "simple": "If the quick read is off, at its limit, or unreachable, Rivia still answers normally.",
+        "builder": "Missing keys, model limits, or network errors record a short status without raising an exception. The background worker still computes speaking style and releases the mood-line wait so Rivia answers on time.",
         "developer": "read [[1]] catches network/API errors, sets status 'failed', stores it via store_flash [[9]], and calls from_flash [[10]] which logs a skip."
       },
       "refs": [
@@ -2481,7 +2572,7 @@
       },
       "text": {
         "simple": "A deep-thinking Gemini model reviews the day's log and proposes clean memories and reflections.",
-        "builder": "If the tablet has a Gemini key and hasn't hit Layer 5's limit, it sends the gathered day to the dream model with high thinking and a 600-second timeout, recording token usage in body.db.",
+        "builder": "If the tablet has a Gemini key and hasn't hit Layer 5's usage limit, it sends the gathered day log to the deep-thinking dream model with a 600-second timeout. The model reviews the day as a whole and proposes concise memories and reflections, while only token counts are logged.",
         "developer": "rivia_dream.run checks key() and at_limit() [[1]], then calls _call [[2]] -> baseline.HTTP POST to /interactions [[3]] using MODEL gemini-4-hydrogen [[4]], THINKING high [[5]], and CALL_TIMEOUT_S 600 s [[6]], logging tokens via _record_usage [[7]] into body.db model_calls."
       },
       "timing": "up to 600 s",
@@ -2748,7 +2839,7 @@
       "text": {
         "simple": "The tablet quickly accepts your message copy and runs deeper reading in the background.",
         "builder": "The words route validates your message, saves it to the day log, checks for praise or correction words, and replies to the phone immediately. Deeper reading, Flash scoring, mood pushes, and speaking style all run right after in a background task.",
-        "developer": "rivia_trust_app.words uses _post_only [[1]] with MAX_BODY 8192 [[2]] to run handle_words [[3]] and return JSONResponse with BackgroundTask(later) [[4]] from reading_after. handle_words validates keys, message_id <= 80, text <= WORDS_MAX 4000 [[5]], reply_text <= REPLY_MAX 2000 [[6]], checks toggles.runs('l6.words') [[7]], logs to today.db, checks is_late_copy [[8]], scores words, and answers {ok, counted, heard, saved} before reading_run [[9]] starts."
+        "developer": "rivia_trust_app.words uses _post_only [[1]] with MAX_BODY 8192 [[2]] to run handle_words [[3]] and return JSONResponse with BackgroundTask(later) [[4]] from reading_after. handle_words validates keys, message_id up to 80 chars [[5]], text up to WORDS_MAX 4000 [[6]], reply_text up to REPLY_MAX 2000 [[7]], checks toggles.runs('l6.words') [[8]], logs to today.db, checks is_late_copy [[9]], scores words, and answers {ok, counted, heard, saved} before reading_run [[10]] starts."
       },
       "timing": "answers phone immediately; background work follows",
       "switches": [
@@ -2763,7 +2854,7 @@
       "fallback": {
         "simple": "If word counting is turned off, the tablet still accepts the copy without scoring it.",
         "builder": "When the words-copy switch is off, the route answers ok with counted false and skips logging or word scoring. Bad fields return a 400 error and release any waiting mood line.",
-        "developer": "When l6.words is off [[7]], handle_words returns 200 counted:false; non-200 statuses cause reading_after to release _line_done immediately."
+        "developer": "When l6.words is off [[8]], handle_words returns 200 counted:false; non-200 statuses cause reading_after to release _line_done immediately."
       },
       "refs": [
         {
@@ -2778,7 +2869,7 @@
           "path": "doors/rivia_trust_app.py",
           "line": 60,
           "symbol": "MAX_BODY = 8192",
-          "what": "8 KB max body on words route"
+          "what": "8192-byte max body on words route"
         },
         {
           "repo": "tablet",
@@ -2796,6 +2887,13 @@
         },
         {
           "repo": "tablet",
+          "path": "doors/rivia_trust_app.py",
+          "line": 180,
+          "symbol": "if not isinstance(mid, str) or not mid or len(mid) > 80:",
+          "what": "80-char message_id limit"
+        },
+        {
+          "repo": "tablet",
           "path": "mind/rivia_satisfaction.py",
           "line": 35,
           "symbol": "WORDS_MAX = 4000",
@@ -2804,8 +2902,8 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 184,
-          "symbol": "if reply is not None and (not isinstance(reply, str) or len(reply) > REPLY_MAX):",
+          "line": 59,
+          "symbol": "REPLY_MAX = 2000",
           "what": "2000-char limit on prior reply"
         },
         {
@@ -2842,7 +2940,7 @@
       "text": {
         "simple": "When the day log is switched on, the tablet notes today's messages, replies, photos, and mood lines.",
         "builder": "If the day log switch is on, the tablet records your messages, Rivia's replies, photo notes, and the mood line used in a local daily database. Duplicates are merged so a full reply replaces an earlier shortened copy, and older entries before the last dream are skipped.",
-        "developer": "rivia_memory.log_words [[1]] checks logging_on() (toggles.runs('l9') [[2]]), drops items older than dream_upto [[3]], and calls add_event [[4]] in one transaction for the prior reply (before:<mid>) and message (TEXT_MAX 4000 [[5]]). add_event dedupes replies by day and head_hash (keeping full text over 1500-char before: copies [[6]]) and backfills chat_id within BACKFILL_S 900 s [[7]]. log_reply [[8]], save_image [[9]], and log_line [[10]] write reply, image, and line rows when l9 is on."
+        "developer": "rivia_memory.log_words [[1]] checks logging_on() (toggles.runs('l9') [[2]]), drops items older than dream_upto [[3]], and calls add_event [[4]] in one transaction for the prior reply (before:<mid>) and message (TEXT_MAX 4000 [[5]]). add_event dedupes replies by day and head_hash (keeping full replies up to REPLY_MAX 6000 [[6]] with own id over shorter before: copies [[7]]) and backfills chat_id within BACKFILL_S 15 min [[8]]. log_reply [[9]], save_image [[10]], and log_line [[11]] write reply, image, and line rows when l9 is on."
       },
       "timing": "a few milliseconds",
       "switches": [
@@ -2854,7 +2952,7 @@
       "fallback": {
         "simple": "When the day log is off, nothing is written to today's log and the rest keeps working.",
         "builder": "If the day log switch is off or any database error occurs, the helper returns zero without raising and never interrupts the words or reply route.",
-        "developer": "logging_on() [[2]] returning false makes log_words [[1]] return 0 immediately; exceptions are caught so routes still succeed."
+        "developer": "logging_on() [[2]] returning false makes log_words [[1]] return zero immediately; exceptions are caught so routes still succeed."
       },
       "refs": [
         {
@@ -2891,6 +2989,13 @@
           "line": 39,
           "symbol": "TEXT_MAX = 4000            # his messages (rivia_satisfaction.WORDS_MAX)",
           "what": "4000-char cap for messages"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_memory.py",
+          "line": 40,
+          "symbol": "REPLY_MAX = 6000           # her replies (the reply copy sends up to 6,000; the words copy cuts hers to 1,500)",
+          "what": "6000-char cap for replies"
         },
         {
           "repo": "tablet",
@@ -3102,9 +3207,9 @@
         "developer": "rivia_appraisal.from_flash & emotion.nudge"
       },
       "text": {
-        "simple": "Events from the Flash read gently nudge Rivia's emotion and mood within strict caps.",
-        "builder": "Up to 3 emotional events from Flash are recorded, skipping praise or correction already counted by your words so nothing counts twice. Combined pushes are capped at 0.30 per axis, nudging her fast emotion layer and soaking 10% into her slower mood.",
-        "developer": "rivia_appraisal.from_flash [[1]] stops if message_events_on is 0 or status != 'ok' [[2]], extracts up to MAX_EVENTS 3 [[3]], deduplicates SAME_AS_WORDS against Step 6 [[4]], and calls apply [[5]] which caps each axis at LIMIT 0.30 [[6]]. With SHADOW False [[7]], _apply_live [[8]] checks l1 and nudges emotion via rivia_emotion.nudge(..., door='code', layer='emotion') [[9]], plus 10% (MOOD_SOAK 0.10 [[10]]) onto layer 'mood' when l2 is on [[11]]."
+        "simple": "Signals from the quick message read gently nudge how Rivia feels right now, within strict limits.",
+        "builder": "When Layer 3 is on, up to 3 emotional events from the Flash read are recorded, skipping praise or correction already counted by your words so nothing counts twice. Combined pushes are capped at 0.30 per axis on her fast emotion layer, soak a tenth of that into her slower mood, and then write a caution check row.",
+        "developer": "rivia_reading_flash.read gates message events on events_on() (toggles.runs('l3') [[1]]) before calling rivia_appraisal.from_flash [[2]]. from_flash checks the Layer 3 card setting message_events_on [[3]] and that the Flash read returned status 'ok' [[4]], extracts up to MAX_EVENTS 3 [[5]], deduplicates SAME_AS_WORDS against Step 6 [[6]], and calls apply [[7]] which caps each axis at LIMIT 0.30 [[8]]. With SHADOW False [[9]], _apply_live [[10]] checks l1 and nudges emotion via rivia_emotion.nudge(..., door='code', layer='emotion') [[11]], plus MOOD_SOAK 0.10 [[12]] onto layer 'mood' when l2 is on [[13]], and then logs a caution() row [[14]]."
       },
       "timing": "a few milliseconds",
       "switches": [
@@ -3117,11 +3222,18 @@
         "emotion.db state & change_log"
       ],
       "fallback": {
-        "simple": "If Flash failed or Layer 3 is off, her mood stays as it is and a skip is logged.",
-        "builder": "When message events are turned off or Flash didn't return an ok read, the tablet logs a skip reason and leaves Rivia's mood untouched.",
-        "developer": "from_flash [[1]] logs a skip row when message_events_on is 0 or status != 'ok' [[2]]; _apply_live [[8]] skips writes when l1 is off."
+        "simple": "If the quick read didn't finish or reactions are switched off, her mood stays as it is.",
+        "builder": "When Layer 3 or message events are turned off, or the Flash read did not return an ok result, the tablet logs a skip reason and leaves Rivia's mood untouched. The reply still goes ahead normally.",
+        "developer": "events_on() [[1]] skips calling from_flash when l3 is off; from_flash [[2]] logs a skip row when message_events_on is off [[3]] or status != 'ok' [[4]]; _apply_live [[10]] skips writes when l1 is off."
       },
       "refs": [
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_reading_flash.py",
+          "line": 74,
+          "symbol": "return toggles.runs(\"l3\")",
+          "what": "Layer 3 gate for message events in events_on()"
+        },
         {
           "repo": "tablet",
           "path": "mind/rivia_appraisal.py",
@@ -3132,9 +3244,16 @@
         {
           "repo": "tablet",
           "path": "mind/rivia_appraisal.py",
+          "line": 434,
+          "symbol": "if not int(t[\"message_events_on\"]):",
+          "what": "checks Layer 3 card setting message_events_on"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_appraisal.py",
           "line": 437,
           "symbol": "if status != \"ok\":",
-          "what": "skips mood push if Flash did not succeed"
+          "what": "checks that the Flash read returned status ok"
         },
         {
           "repo": "tablet",
@@ -3190,7 +3309,7 @@
           "path": "mind/rivia_appraisal.py",
           "line": 53,
           "symbol": "MOOD_SOAK = 0.10        # 3.3 the slow layer takes this share of each push",
-          "what": "10% mood soak share"
+          "what": "0.10 mood soak share"
         },
         {
           "repo": "tablet",
@@ -3198,6 +3317,13 @@
           "line": 356,
           "symbol": "if _switch_on(\"l2\"):",
           "what": "gates slow mood soak on Layer 2"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_appraisal.py",
+          "line": 456,
+          "symbol": "caution(con, now, message_id)",
+          "what": "logs caution row after applying mood push"
         }
       ]
     },
@@ -3211,7 +3337,7 @@
       },
       "text": {
         "simple": "Before releasing the wait, the tablet picks how Rivia should sound for her next reply.",
-        "builder": "In a few local milliseconds with no network call, the style module checks your message cues and recent readings, picks a tone, warmth, and energy plan for her next reply, and saves it before the wait releases so this reply gets it right away.",
+        "builder": "In a few local milliseconds with no network call, the style module checks your message cues and recent readings. It picks a tone, warmth, and energy plan for her next reply and saves it before the wait releases so this reply gets it right away.",
         "developer": "reading_run checks toggles.runs('l8') [[1]] and calls rivia_style.take [[2]] before _line_done [[3]]. take computes style, strength, warmth, curse_ok, and energy phase, logs a style_log row with kind 'line' [[4]], stores style_messages [[5]], and prunes old rows."
       },
       "timing": "a few milliseconds (local, before wait releases)",
@@ -3280,7 +3406,7 @@
       ],
       "fallback": {
         "simple": "If the read takes longer than 3.5 seconds, she answers using her mood as it stands.",
-        "builder": "If any required switch is off or the 3.5-second timer expires, wait_for returns right away with 'skipped' or 'timeout' and builds the mood line from current state.",
+        "builder": "If any required switch is off or the 3.5-second timer expires, the wait ends right away and returns skipped or timed out. The tablet then builds Rivia's mood line from her current state without delaying your reply further.",
         "developer": "wait_for [[2]] returns 'skipped' when should_wait() [[4]] is false or 'timeout' after WAIT_S [[7]], letting line_reply proceed."
       },
       "refs": [
@@ -3353,7 +3479,7 @@
       "text": {
         "simple": "The tablet turns her current emotion into a short line of words, plus style, caution, and permissions.",
         "builder": "After the wait, the tablet builds Rivia's read-only mood line (if not neutral and Layer 1 is on), recent speaking style (within 15 minutes), caution flags, and what tools she may run alone. Gemini can read these words, never change her mood.",
-        "developer": "rivia_emotion_app.line_reply [[1]] collects rivia_inject.for_gemini [[2]] (read-only; logs to inject_log [[3]], returns '' when SHADOW is True [[4]], l1 is off [[5]], or neutral), rivia_style.for_line [[6]] (needs l8.line [[7]], fresh within LINE_FRESH_S 15 min [[8]]), rivia_appraisal.for_answer [[9]] (when l3 is on [[10]]), and rivia_skills.for_line [[11]] (needs l6.live [[12]], max 600 chars). line_after logs the result via memory.log_line [[13]]."
+        "developer": "rivia_emotion_app.line_reply [[1]] collects rivia_inject.for_gemini [[2]] (read-only; logs to inject_log [[3]], returns '' when SHADOW is True [[4]], l1 is off [[5]], or neutral), rivia_style.for_line [[6]] (needs l8.line [[7]], fresh within LINE_FRESH_S 15 min [[8]]), rivia_appraisal.for_answer [[9]] (when l3 is on [[10]]), and rivia_skills.for_line [[11]] (needs l6.live [[12]], capped at 600 chars [[13]]). line_after logs the result via memory.log_line [[14]]."
       },
       "timing": "a few milliseconds",
       "switches": [
@@ -3459,6 +3585,13 @@
         },
         {
           "repo": "tablet",
+          "path": "mind/rivia_skills.py",
+          "line": 666,
+          "symbol": "return \" \".join(says)[:600]",
+          "what": "600-character cap on permissions line"
+        },
+        {
+          "repo": "tablet",
           "path": "doors/rivia_emotion_app.py",
           "line": 311,
           "symbol": "memory.log_line(after, reply.get(\"line\") or \"\", reply.get(\"style\") or \"\")",
@@ -3476,8 +3609,8 @@
       },
       "text": {
         "simple": "At the same time, the tablet gathers Rivia's core memories and anything related to what you just said.",
-        "builder": "Running alongside the mood line, the memory half waits up to 1.5 seconds for your message to reach the day log, then pulls what you've told her about herself, top memories, keyword and meaning matches, today's lines, and at most one open question every 30 minutes.",
-        "developer": "rivia_memory_app.context_after [[1]] polls today.db up to 15 x 0.1 s (1.5 s) [[2]] for the message row, then runs context_view [[3]] in a thread if l9.recall is on [[4]]. It packs SELF_FACTS [[5]], up to SELF_MAX 8 / SELF_CHARS 900 self-memories [[6]], PROFILE_MAX 12 / PROFILE_CHARS 1400 profile lines [[7]], up to HITS_MAX 5 keyword and rivia_embed meaning matches [[8]], up to TODAY_HITS_MAX 3 today lines [[9]], and one open question after QUESTION_GAP_S 1800 s [[10]] (expiring after QUESTION_SHOWS 3 [[11]])."
+        "builder": "Running alongside the mood line, the memory half waits up to 1.5 seconds for your newest message to reach the day log. It then gathers what you've told her about herself, top memories, keyword and local meaning matches, up to 3 lines from earlier today, and at most one open question every 30 minutes.",
+        "developer": "rivia_memory_app.context_after [[1]] polls today.db up to 15 x 0.1 s (1.5 s [[2]], range(15) [[3]], sleep(0.1) [[4]]) for the message row whenever after is given—even if l9 or l9.recall is off—then runs context_view [[5]] in a thread if l9.recall is on [[6]]. It packs SELF_FACTS [[7]], up to SELF_MAX 8 [[8]] / SELF_CHARS 900 [[9]] self-memories, PROFILE_MAX 12 [[10]] / PROFILE_CHARS 1400 [[11]] profile lines (each cut to LINE_CHARS 220 [[12]]), up to HITS_MAX 5 [[13]] keyword and rivia_embed meaning matches [[14]], up to TODAY_HITS_MAX 3 [[15]] today lines, and one open question after QUESTION_GAP_S 30 min [[16]] (expiring after QUESTION_SHOWS 3 [[17]])."
       },
       "timing": "waits up to 1.5 s for day log, then local search",
       "switches": [
@@ -3488,9 +3621,9 @@
         "memory.db (updates last_used and question shown count when record=True)"
       ],
       "fallback": {
-        "simple": "If recall is off or misses, Rivia still gets her mood line and answers normally.",
-        "builder": "When recall is off, it returns empty text. If the local meaning model isn't ready, keyword search still runs; if the memory half errors, the turn route returns an error block for memory alone.",
-        "developer": "recall_on() [[4]] false returns empty text; rivia_turn_app.context isolates memory errors into {ok: false, code: 'internal'} [[12]]."
+        "simple": "If memory recall is off or misses, Rivia still gets her mood line and answers normally.",
+        "builder": "Whenever a message ID is passed, the memory half still polls the day log for the full 1.5 seconds even if recall or the day log switch is off, because the row never appears. When recall is off it then returns empty text, and if the local meaning model isn't ready keyword search still runs.",
+        "developer": "context_after [[1]] polls 15 x 0.1 s [[3]][[4]] whenever after is set—waiting the full 1.5 s [[2]] if l9 or l9.recall is off because no row arrives—before context_view [[5]] checks recall_on() [[6]] and returns empty text. rivia_turn_app.context isolates errors into {ok: false, code: 'internal'} [[18]]."
       },
       "refs": [
         {
@@ -3503,9 +3636,23 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_memory_app.py",
+          "line": 248,
+          "symbol": "\"\"\"M5 recall for one reply: waits up to 1.5 s for after to reach today.db, then runs context_view in a thread.\"\"\"",
+          "what": "1.5 s max wait for day log row"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_memory_app.py",
           "line": 254,
           "symbol": "for _ in range(15):",
-          "what": "polls up to 15 x 0.1 s for today.db message"
+          "what": "15 polling iterations"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_memory_app.py",
+          "line": 263,
+          "symbol": "await asyncio.sleep(0.1)",
+          "what": "0.1 s sleep between polls"
         },
         {
           "repo": "tablet",
@@ -3533,14 +3680,42 @@
           "path": "doors/rivia_memory_app.py",
           "line": 94,
           "symbol": "SELF_MAX = 8",
-          "what": "max 8 self-memories (900 chars)"
+          "what": "max 8 self-memories"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_memory_app.py",
+          "line": 95,
+          "symbol": "SELF_CHARS = 900",
+          "what": "900-char cap for self-memories"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_memory_app.py",
           "line": 86,
           "symbol": "PROFILE_MAX = 12",
-          "what": "max 12 profile memories (1400 chars)"
+          "what": "max 12 profile memories"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_memory_app.py",
+          "line": 87,
+          "symbol": "PROFILE_CHARS = 1400",
+          "what": "1400-char cap for profile memories"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_memory_app.py",
+          "line": 90,
+          "symbol": "LINE_CHARS = 220",
+          "what": "220-char cap per memory line"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_memory_app.py",
+          "line": 88,
+          "symbol": "HITS_MAX = 5",
+          "what": "max 5 memory hits"
         },
         {
           "repo": "tablet",
@@ -3693,9 +3868,9 @@
         "developer": "rivia_memory_app.image & save_image"
       },
       "text": {
-        "simple": "The tablet checks that the upload is a real JPEG under 4 megabytes and saves it privately.",
+        "simple": "The tablet checks that the upload is a real photo under 4 megabytes and saves it privately.",
         "builder": "Exempt from the 64 KB phone cap, the image route streams up to 4 MB, verifies the JPEG header, and writes the file atomically into a dated folder on the tablet when the day log is on. It never sends the photo back.",
-        "developer": "rivia_memory_app.image [[1]] caps uploads at memory.IMAGE_MAX 4 MB [[2]] (413 too_big) and calls rivia_memory.save_image [[3]]. It skips when l9 is off, checks JPEG magic bytes (415 not_jpeg) [[4]], writes atomically via a .part file (folder mode 700, file mode 600) [[5]] under images/<day>/<sha256>.jpg, and logs a day-log row."
+        "developer": "rivia_memory_app.image [[1]] caps uploads at memory.IMAGE_MAX 4 MB [[2]] (413 too_big) and calls rivia_memory.save_image [[3]]. It skips when l9 is off, checks JPEG magic bytes (415 not_jpeg) [[4]], creates the dated folder (mode 0o700 [[5]]), writes atomically via a .part file (mode 0o600 [[6]]) [[7]] under images/<day>/<sha256>.jpg, and logs a day-log row."
       },
       "timing": "tens of milliseconds",
       "switches": [
@@ -3709,8 +3884,8 @@
         "today.db events (kind image)"
       ],
       "fallback": {
-        "simple": "If the day log is off or the file isn't a JPEG, it is not saved.",
-        "builder": "When Layer 9 is off, save_image returns kept false without writing; non-JPEG uploads get 415 and oversized files get 413.",
+        "simple": "If the day log is off or the file isn't a real photo, it is not saved.",
+        "builder": "When Layer 9 is off, the image handler returns without writing anything to disk. Non-JPEG uploads are rejected with 415 and files over 4 MB are rejected with 413.",
         "developer": "save_image [[3]] returns early when logging_on() is false, returns 415 on bad magic bytes [[4]], and image [[1]] returns 413 past IMAGE_MAX [[2]]."
       },
       "refs": [
@@ -3745,6 +3920,20 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
+          "line": 377,
+          "symbol": "os.makedirs(folder, mode=0o700, exist_ok=True)",
+          "what": "private 0o700 folder permissions"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_memory.py",
+          "line": 383,
+          "symbol": "fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)",
+          "what": "private 0o600 file permissions"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_memory.py",
           "line": 382,
           "symbol": "tmp = path + \".part\"",
           "what": "atomic .part write before rename"
@@ -3755,13 +3944,13 @@
       "id": "tablet.usage",
       "lane": "tablet",
       "title": {
-        "simple": "Record phone token counts",
+        "simple": "Save usage counts",
         "builder": "Record phone token counts",
         "developer": "rivia_progress_app.usage_post"
       },
       "text": {
-        "simple": "The tablet stores the phone's token numbers so Layer 5 usage charts stay accurate.",
-        "builder": "The tablet validates each batch of 1 to 200 token records—rejecting timestamps more than 5 minutes in the future or counts over 2 million—and inserts only numbers into the phone calls table, ignoring duplicates.",
+        "simple": "The tablet stores the phone's usage numbers so her usage charts stay accurate.",
+        "builder": "The tablet validates each batch of 1 to 200 token records, rejecting counts over 2 million or timestamps more than 5 minutes in the future. It inserts only numeric counts into the phone calls table and ignores duplicates so retries stay safe.",
         "developer": "rivia_progress_app.usage_post [[1]] (MAX_USAGE_BODY 65536 [[2]]) calls phone_reply [[3]] -> rivia_usage.record_phone_calls [[4]]. It enforces PHONE_MAX_BATCH 200 [[5]], PHONE_MAX_TOKENS 2000000 [[6]], PHONE_FUTURE_S 300 [[7]], and valid PHONE_KINDS [[8]], then inserts via INSERT OR IGNORE into body.db phone_calls [[9]] and prunes old rows."
       },
       "timing": "a few milliseconds",
@@ -3846,25 +4035,39 @@
         "developer": "rivia_registry & _RiviaDoorFilter"
       },
       "text": {
-        "simple": "The tablet checks its single tool list and blocks any tool that is switched off or off-limits.",
-        "builder": "Rivia's door exposes only the three built-in read-only tools from the central registry, filtered by switch state on both listing and calling. Phone routes and mood-changing paths are strictly forbidden here.",
-        "developer": "doors/rivia_registry.py REGISTRY [[1]] holds check_myself, my_tools, and my_recent_tool_use (all kind='reads', switch=None). _is_forbidden_name [[2]] bars app_*, /phone/, and hub names; _RiviaDoorFilter.on_list_tools [[3]] filters tools/list via is_listed [[4]]; _wrap_entry_fn re-checks is_listed per call, returning code switched_off [[5]] if off. Nothing here may change her mood [[6]]."
+        "simple": "The tablet checks which tools Rivia is allowed to see and blocks anything switched off. She can feel her mood, but nothing Gemini does can change it.",
+        "builder": "Today Rivia's door lists three built-in read-only tools, and the registry also checks for any enabled database tool rows on her door (there are none today, though future rows could be acting tools behind a switch). Switch filtering applies to those switch-gated rows, while the name filter keeps phone and hub names off her door. Gemini can read her mood but can never change it: the registry states that rule, emotion writes refuse Gemini's door, and phone routes are not tools.",
+        "developer": "doors/rivia_registry.py all_entries() [[1]] combines REGISTRY [[2]] (three built-ins, all kind='reads', switch=None) with enabled core.db door='app' tool rows via _core_row_entries [[3]] ('none today'; could be kind='acts' with a switch). _is_forbidden_name [[4]] keeps phone (app_*, /phone/) and hub names off the door. _RiviaDoorFilter.on_list_tools [[5]] and per-call guards [[6]] filter by is_listed [[7]] (which matters only for switch-gated rows). Mood safety: the registry header states the rule that no tool may change her mood [[8]]; the enforcement mechanism is mind/rivia_emotion.py WRITERS ('code', 'admin', 'app_button', never 'app') [[9]] checked in _apply [[10]], plus phone routes are plain HTTP routes never listed in tools/list [[11]]."
       },
       "timing": "instant",
       "refs": [
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
+          "line": 349,
+          "symbol": "def all_entries() -> list[ToolEntry]:",
+          "what": "combines built-ins and enabled core.db tool rows"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_registry.py",
           "line": 225,
           "symbol": "REGISTRY: list[ToolEntry] = [",
-          "what": "single source of truth for Rivia tools"
+          "what": "three built-in read-only tools (switch=None)"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_registry.py",
+          "line": 281,
+          "symbol": "def _core_row_entries(seen_names: set[str]) -> list[ToolEntry]:",
+          "what": "loads enabled core.db door='app' rows (none today)"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
           "line": 55,
           "symbol": "def _is_forbidden_name(name: str) -> bool:",
-          "what": "blocks phone and hub tool names"
+          "what": "blocks phone (app_*, /phone/) and hub names"
         },
         {
           "repo": "tablet",
@@ -3876,13 +4079,6 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
-          "line": 362,
-          "symbol": "def is_listed(entry: ToolEntry) -> bool:",
-          "what": "checks switch state for each tool"
-        },
-        {
-          "repo": "tablet",
-          "path": "doors/rivia_registry.py",
           "line": 454,
           "symbol": "return {\"ok\": False, \"code\": \"switched_off\"}",
           "what": "per-call switch guard"
@@ -3890,9 +4086,37 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
+          "line": 362,
+          "symbol": "def is_listed(entry: ToolEntry) -> bool:",
+          "what": "checks switch state (always true for switch=None)"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_registry.py",
           "line": 12,
           "symbol": "#   - Nothing here changes Rivia's mood, and no tool may.",
-          "what": "enforces mood read-only rule"
+          "what": "stated rule in registry header"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 132,
+          "symbol": "WRITERS = (\"code\", \"admin\", \"app_button\")  # never \"app\": Gemini's MCP tools use that label.",
+          "what": "mechanism: refuses Gemini app door"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 555,
+          "symbol": "if door not in WRITERS:",
+          "what": "mechanism: _apply enforces WRITERS allowlist"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_emotion_app.py",
+          "line": 24,
+          "symbol": "# what the app hands Gemini (minus whatever the app's own filter hides). A route is never in tools/list,",
+          "what": "phone routes are HTTP routes, never MCP tools"
         }
       ]
     },
@@ -3905,9 +4129,9 @@
         "developer": "check_myself, my_tools & my_recent_tool_use"
       },
       "text": {
-        "simple": "The tablet runs Rivia's read-only check and returns numbers or status.",
-        "builder": "Each of Rivia's three tools is read-only and advertises a time budget to the phone: 10 seconds for check_myself (system and backup numbers) and 5 seconds each for my_tools and my_recent_tool_use.",
-        "developer": "check_myself [[1]] (time_budget_s 10 [[2]]) returns numeric uptime, clock, battery, Google, backup, dream, health (when l4.8 is on), errors, and restarts; my_tools [[3]] (time_budget_s 5 [[4]]) lists active tools and skill modes; my_recent_tool_use [[5]] (time_budget_s 5 [[6]]) queries core.db calls clamped 1-100, excluding phone routes and app_*."
+        "simple": "The tablet runs Rivia's read-only check and returns numbers or status. None of her tools can change her mood.",
+        "builder": "Today Rivia has three built-in read-only tools: one checks tablet health and backup numbers (10-second budget), one lists her active tools and skill modes (5-second budget), and one lists her recent tool calls (5-second budget). None of them can change her mood, and the phone enforces the time budgets.",
+        "developer": "check_myself [[1]] (time_budget_s 10 [[2]]) returns numeric uptime, clock, battery, Google, backup, dream, health (when l4.8 is on), errors, and restarts; my_tools [[3]] (time_budget_s 5 [[4]]) lists active tools and skill modes; my_recent_tool_use [[5]] (time_budget_s 5 [[6]]) queries core.db calls clamped from 1 [[7]] to 100 [[8]] (default 20 [[5]]), excluding phone routes and app_*. All three are read-only; Gemini can read her mood in instructions, never change it through tools."
       },
       "timing": "advertised budgets: 10 s, 5 s, 5 s (enforced by phone)",
       "switches": [
@@ -3950,7 +4174,7 @@
           "path": "doors/rivia_registry.py",
           "line": 175,
           "symbol": "def my_recent_tool_use(limit: int = 20) -> dict:",
-          "what": "reads Rivia's recent tool calls"
+          "what": "reads Rivia's recent tool calls (default 20)"
         },
         {
           "repo": "tablet",
@@ -3958,6 +4182,20 @@
           "line": 263,
           "symbol": "time_budget_s=5,",
           "what": "5 s advertised budget for my_recent_tool_use"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_registry.py",
+          "line": 183,
+          "symbol": "limit_n = 1",
+          "what": "clamps limit lower bound to 1"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_registry.py",
+          "line": 185,
+          "symbol": "limit_n = 100",
+          "what": "clamps limit upper bound to 100"
         }
       ]
     },
@@ -3971,8 +4209,8 @@
       },
       "text": {
         "simple": "Every tool Rivia calls is recorded in the tablet's call history, keeping the newest 500.",
-        "builder": "As soon as the tool finishes or fails, the tablet logs the timestamp, door, tool name, outcome, error code, and duration in milliseconds into core.db and trims older entries beyond 500 rows.",
-        "developer": "_wrap_entry_fn wraps each tool with tools.log_fixed [[1]], which delegates to rivia_tools.log_call [[2]] to insert into core.db calls with action fixed.<name>, ok, code, and ms, trimming rows past CALL_LIMIT 500 [[3]]."
+        "builder": "Every time a tool finishes or fails, the tablet records the timestamp, door, tool name, result code, and duration in milliseconds inside core.db. It trims older entries past 500 rows and swallows logging errors so logging never breaks a tool answer.",
+        "developer": "rivia_registry._wrap_entry_fn wraps each built-in tool with rivia_tools.log_fixed [[1]] (defined at [[2]]). log_fixed times the call with perf_counter [[3]], reads dict 'ok' and error code (falling back to 'unreadable' if a failure has no code [[4]], or 'internal' on exception [[5]]), and in a finally block calls rivia_tools.log_call [[6]] with action 'fixed.' + name [[7]]. log_call inserts into core.db calls(ts, door, tool, action, ok, code, ms) [[8]] and prunes older rows beyond CALL_LIMIT 500 [[9]][[10]], catching any DB error so the tool reply is unaffected."
       },
       "timing": "a few milliseconds",
       "stores": [
@@ -3984,7 +4222,35 @@
           "path": "doors/rivia_registry.py",
           "line": 457,
           "symbol": "return tools.log_fixed(guarded, door=door, name=entry.name)",
-          "what": "wraps tool with call logger"
+          "what": "wraps built-in tool with call logger"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_tools.py",
+          "line": 291,
+          "symbol": "def log_fixed(fn, door, name=None):",
+          "what": "decorator that times and logs fixed tools"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_tools.py",
+          "line": 301,
+          "symbol": "t0 = time.perf_counter()",
+          "what": "measures call latency in ms"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_tools.py",
+          "line": 311,
+          "symbol": "or \"unreadable\"",
+          "what": "fallback code for errors without a code"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_tools.py",
+          "line": 302,
+          "symbol": "ok, code = False, \"internal\"",
+          "what": "code recorded when tool raises"
         },
         {
           "repo": "tablet",
@@ -3992,6 +4258,27 @@
           "line": 276,
           "symbol": "def log_call(door, tool, action, ok, code, ms):",
           "what": "inserts call row into core.db"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_tools.py",
+          "line": 318,
+          "symbol": "log_call(door, name, \"fixed.\" + name, ok, code, int((time.perf_counter() - t0) * 1000))",
+          "what": "records fixed.<name> action and elapsed ms"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_tools.py",
+          "line": 280,
+          "symbol": "\"insert into calls(ts, door, tool, action, ok, code, ms) values(?,?,?,?,?,?,?)\",",
+          "what": "writes calls table row"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_tools.py",
+          "line": 284,
+          "symbol": "\"delete from calls where rowid not in (select rowid from calls order by rowid desc limit ?)\",",
+          "what": "prunes calls table to newest rows"
         },
         {
           "repo": "tablet",
@@ -4012,8 +4299,8 @@
       },
       "text": {
         "simple": "Messages that arrive late still enter the day log, but never move her mood.",
-        "builder": "When the phone flushes old messages after being offline, any copy older than the late-copy cutoff (default 30 minutes, editable from 5 to 240) is marked late. It still enters the day log, but skips Flash reading and mood pushes.",
-        "developer": "rivia_trust_app.is_late_copy [[1]] checks trusted sent_at against events.late_copy_min (default LATE_COPY_MIN 30 [[2]], range 5-240 [[3]]). handle_words still writes today.db (when l9 is on) and marks late=late in trust_feedback [[4]]; reading_after [[5]] releases _line_done and skips reading_run, and appraisal.tick [[6]] skips late words feedback."
+        "builder": "When the phone flushes old messages after being offline, any copy older than the late-copy cutoff (default 30 minutes, editable from 5 to 240) is marked late. It still reaches the day log when both the words-copy switch and day log are on, but skips Flash reading and mood pushes. The tablet also reports this cutoff in its ping, though the phone app does not use it yet.",
+        "developer": "rivia_trust_app.is_late_copy [[1]] compares trusted sent_at against events.late_copy_min (default LATE_COPY_MIN 30 [[2]], editable range 5 to 240 min [[3]][[4]]). Late copies reach today.db only when l6.words is on (handle_words returns before log_words when l6.words is off [[5]]) and l9 is on; handle_words marks late=late in trust_feedback [[6]], reading_after [[7]] releases _line_done and skips reading_run, and appraisal.tick [[8]] skips late words feedback. /phone/v1/ping advertises late_copy_min [[9]] and TabletPingClient parses it [[10]], though no phone code reads it yet."
       },
       "timing": "cutoff default 30 min (range 5 to 240 min)",
       "refs": [
@@ -4033,10 +4320,24 @@
         },
         {
           "repo": "tablet",
+          "path": "mind/rivia_appraisal_settings.py",
+          "line": 53,
+          "symbol": "lambda: appraisal.LATE_COPY_MIN, 5, 240, \"minutes\", 5)",
+          "what": "editable 5-to-240 minute range"
+        },
+        {
+          "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
           "line": 167,
           "symbol": "limit_min = asettings.effective()[\"values\"][\"events.late_copy_min\"]",
           "what": "reads editable late_copy_min setting"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_trust_app.py",
+          "line": 187,
+          "symbol": "if not toggles.runs(\"l6.words\"):",
+          "what": "returns before log_words when l6.words is off"
         },
         {
           "repo": "tablet",
@@ -4058,6 +4359,20 @@
           "line": 558,
           "symbol": "elif late:",
           "what": "collector tick skips late words rows"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_ping_app.py",
+          "line": 93,
+          "symbol": "\"late_copy_min\": late_copy_min(),",
+          "what": "tablet reports late_copy_min in ping"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletPingClient.kt",
+          "line": 86,
+          "symbol": "obj.optInt(\"late_copy_min\", DEFAULT_LATE_COPY_MIN)",
+          "what": "phone parses late_copy_min (unused elsewhere)"
         }
       ]
     },
@@ -4065,14 +4380,14 @@
       "id": "tablet.emotion_state",
       "lane": "tablet",
       "title": {
-        "simple": "Rivia's emotion state store",
+        "simple": "How her feelings are stored",
         "builder": "Rivia's emotion state store",
         "developer": "rivia_emotion state, decay & writers"
       },
       "text": {
-        "simple": "Her tablet holds fast emotion, slower mood, and baseline—fading naturally whenever read.",
-        "builder": "Three layers live in emotion.db: fast emotion (fades toward mood with a 10-minute half-life), mood (fades toward baseline with a 4-hour half-life), and baseline (strictly rate-limited). Only code, admin, or your app button can write—never Gemini.",
-        "developer": "mind/rivia_emotion.py defines LAYERS ('emotion', 'mood', 'baseline') [[1]] and WRITERS ('code', 'admin', 'app_button') [[2]], refusing door 'app' [[3]]. decayed [[4]] applies EMOTION_HALF_LIFE_S 10 min [[5]] and MOOD_HALF_LIFE_S 4 h [[6]] on read() [[7]] (no decay timer). Every write passes through _apply [[8]] into append-only change_log [[9]], with baseline bounded by _limit_baseline [[10]] (0.20 anchor, 0.02/day, 0.05/week). Gemini only reads it via for_gemini."
+        "simple": "Her tablet tracks how she feels right now, her slower mood, and her usual resting self, gently fading back toward normal over time. She can feel her mood, but nothing Gemini does can change it.",
+        "builder": "Three layers live in emotion.db: fast emotion (fades toward mood with a 10-minute half-life), slower mood (fades toward baseline with a 4-hour half-life), and baseline (strictly rate-limited). Only tablet code, admin tools, or your app button can write here. Gemini can read her mood as a line of words, never change it.",
+        "developer": "mind/rivia_emotion.py defines LAYERS ('emotion', 'mood', 'baseline') [[1]] and WRITERS ('code', 'admin', 'app_button') [[2]], refusing door 'app' in _apply [[3]][[4]]. decayed [[5]] applies EMOTION_HALF_LIFE_S 10 min [[6]] and MOOD_HALF_LIFE_S 4 h [[7]] on read() [[8]] (no decay timer). Every write appends to change_log (protected by triggers [[9]]), and baseline drift is bounded by _limit_baseline [[10]] to BASELINE_MAX_FROM_ANCHOR 0.20 [[11]], BASELINE_MAX_PER_DAY 0.02 [[12]], and BASELINE_MAX_PER_WEEK 0.05 [[13]]. Gemini only reads her mood via rivia_inject.for_gemini and has no write path."
       },
       "timing": "decay computed on read (10 min emotion, 4 h mood half-lives)",
       "stores": [
@@ -4099,6 +4414,13 @@
           "line": 555,
           "symbol": "if door not in WRITERS:",
           "what": "enforces writer allowlist"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 537,
+          "symbol": "def _apply(step, *, cause, door, note=None, con=None, layer=LAYER, tag=None, _reanchor=False):",
+          "what": "single writer for all mood changes"
         },
         {
           "repo": "tablet",
@@ -4131,13 +4453,6 @@
         {
           "repo": "tablet",
           "path": "mind/rivia_emotion.py",
-          "line": 537,
-          "symbol": "def _apply(step, *, cause, door, note=None, con=None, layer=LAYER, tag=None, _reanchor=False):",
-          "what": "single writer for all mood changes"
-        },
-        {
-          "repo": "tablet",
-          "path": "mind/rivia_emotion.py",
           "line": 108,
           "symbol": "create trigger if not exists change_log_no_update before update on change_log",
           "what": "append-only change_log guard"
@@ -4147,7 +4462,28 @@
           "path": "mind/rivia_emotion.py",
           "line": 510,
           "symbol": "def _limit_baseline(con, old, want, t):",
-          "what": "enforces 0.20 anchor, 0.02/day, 0.05/week bounds"
+          "what": "enforces baseline drift bounds"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 140,
+          "symbol": "BASELINE_MAX_FROM_ANCHOR = 0.20  # under the 0.30 \"mild\" band: from a neutral anchor she can turn at most faintly",
+          "what": "0.20 max distance from anchor"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 143,
+          "symbol": "BASELINE_MAX_PER_DAY = 0.02      # so one bad day can spend under half a week's allowance",
+          "what": "0.02 max baseline move per day"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_emotion.py",
+          "line": 142,
+          "symbol": "BASELINE_MAX_PER_WEEK = 0.05     # a quarter of that range: reaching the edge takes at least four weeks",
+          "what": "0.05 max baseline move per week"
         }
       ]
     },
@@ -4155,14 +4491,14 @@
       "id": "tablet.collector",
       "lane": "tablet",
       "title": {
-        "simple": "Tablet minute collector",
+        "simple": "Every minute on the tablet",
         "builder": "Tablet minute collector",
         "developer": "rivia_body_collect.loop & collect_once"
       },
       "text": {
         "simple": "Every minute, a quiet loop on the tablet checks system health, progress, trust, and events.",
-        "builder": "After a 30-second startup wait, the collector ticks every 60 seconds (with a 45-second timeout) in a worker thread, running only the parts whose switches and flags are enabled and skipping a tick if the last one is still busy.",
-        "developer": "start_body_collector [[1]] starts rivia_body_collect.loop [[2]] when loop_enabled() [[3]] is true. It waits FIRST_DELAY_S 30 s [[4]], runs collect_once [[5]] every INTERVAL_S 60 s [[6]] (min 30 s) in a thread with TICK_TIMEOUT_S 45 s [[7]], checking l4.collect, l5, l6.score, and l3 per tick."
+        "builder": "After a 30-second startup wait, the collector ticks once every 60 seconds (with a 45-second timeout) in a worker thread. Each tick checks the live switches so only enabled parts run, and skips a tick if the previous one is still busy.",
+        "developer": "start_body_collector [[1]] starts rivia_body_collect.loop [[2]] when loop_enabled() [[3]] is true. It waits FIRST_DELAY_S 30 s [[4]], runs collect_once [[5]] every INTERVAL_S 60 s [[6]] (down to MIN_INTERVAL_S 30 s [[7]]) in a thread with TICK_TIMEOUT_S 45 s [[8]], checking l4.collect, l5, l6.score, and l3 per tick."
       },
       "timing": "30 s first delay, then every 60 s (45 s timeout)",
       "switches": [
@@ -4220,6 +4556,13 @@
         {
           "repo": "tablet",
           "path": "body/rivia_body_collect.py",
+          "line": 54,
+          "symbol": "MIN_INTERVAL_S = 30      # RIVIA_BODY_INTERVAL_S below this is raised to it (each tick makes 3 local/public checks)",
+          "what": "30 s minimum interval"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_body_collect.py",
           "line": 56,
           "symbol": "TICK_TIMEOUT_S = 45      # a tick that takes longer is given up on (the thread is left to finish and the next is skipped)",
           "what": "45 s tick timeout"
@@ -4236,8 +4579,8 @@
       },
       "text": {
         "simple": "The tablet checks its own load, errors, and battery and turns them into small mood dials.",
-        "builder": "When body collection and dials are on, the collector reads system signals, updates rolling normals, computes stress, confidence, and caution dials, saves a row for 7 days, and gently pulls her mood (capped at 0.25) when the body live switch is on.",
-        "developer": "collect_once reads body.read_all and normal.record_many [[1]], then runs shadow.shadow_tick [[2]] to advance stress, confidence, caution, and cap.step_toward (stored in body.db dials for 7 days). When l4.live [[3]] is on, rivia_live.body_tick [[4]] calls cap.tick [[5]] (BODY_MAX_PULL 0.25 [[6]], BODY_MAX_STEP_S 15 min [[7]], skipping writes under 0.02 or during a hand test)."
+        "builder": "When body collection and dials are on, the collector reads system signals, updates rolling normals, and computes stress, confidence, and caution dials kept for 7 days. When the live body switch is on, it gently pulls her mood layer—capped at 0.25 from baseline and skipping tiny changes under 0.02.",
+        "developer": "collect_once reads body.read_all and normal.record_many [[1]], then runs shadow.shadow_tick [[2]] to advance stress, confidence, caution, and cap.step_toward, storing body.db dials for DIALS_KEEP_S 7 days [[3]]. When l4.live [[4]] is on, rivia_live.body_tick [[5]] calls cap.tick [[6]] (BODY_MAX_PULL 0.25 [[7]], BODY_MAX_STEP_S 15 min [[8]], skipping deltas under BODY_MIN_WRITE 0.02 [[9]] or during a hand test [[10]])."
       },
       "timing": "every 60 s collector tick",
       "switches": [
@@ -4261,6 +4604,13 @@
           "line": 163,
           "symbol": "out[\"shadow\"] = shadow.shadow_tick(con, now_epoch)",
           "what": "computes stress, confidence, caution, and body share"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_body_shadow.py",
+          "line": 28,
+          "symbol": "DIALS_KEEP_S = 7 * 86400   # a week of rows: enough for the review, about 4 MB at one row a minute",
+          "what": "7-day retention for dials rows"
         },
         {
           "repo": "tablet",
@@ -4296,6 +4646,20 @@
           "line": 72,
           "symbol": "BODY_MAX_STEP_S = 15 * 60      # a tick earns at most this much time's worth of movement, so a long quiet spell",
           "what": "15-minute step cap"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_body_cap.py",
+          "line": 71,
+          "symbol": "BODY_MIN_WRITE = 0.02          # corrections smaller than this are not written",
+          "what": "0.02 minimum write threshold"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_body_cap.py",
+          "line": 238,
+          "symbol": "elif _test_open(con):",
+          "what": "skips live body write while a hand test is open"
         }
       ]
     },
@@ -4309,8 +4673,8 @@
       },
       "text": {
         "simple": "Once a minute, the tablet checks longer-term progress trends and can nudge mood slightly.",
-        "builder": "When Layer 5 is on, the collector evaluates progress metrics and computes a gentle trend mood share, staying quiet until at least 5 chat days of evidence exist. When the live trend switch is on, it nudges mood within the body cap.",
-        "developer": "collect_once calls progress.shadow_tick [[1]] (gated by l5), which delegates to rivia_trend_mood.shadow_tick [[2]] -> rivia_live.trend_tick [[3]] (gated by l5.live [[4]], staying quiet until 5 chat days of evidence exist [[5]])."
+        "builder": "When Layer 5 is on, the collector reads daily hit-and-miss gaps across recent chat days to see whether Rivia is improving, slipping, or holding steady, staying quiet until at least 5 chat days of evidence exist. It converts that trend into a small mood share trimmed alongside the body pull (never past 0.25 together), logs a row kept for 7 days, and nudges her mood layer when the live trend switch is on.",
+        "developer": "collect_once calls rivia_progress.shadow_tick [[1]] (defined at [[2]], gated by l5). It loads psettings.effective(), builds daily gap ratios from skill_evidence via goal_gaps -> conversation_gaps [[3]] (returning empty until CHAT_DAYS_MIN 5 chat days exist [[4]]), and runs rivia_trend.trend [[5]] (LOOKBACK_DAYS 14 [[6]], newest SPAN_DAYS 7 [[7]], FLAT_BAND 0.03 [[8]], MIN_CLARITY 2.0 [[9]]). reading_for_mood adapts the result for rivia_trend_mood.shadow_tick [[10]], which caps the pull (0.20 growing/shrinking [[11]], 0.15 flat [[12]]), trims with body_share under COMBINED_MAX 0.25 [[13]], steps at most TREND_MAX_STEP_S 15 min [[14]], and writes body.db trend_mood kept TREND_KEEP_S 7 days [[15]]. Finally, when l5.live [[16]] is on, rivia_live.trend_tick [[17]] nudges layer 'mood' via door 'code' [[18]], skipping deltas under TREND_MIN_WRITE 0.02 [[19]] or during an open hand test."
       },
       "timing": "every 60 s collector tick",
       "switches": [
@@ -4333,14 +4697,98 @@
           "path": "mind/rivia_progress.py",
           "line": 173,
           "symbol": "def shadow_tick(con, now, body_share=(0.0, 0.0, 0.0)):",
-          "what": "computes progress and trend share"
+          "what": "computes progress gaps, trend, and trend mood"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_progress.py",
+          "line": 120,
+          "symbol": "def conversation_gaps(con, now):",
+          "what": "computes daily miss-rate gaps from skill_evidence"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_progress.py",
+          "line": 117,
+          "symbol": "CHAT_DAYS_MIN = 5",
+          "what": "requires at least 5 chat days before trend moves"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_trend.py",
+          "line": 127,
+          "symbol": "def trend(days, *, today):",
+          "what": "computes shrinking, growing, or flat trend"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_trend.py",
+          "line": 42,
+          "symbol": "LOOKBACK_DAYS = 14        # calendar days back from today that may count at all",
+          "what": "14-day lookback window"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_trend.py",
+          "line": 43,
+          "symbol": "SPAN_DAYS = 7",
+          "what": "newest 7 chat days used"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_trend.py",
+          "line": 45,
+          "symbol": "FLAT_BAND = 0.03          # a week's change smaller than this (either way) reads as flat",
+          "what": "0.03/week flat band"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_trend.py",
+          "line": 47,
+          "symbol": "MIN_CLARITY = 2.0         # slope must be at least this many standard errors from zero, or it is noise",
+          "what": "2.0 minimum signal-to-noise clarity"
         },
         {
           "repo": "tablet",
           "path": "mind/rivia_trend_mood.py",
           "line": 248,
           "symbol": "def shadow_tick(con, now, reading, body_share=(0.0, 0.0, 0.0), tune=None):",
-          "what": "turns trend into bounded mood pull"
+          "what": "turns trend reading into trimmed mood share"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_trend_mood.py",
+          "line": 64,
+          "symbol": "\"shrinking\": 0.20,   # faint relief at most",
+          "what": "0.20 max pull for shrinking or growing"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_trend_mood.py",
+          "line": 66,
+          "symbol": "\"flat_good\": 0.15,   # on track is her normal: right at the edge of faint contentment",
+          "what": "0.15 max pull for flat standing"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_trend_mood.py",
+          "line": 70,
+          "symbol": "COMBINED_MAX = cap.BODY_MAX_PULL  # 0.25: body and trend together, the same way, never past what the body alone may",
+          "what": "0.25 combined body + trend ceiling"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_trend_mood.py",
+          "line": 73,
+          "symbol": "TREND_MAX_STEP_S = 15 * 60     # one tick earns at most 15 minutes' worth of movement, however long since the last",
+          "what": "15-minute max movement per tick"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_trend_mood.py",
+          "line": 75,
+          "symbol": "TREND_KEEP_S = 7 * 86400       # a week of shadow rows",
+          "what": "7-day retention for trend_mood rows"
         },
         {
           "repo": "tablet",
@@ -4354,7 +4802,21 @@
           "path": "body/rivia_live.py",
           "line": 73,
           "symbol": "def trend_tick(goal_share, now_s, note=None):",
-          "what": "applies trend mood pull through body cap"
+          "what": "applies live trend mood correction"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_live.py",
+          "line": 89,
+          "symbol": "emo.nudge(*delta, cause=TREND_CAUSE, door=TREND_DOOR, note=note or \"progress trend\", con=con,",
+          "what": "writes trend pull on layer mood via door code"
+        },
+        {
+          "repo": "tablet",
+          "path": "body/rivia_live.py",
+          "line": 19,
+          "symbol": "TREND_MIN_WRITE = 0.02",
+          "what": "0.02 minimum write threshold"
         }
       ]
     },
@@ -4368,8 +4830,8 @@
       },
       "text": {
         "simple": "The tablet updates Rivia's trust areas and steps her skill tree every ten minutes.",
-        "builder": "Each collector tick updates area confidence, flags, and caution into body.db when trust scoring is on, while throttling the skill-tree update to once every 600 seconds.",
-        "developer": "collect_once calls trust_shadow.shadow_tick [[1]] (gated by l6.score), which calls rivia_skills.tick [[2]] throttled to TICK_EVERY_S 600 s [[3]], computes area confidence and caution, and writes body.db trust_state [[4]] (kept 1 month)."
+        "builder": "When trust scoring is on, each collector tick checks your correction history to update Rivia's per-area confidence and raise or clear double-check flags. Inside the same tick, the skill tree runs once every 10 minutes to score her skills and reset tool modes if the off switch is active, saving a snapshot kept for 31 days.",
+        "developer": "collect_once calls rivia_trust_shadow.shadow_tick [[1]] (defined at [[2]], gated by l6.score). First, rivia_skills.tick [[3]] resets any tool mode above 1 if Layer 6's kill switch is on [[4]], and once every TICK_EVERY_S 10 min [[5]] collects evidence, computes scores, logs 'ready' transitions, writes skill_state, and prunes rows older than KEEP_DAYS 90 days [[6]]. Next, shadow_tick loads satisfaction rows and computes per-area confidence via rivia_area_confidence.confidence [[7]] (PENALTY 0.15 [[8]], HALF_LIFE_DAYS 7.0 [[9]], FLOOR 0.30 [[10]]) and double-check flags via aconf.flags [[11]] (FLAG_BELOW 0.70 [[12]], FLAG_CLEAR 0.80 [[13]]), logging flag_on/flag_off changes. It writes body.db trust_state [[14]] whenever state changes or STATE_EVERY_S 3600 s passes [[15]] and prunes past STATE_KEEP_S 31 days [[16]]."
       },
       "timing": "trust every 60 s; skill tree every 600 s",
       "switches": [
@@ -4389,16 +4851,86 @@
         {
           "repo": "tablet",
           "path": "mind/rivia_trust_shadow.py",
-          "line": 83,
-          "symbol": "skills.tick(con, now, killed=bool(kill[\"killed\"]), half_life_days=tsettings.sat_tune(vals)[\"half_life_days\"])",
-          "what": "updates skill tree inside trust tick"
+          "line": 69,
+          "symbol": "def shadow_tick(con, now):",
+          "what": "updates skill tree, area confidence, flags, and trust_state"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_skills.py",
+          "line": 545,
+          "symbol": "def tick(con, now=None, force=False, killed=False, half_life_days=None):",
+          "what": "updates skill tree state"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_skills.py",
+          "line": 553,
+          "symbol": "for s, m in con.execute(\"select skill, mode from skill_modes where mode > 1\").fetchall():",
+          "what": "resets tool modes above 1 when kill switch is on"
         },
         {
           "repo": "tablet",
           "path": "mind/rivia_skills.py",
           "line": 78,
           "symbol": "TICK_EVERY_S = 10 * 60",
-          "what": "600 s throttle for skill tree updates"
+          "what": "10-minute throttle for skill tree updates"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_skills.py",
+          "line": 79,
+          "symbol": "KEEP_DAYS = 90",
+          "what": "90-day retention for skill_state and skill_evidence"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_trust_shadow.py",
+          "line": 89,
+          "symbol": "conf = aconf.confidence(sat.scored_corrections(signals, since), now, tsettings.area_tune(vals), since)",
+          "what": "computes per-area confidence from corrections"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_area_confidence.py",
+          "line": 28,
+          "symbol": "PENALTY = 0.15            # one day's miss in an area",
+          "what": "0.15 per-day miss penalty"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_area_confidence.py",
+          "line": 29,
+          "symbol": "HALF_LIFE_DAYS = 7.0      # spec tuning list: about 1 week",
+          "what": "7-day penalty decay half-life"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_area_confidence.py",
+          "line": 30,
+          "symbol": "FLOOR = 0.30              # an area never reads lower than this",
+          "what": "0.30 confidence floor"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_trust_shadow.py",
+          "line": 92,
+          "symbol": "fl = aconf.flags(conf, prev_flags, tsettings.area_tune(vals))",
+          "what": "raises or clears area double-check flags"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_area_confidence.py",
+          "line": 31,
+          "symbol": "FLAG_BELOW = 0.70         # Step 4.5's double-check line",
+          "what": "raises double-check flag below 0.70"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_area_confidence.py",
+          "line": 32,
+          "symbol": "FLAG_CLEAR = 0.80         # Step 4.5's clear line",
+          "what": "clears flag above 0.80"
         },
         {
           "repo": "tablet",
@@ -4406,6 +4938,20 @@
           "line": 110,
           "symbol": "con.execute(\"insert or replace into trust_state values(?,?)\", (now, json.dumps(row, sort_keys=True,",
           "what": "saves trust_state snapshot"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_trust_shadow.py",
+          "line": 28,
+          "symbol": "STATE_EVERY_S = 3600",
+          "what": "3600 s heartbeat interval for trust_state"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_trust_shadow.py",
+          "line": 27,
+          "symbol": "STATE_KEEP_S = 31 * 86400",
+          "what": "31-day retention for trust_state"
         }
       ]
     },
@@ -4413,13 +4959,13 @@
       "id": "tablet.appraisal_tick",
       "lane": "tablet",
       "title": {
-        "simple": "Notice code-detected events",
+        "simple": "Notice events on the tablet",
         "builder": "Notice code-detected events",
         "developer": "rivia_appraisal.tick"
       },
       "text": {
         "simple": "The collector also notices tablet events—like tool failures, thumbs feedback, or unanswered asks.",
-        "builder": "Since the last tick, the appraisal check scans recent tool call successes and failures, new thumbs or on-time word feedback (never double-counting Flash), and unanswered asks, then nudges her mood within the same 0.30 cap.",
+        "builder": "Every minute, the appraisal tick scans recent tablet events since its last run: tool successes and failures, new thumbs or on-time word feedback (never double-counting what Flash already heard), and unanswered asks. It combines them into one mood nudge capped at 0.30 per axis so a busy minute cannot overwhelm her mood.",
         "developer": "collect_once calls appraisal.tick [[1]] (gated by l3). On first run it initializes tick_at [[2]]; thereafter it reads core.db calls for tool_worked/tool_failed, non-late trust_feedback [[3]] (skipping duplicates already heard by Flash [[4]]), and unanswered asks, applying one combined capped push via apply [[5]] with cause 'tick'."
       },
       "timing": "every 60 s collector tick",
@@ -4480,7 +5026,7 @@
       "text": {
         "simple": "Her finished reply fades smoothly into the chat, followed by listen and feedback buttons.",
         "builder": "As words arrive, the app saves progress every 300 milliseconds while keeping the bubble hidden behind her glowing orb. Once she finishes, the whole reply fades in top-to-bottom and reveals the listen and thumbs buttons.",
-        "developer": "RiviaViewModel buffers TextDelta updates into Room every 300 ms [[1]], then on Completed marks the message completed [[2]], updates chat lastInteractionId, logs the request [[3]], and triggers autoReadAloud if enabled [[4]]. In AssistantMessageBubble [[5]], waitingForText hides markdown while streaming [[6]]; once finished, revealTopToBottom [[7]] animates over 900 to 1500 ms [[8]], and the action row appears after revealDone [[9]]."
+        "developer": "RiviaViewModel buffers TextDelta updates into Room every 300 ms [[1]], then on Completed marks the message completed [[2]], updates chat lastInteractionId, logs the request [[3]], and triggers autoReadAloud if enabled [[4]]. In AssistantMessageBubble [[5]], waitingForText hides markdown while streaming [[6]]; once finished, revealTopToBottom [[7]] animates over 900 ms plus up to 600 ms for long text (150 ms per 1000 chars) [[8]], and the action row appears after revealDone [[9]]."
       },
       "timing": "900 to 1500 ms reveal after stream finishes",
       "stores": [
@@ -4563,7 +5109,7 @@
       },
       "text": {
         "simple": "Each finished audio clip plays in order through the phone's media player.",
-        "builder": "As ElevenLabs returns each sentence MP3, the player queues it into ExoPlayer, measures its real duration, and updates the timeline—estimating any not-yet-ready sentences at 62 milliseconds per character—every 200 milliseconds.",
+        "builder": "As ElevenLabs returns each sentence clip, the player queues it into ExoPlayer and measures its real duration. It updates the playback timeline every 200 milliseconds, estimating any not-yet-ready sentences at 62 milliseconds per character so the progress bar stays smooth.",
         "developer": "AudioPlayerManager.enqueueAudioFileOnMain [[1]] adds each MP3 to ExoPlayer and starts playback on the first chunk, updates timeline?.addReady [[2]] in PlaybackTimeline [[3]] (DEFAULT_MS_PER_CHAR 62.0 [[4]], supporting locate [[5]] and skipTarget [[6]]), and publishPlayback [[7]] emits SpokenPlayback every 200 ms [[8]]."
       },
       "timing": "200 ms UI progress updates",
@@ -4636,7 +5182,7 @@
       },
       "text": {
         "simple": "The playback bar lets you pause, scrub across sentences, or skip forward and back.",
-        "builder": "When you open the playback drawer in typed chat, VoicePlaybackPanel displays played, ready, and still-synthesizing segments along the scrubber and wires pause, seek, and sentence-skip buttons directly to the audio player.",
+        "builder": "Opening the playback drawer in typed chat shows the scrubber bar with played, ready, and still-synthesizing segments. Its pause, seek, and sentence-skip controls talk directly to the audio player so you can jump through long replies.",
         "developer": "ChatScreen opens VoicePlaybackPanel [[1]] under playbackPanelOpen [[2]], binding VoiceControls (togglePause, seek, skip) [[3]] to AudioPlayerManager while rendering SpokenPlayback."
       },
       "timing": "live with playback state",
@@ -4799,8 +5345,8 @@
       },
       "text": {
         "simple": "If Gemini fails or runs out of tool rounds with nothing to say, the chat shows a clear error.",
-        "builder": "When 3 tool rounds finish with Gemini still asking for a tool and no text, or when Gemini returns a stream error, the app marks the reply message as an error, logs any H9 rule event, and shows a safe message.",
-        "developer": "In RiviaViewModel, exhausting 3 tool rounds with blank text writes 'No reply: Rivia wanted to use ...' [[1]] and records an H9 rule event if active [[2]]. GeminiStreamEvent.Error [[3]] redacts the message [[4]], marks status = 'error' [[5]], logs the request, and speaks the failure if auto read-aloud is on."
+        "builder": "When 3 tool rounds finish with Gemini still asking for a tool and no text, or when Gemini returns a stream error, the app marks the reply message as an error and logs any H9 rule event. Any private keys are stripped before the safe error notice is shown in chat.",
+        "developer": "In RiviaViewModel, exhausting the 3 tool rounds [[1]] with blank text writes 'No reply: Rivia wanted to use ...' [[2]] and records an H9 rule event if active [[3]]. GeminiStreamEvent.Error [[4]] redacts the message [[5]], marks status = 'error' [[6]], logs the request, and speaks the failure if auto read-aloud is on."
       },
       "timing": "immediate on failure",
       "stores": [
@@ -4808,6 +5354,13 @@
         "rule_events table (if H9 active)"
       ],
       "refs": [
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 2835,
+          "symbol": "while (continueFnLoop && fnCallRound <= 3) {",
+          "what": "3-round tool loop bound"
+        },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
@@ -4855,8 +5408,8 @@
       },
       "text": {
         "simple": "Settings shows whether the tablet is reachable and how many copies are waiting to send.",
-        "builder": "The Settings page displays the tablet's connection state from the latest ping ('not reachable' in red, or server version and uptime) plus 'Waiting to send: N' whenever items remain in the outbox.",
-        "developer": "SettingsScreen collects tabletPing [[1]] and outboxCount [[2]] (from Room outbox count [[3]]), rendering TabletPingClient.formatTabletLine [[4]] ('Tablet: not reachable' when null [[5]]) and 'Waiting to send: N' when outboxCount > 0 [[6]]. Settings reads state without starting a ping itself."
+        "builder": "The Settings page shows the tablet's connection state from the latest ping, displaying either 'not reachable' in red or the server version and start time. Whenever items are waiting in the outbox, it also displays 'Waiting to send: N' right underneath.",
+        "developer": "SettingsScreen collects tabletPing [[1]] and outboxCount [[2]] (from Room outbox count [[3]]), rendering TabletPingClient.formatTabletLine [[4]] ('Tablet: not reachable' when null [[5]]) and 'Waiting to send: N' when outboxCount > 0 [[6]][[7]]. Settings reads state without starting a ping itself."
       },
       "timing": "live with ping and outbox changes",
       "refs": [
@@ -4898,6 +5451,13 @@
         {
           "repo": "app",
           "path": "ui/screens/SettingsScreen.kt",
+          "line": 1248,
+          "symbol": "if (outboxCount > 0) {",
+          "what": "shows waiting count only when positive"
+        },
+        {
+          "repo": "app",
+          "path": "ui/screens/SettingsScreen.kt",
           "line": 1250,
           "symbol": "text = \"Waiting to send: $outboxCount\",",
           "what": "renders queued outbox count"
@@ -4914,7 +5474,7 @@
       },
       "text": {
         "simple": "Between 3:30 and 5:00 AM, the tablet waits for 30 quiet minutes before starting her dream.",
-        "builder": "Once a minute, the dream timer settles any pending archives and checks New York time: after 03:30 and before 05:00, once tonight hasn't run yet and no chat message arrived in the last 30 minutes, it starts the nightly dream.",
+        "builder": "Once a minute, the dream timer finishes any pending day-log archiving and checks New York time. Between 03:30 and 05:00, once tonight hasn't run yet and no message arrived in the last 30 minutes, it starts Rivia's nightly dream.",
         "developer": "start_dream_timer [[1]] starts rivia_dream.loop [[2]] when loop_enabled() [[3]] (RIVIA_DREAM != 0) is true. tick [[4]] calls settle(), checks due(now) [[5]] (DREAM_AT 03:30 [[6]] to LAST_START 05:00 [[7]] NY time, QUIET_S 30 min [[8]]), and calls run(now) when l9.dream [[9]] is on."
       },
       "timing": "checks every 60 s; window 03:30 to 05:00 NY after 30 min quiet",
@@ -4997,7 +5557,7 @@
       },
       "text": {
         "simple": "The dream collects today's messages, active memories, open questions, and a brief mood summary.",
-        "builder": "Starting from the dream_upto bookmark so no day is dreamed twice, the gather step reads today's log events, active memories, open questions, and up to 40 read-only mood-change lines, capping the prompt at 400,000 characters.",
+        "builder": "Starting from the last saved dream bookmark so no day is processed twice, the gather step reads today's log events, active memories, open questions, and up to 40 read-only mood-change lines. It caps the combined prompt at 400,000 characters, dropping the oldest lines first if needed.",
         "developer": "rivia_dream.gather [[1]] reads today.db events since META_UPTO [[2]], active memories and open questions from memory.db [[3]], and up to 40 read-only mood lines from emotion.db change_log [[4]]. prompt_text caps input at INPUT_MAX 400,000 chars [[5]], dropping oldest lines first; an empty log skips the model call [[6]]."
       },
       "timing": "tens of milliseconds",
@@ -5056,8 +5616,8 @@
       },
       "text": {
         "simple": "The tablet checks that the dream's memories cite real events, stay within caps, and don't copy long phrases.",
-        "builder": "Before anything is saved, the validator ensures valid JSON structure, real source event IDs, at most 60 new or replaced memories and 5 questions, and rejects any line copying 12 or more words in a row from your messages.",
-        "developer": "rivia_dream.check [[1]] validates schema lists, source_event_ids, MAX_NEW 60 [[2]], MAX_QUESTIONS 5 [[3]], and COPY_WORDS 12 [[4]] shingle overlap against your messages [[5]]. Any problem aborts saving and writes a failed report [[6]]."
+        "builder": "Before anything is saved, the validator checks the dream's structure, confirms every item cites real event IDs, and enforces caps of 60 new or replaced memories and 5 questions. It also rejects any line copying 12 or more words in a row from your messages so memories stay summaries.",
+        "developer": "rivia_dream.check [[1]] validates schema lists, source_event_ids, MAX_NEW 60 and MAX_QUESTIONS 5 [[2]][[3]][[4]], and COPY_WORDS 12 [[5]] shingle overlap against your messages [[6]]. Any problem aborts saving and writes a failed report [[7]]."
       },
       "timing": "a few milliseconds",
       "refs": [
@@ -5067,6 +5627,13 @@
           "line": 293,
           "symbol": "def check(result, g):",
           "what": "validates dream JSON output"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_dream.py",
+          "line": 41,
+          "symbol": "MAX_NEW, MAX_QUESTIONS, MAX_REPORT = 60, 5, 20",
+          "what": "caps of 60 new memories, 5 questions, 20 report lines"
         },
         {
           "repo": "tablet",
@@ -5115,8 +5682,8 @@
       },
       "text": {
         "simple": "The dream always saves a report; when live dreaming is on, it saves new memories and indexes them by meaning.",
-        "builder": "Every dream writes a report and shadow copy into memory.db. Only when the live-dream switch (default off) is turned on does it commit new memories, questions, and the updated bookmark in one transaction, then index embeddings locally.",
-        "developer": "rivia_dream.run always writes dream_reports [[1]] and dream_shadow [[2]]. When live_on() (l9.dream_live [[3]], default False [[4]]) is on, apply_live [[5]] saves memories, questions, changes rows, and META_UPTO in one transaction, triggers settle(), and runs rivia_embed.index [[6]]."
+        "builder": "Every dream saves a report and shadow copy in memory.db so you can review what it proposed. The live-dream switch is off by default; when it is on, the tablet commits new memories, questions, and the updated bookmark in one transaction and indexes them locally for meaning search.",
+        "developer": "rivia_dream.run always writes dream_reports [[1]] and dream_shadow [[2]]. l9.dream_live is off by default [[4]]; when it is on (live_on() [[3]]), apply_live [[5]] saves memories, questions, changes rows, and META_UPTO in one transaction, triggers settle(), and runs rivia_embed.index [[6]]."
       },
       "timing": "a few seconds if indexing new memories",
       "switches": [
@@ -5181,8 +5748,8 @@
       },
       "text": {
         "simple": "After a live dream saves its memories, older day-log rows move to a 3-night local archive and clear.",
-        "builder": "Live-only: once events are safely past the dream bookmark, settle copies them into a private local archive file with synchronous disk flush, verifies the copy matches, deletes those rows from today.db, and keeps only the newest 3 nights.",
-        "developer": "rivia_dream.settle [[1]] copies today.db events older than dream_upto into dream_archive/<night>.db using pragma synchronous = FULL [[2]] and mode 0600 [[3]], verifies row count and IDs before deleting from today.db [[4]], and prunes archives beyond ARCHIVE_NIGHTS 3 [[5]]. dream_archive and today.db are never backed up."
+        "builder": "In live-dream mode only, settle copies day-log events older than the saved dream bookmark into a private local archive file with full disk sync and reads them back to verify. Only after verifying does it delete those rows from today.db, keeping only the newest 3 nights of archives.",
+        "developer": "rivia_dream.settle [[1]] copies today.db events older than dream_upto into dream_archive/<night>.db using pragma synchronous = FULL [[2]] and mode 0o600 [[3]], verifies row count and IDs before deleting from today.db [[4]], and prunes archives beyond ARCHIVE_NIGHTS 3 [[5]]. dream_archive and today.db are never backed up."
       },
       "timing": "a few milliseconds (live dream only)",
       "switches": [
@@ -5240,7 +5807,7 @@
       "text": {
         "simple": "Once a day after 5:30 AM, the tablet checks that Google sign-in is still active.",
         "builder": "Every 60 seconds, the sign-in loop checks if it is past 05:30 New York time and hasn't checked today. It makes one read-only Calendar call to refresh Google tokens, verifies the Drive scope, and sends at most one notification per day if expired.",
-        "developer": "rivia_server launches signin_check_loop [[1]] when signin_check_enabled() [[2]]. Every DEFAULT_CHECK_INTERVAL_S 60 s [[3]], signin_check_due [[4]] checks 05:30 NY and backup-state.db; run_signin_check [[5]] performs one read-only calendar query, checks Drive scope [[6]], notifies at most once per day on expiry or missing scope [[7]], and marks the day."
+        "developer": "rivia_server launches signin_check_loop [[1]] when signin_check_enabled() [[2]]. Every DEFAULT_CHECK_INTERVAL_S 60 s [[3]], signin_check_due [[4]] checks 05:30 NY [[5]] and backup-state.db; run_signin_check [[6]] performs one read-only calendar query, checks Drive scope [[7]], notifies at most once per day on expiry or missing scope [[8]], and marks the day."
       },
       "timing": "checks every 60 s; acts once a day from 05:30 NY",
       "stores": [
@@ -5278,6 +5845,13 @@
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
+          "line": 555,
+          "symbol": "raw = (os.environ.get(\"RIVIA_SIGNIN_CHECK_TIME\") or \"05:30\").strip()",
+          "what": "default 05:30 NY check time"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
           "line": 601,
           "symbol": "def run_signin_check(now=None, *, mark_ran=True):",
           "what": "refreshes Google token via read-only calendar check"
@@ -5302,14 +5876,14 @@
       "id": "later.drift_weekly",
       "lane": "later",
       "title": {
-        "simple": "Weekly model drift check",
-        "builder": "Weekly model drift check",
+        "simple": "Weekly baseline drift check",
+        "builder": "Weekly baseline drift check",
         "developer": "rivia_drift_weekly.run_weekly"
       },
       "text": {
-        "simple": "On Sunday mornings, if enabled, the tablet runs a quiet weekly drift check.",
-        "builder": "Piggybacking on the 60-second sign-in loop, the weekly drift check runs on Sundays at or after 05:30 New York time (catching up if the tablet was off) only when both its environment flag and switch 2.8 are turned on, making no Gemini calls.",
-        "developer": "Inside signin_check_loop [[1]], if rivia_drift_weekly.enabled() [[2]] (RIVIA_DRIFT_WEEKLY == '1'), toggles.runs('l2.8') [[3]] (default False [[4]]), and weekly_due(now) [[5]] (RUN_DAY 6 Sunday at RUN_AT 05:30 [[6]]) are all true, run_weekly [[7]] runs in a worker thread."
+        "simple": "Once a week on Sunday morning, if switched on, the tablet checks whether model or prompt updates might have shifted Rivia's usual resting baseline.",
+        "builder": "Drift is when a Gemini model update or prompt change shifts Rivia's usual resting baseline away from her measured reference runs. Running inside the 60-second sign-in loop on Sundays from 05:30 New York time (with catch-up if the tablet was off), this check only runs when both its environment flag and switch 2.8 are on. It fetches her app config files and Google's public changelog, compares them against stored reference runs without calling Gemini or touching her baseline, writes a report, and sends at most one notification if a fresh baseline rerun is needed.",
+        "developer": "Inside signin_check_loop [[1]], if rivia_drift_weekly.enabled() (RIVIA_DRIFT_WEEKLY == '1' [[2]]), toggles.runs('l2.8') (default False [[3]]), and weekly_due(now) [[4]] (RUN_DAY 6 Sunday [[5]] at RUN_AT 05:30 [[6]]) are all true, run_weekly [[7]] runs in a worker thread. It fetches Rivia's config files via fetch_config [[8]] and Google's public changelog via fetch_changelog [[9]], runs rivia_drift.watch [[10]] against ~/rivia/drift/history to check whether model or prompt updates invalidate her baseline reference runs, writes last_check.txt [[11]], and sends at most one notification for NOTIFY_KINDS [[12]]. It never calls Gemini or alters emotion.db's baseline layer."
       },
       "timing": "Sundays at 05:30 NY (with catch-up)",
       "switches": [
@@ -5329,9 +5903,9 @@
         {
           "repo": "tablet",
           "path": "mind/rivia_drift_weekly.py",
-          "line": 43,
-          "symbol": "def enabled() -> bool:",
-          "what": "checks RIVIA_DRIFT_WEEKLY env flag"
+          "line": 44,
+          "symbol": "return os.environ.get(\"RIVIA_DRIFT_WEEKLY\", \"\") == \"1\"",
+          "what": "requires RIVIA_DRIFT_WEEKLY == 1"
         },
         {
           "repo": "tablet",
@@ -5366,7 +5940,42 @@
           "path": "mind/rivia_drift_weekly.py",
           "line": 151,
           "symbol": "def run_weekly(now: datetime | None = None, *, get=_get, notify=_notify_default,",
-          "what": "executes weekly drift check"
+          "what": "executes weekly drift watch"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_drift_weekly.py",
+          "line": 102,
+          "symbol": "def fetch_config(dest: Path, get=_get) -> Path:",
+          "what": "fetches engine and prompt layer configs"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_drift_weekly.py",
+          "line": 115,
+          "symbol": "def fetch_changelog(get=_get) -> str:",
+          "what": "fetches public Gemini changelog page"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_drift.py",
+          "line": 564,
+          "symbol": "def watch(config_dir: Path, h: History, changelog: str | None, prompts_path: Path) -> list[dict]:",
+          "what": "compares config and changelog against baseline reference runs"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_drift_weekly.py",
+          "line": 180,
+          "symbol": "(base / \"last_check.txt\").write_text(summary_text(now, findings, targets, plan))",
+          "what": "writes summary to drift/last_check.txt"
+        },
+        {
+          "repo": "tablet",
+          "path": "mind/rivia_drift_weekly.py",
+          "line": 40,
+          "symbol": "NOTIFY_KINDS = (\"engine\", \"changelog\", \"system\", \"prompts\")",
+          "what": "finding kinds that trigger a single notification"
         }
       ]
     },
@@ -5374,12 +5983,12 @@
       "id": "later.backup_job",
       "lane": "later",
       "title": {
-        "simple": "Daily backup scheduler job",
+        "simple": "Morning backup timer",
         "builder": "Daily backup scheduler job",
         "developer": "rivia-agy-backup"
       },
       "text": {
-        "simple": "A scheduled Android job triggers the daily Drive backup once a morning starting at 5:30 AM.",
+        "simple": "A scheduled tablet job starts the daily Drive backup once a morning from 5:30 AM.",
         "builder": "Termux job scheduler runs the backup wrapper every 15 minutes. After 05:30 New York time, it grants Antigravity permission to run one exact shell command up to 3 tries a day, logging to agy-backup.log and alerting if all 3 tries fail.",
         "developer": "~/bin/rivia-agy-backup checks START_HHMM 0530 NY [[1]] and TRIES_MAX 3 [[2]] against agy-backup.state, locks with flock, and invokes agy allowing only 'bash ~/storage/shared/rivia/rivia.sh sched backup' [[3]]. rivia.sh sched backup [[4]] -> sched_gcal [[5]] -> core/rivia_gcal.py backup -> cmd_backup [[6]]. On RESULT: OK [[7]] it runs rivia-prune-baks.py."
       },
@@ -5450,8 +6059,8 @@
       },
       "text": {
         "simple": "The backup snapshots databases safely, skips private day logs, and uploads only what changed.",
-        "builder": "Using SQLite's backup API, it snapshots core, emotion, body, auth, and memory databases—never today's day log, dream archives, backup-state, or retired files—and compares hashes. Unchanged runs stop early without uploading.",
-        "developer": "run_drive_backup [[1]] gathers BACKUP_DBS [[2]] and extra DBs via _backup_names [[3]] (excluding PRIVATE_DBS today [[4]], PRIVATE_DIRS dream_archive [[5]], STATE_DB backup-state, and RETIRED_DBS/RETIRED_CODE [[6]]), snapshotted via _snapshot [[7]], plus ARCHIVES [[8]], EXTRA_FILES [[9]], unuploaded bak_items [[10]], and images. Only items with changed drive_hash in backup-state.db proceed."
+        "builder": "Using SQLite's backup tool, the tablet snapshots its active databases and packs code, logs, app source, and a separate archive of sign-in files, comparing hashes so unchanged runs stop early. It never backs up the day log, the dream archive, backup-state.db, the local backup folder, chat models, or audio folders, and retired databases are skipped while their older Drive copies stay untouched and nothing in Drive is deleted.",
+        "developer": "run_drive_backup [[1]] snapshots BACKUP_DBS [[2]] and extra DBs via _backup_names [[3]] and _snapshot [[4]], plus ARCHIVES [[5]] (code, logs, app, and a separate archive of sign-in files), EXTRA_FILES [[6]], unuploaded bak_items [[7]], and images. NOT_BACKED_UP [[8]], PRIVATE_DBS [[9]], and PRIVATE_DIRS [[10]] exclude today.db [[11]], dream_archive [[12]], backup-state.db [[13]], the local backup folder [[14]], chat models [[15]], and g2audio [[16]]. RETIRED_DBS [[17]] and RETIRED_CODE [[18]] are also never uploaded (existing Drive copies stay as they are, and nothing in Drive is deleted). Only items with a changed drive_hash in backup-state.db proceed."
       },
       "timing": "seconds when unchanged; longer when uploading big archives",
       "stores": [
@@ -5482,27 +6091,6 @@
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 854,
-          "symbol": "PRIVATE_DBS = (\"today\",)",
-          "what": "never backs up today.db"
-        },
-        {
-          "repo": "tablet",
-          "path": "core/rivia_gcal.py",
-          "line": 855,
-          "symbol": "PRIVATE_DIRS = (\"dream_archive\",)",
-          "what": "never backs up dream_archive"
-        },
-        {
-          "repo": "tablet",
-          "path": "core/rivia_gcal.py",
-          "line": 863,
-          "symbol": "RETIRED_CODE = (\"rivia_sched\", \"rivia_planner\", \"rivia_places\", \"rivia_settings\", \"rivia_approvals\")",
-          "what": "keeps retired modules out of Drive"
-        },
-        {
-          "repo": "tablet",
-          "path": "core/rivia_gcal.py",
           "line": 920,
           "symbol": "def _snapshot(con, name):",
           "what": "SQLite online backup snapshot"
@@ -5511,8 +6099,8 @@
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
           "line": 833,
-          "symbol": "ARCHIVES = (\"code\", \"secrets\", \"logs\", \"app\")",
-          "what": "code, secrets, logs, and app archives"
+          "symbol": "ARCHIVES = (",
+          "what": "code, logs, app, and a separate archive of sign-in files"
         },
         {
           "repo": "tablet",
@@ -5527,6 +6115,83 @@
           "line": 1204,
           "symbol": "def bak_items():",
           "what": "finds unuploaded local .bak copies"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 840,
+          "symbol": "NOT_BACKED_UP = (",
+          "what": "lists files and folders excluded from backup"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 854,
+          "symbol": "PRIVATE_DBS = (\"today\",)",
+          "what": "never backs up today.db"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 855,
+          "symbol": "PRIVATE_DIRS = (\"dream_archive\",)",
+          "what": "never backs up dream_archive"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 847,
+          "symbol": "today.db",
+          "what": "excludes day log from backup"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 848,
+          "symbol": "dream_archive",
+          "what": "excludes 3-night dream archive from backup"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 849,
+          "symbol": "backup-state.db",
+          "what": "excludes backup-state.db from backup"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 843,
+          "symbol": "/rivia/backup",
+          "what": "excludes local backup snapshot folder"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 841,
+          "symbol": "~/models",
+          "what": "excludes local chat models folder"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 844,
+          "symbol": "g2audio",
+          "what": "excludes local audio folder"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 824,
+          "symbol": "RETIRED_DBS = (",
+          "what": "never backs up retired DBs; Drive copies stay untouched"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_gcal.py",
+          "line": 863,
+          "symbol": "RETIRED_CODE = (\"rivia_sched\", \"rivia_planner\", \"rivia_places\", \"rivia_settings\", \"rivia_approvals\")",
+          "what": "keeps retired modules out of Drive"
         }
       ]
     },
@@ -5540,7 +6205,7 @@
       },
       "text": {
         "simple": "After a clean backup, the tablet deletes local backup copies older than 7 days already saved in Drive.",
-        "builder": "Only after the backup finishes cleanly, the pruner checks backup-state.db read-only, deletes local backup copies older than 7 days that are confirmed in the History Ledger, and trims server.log in place if it exceeds 50 MB.",
+        "builder": "Only after the morning backup finishes cleanly, the pruner checks backup-state.db read-only and deletes local backup copies older than 7 days that are confirmed in the History Ledger. It also trims server.log in place if the log grows past 50 MB so the tablet never fills up.",
         "developer": "~/bin/rivia-prune-baks.py runs only after RESULT: OK [[1]]. prune_baks [[2]] opens backup-state.db read-only [[3]] (note: its top docstring still mentions a retired DB name, though the code reads STATE_DB) and removes bak_items older than KEEP_DAYS 7 [[4]] that have a drive_bak.* key. trim_log [[5]] truncates server.log in place if over LOG_MAX_MB 50 MB [[6]]."
       },
       "timing": "a few seconds after successful daily backup",
@@ -5884,7 +6549,7 @@
           "edge": "solid",
           "wait": "",
           "note": {
-            "simple": "This copy rides quietly through the phone outbox and tablet gate just like your words did.",
+            "simple": "This copy waits in the phone's queue and passes the tablet guard just like your words did.",
             "builder": "Queued in the phone outbox and checked by the tablet security gate before saving, just like step 7.",
             "developer": "Enqueued as KIND_REPLY in TabletOutbox and routed through BearerGate before rivia_appraisal_app.reply_copy."
           }
@@ -6163,7 +6828,7 @@
           "edge": "solid",
           "wait": "",
           "note": {
-            "simple": "Reports token counts for Live voice; no reply copy is sent for Live.",
+            "simple": "Reports usage counts for Live voice; no reply copy is sent for Live.",
             "builder": "Reports token usage tagged as Live voice, while reply copy skips voice turns.",
             "developer": "PhoneUsageReporter tags kind as rivia_voice; ReplyCopyState ignores channel != 'text'."
           }
@@ -6467,9 +7132,9 @@
           "edge": "solid",
           "wait": "",
           "note": {
-            "simple": "Gemini pauses its reply and asks the phone to run a tool.",
-            "builder": "Gemini emits a completed stream event with requires_action and the requested tool name and arguments.",
-            "developer": "GeminiStreamEvent.Completed arrives with completionStatus 'requires_action' and functionCalls."
+            "simple": "Gemini pauses her reply and asks the phone to run a tool. Nothing Gemini asks for can change her mood.",
+            "builder": "Gemini pauses and asks the phone to run a tool with arguments. Gemini can read her mood from her instructions, but no tool it calls can ever change her mood.",
+            "developer": "GeminiStreamEvent.Completed arrives with completionStatus 'requires_action' and functionCalls. No tool exposed to Gemini can write to emotion.db."
           }
         },
         {
@@ -6641,8 +7306,8 @@
           "edge": "solid",
           "wait": "",
           "note": {
-            "simple": "Fetches the fresh tool list whenever the ping reports a new tool version.",
-            "builder": "Refetches tools/list automatically when the ping's tools_version differs from the cached version.",
+            "simple": "Fetches a fresh tool list whenever a tablet check-in shows the list changed.",
+            "builder": "Refetches her tool list automatically whenever a tablet ping shows her tool list version changed.",
             "developer": "pingTablet checks TabletToolBudget.shouldRefetchTools(fetchedVersion, pingVersion) before calling ensureTabletToolsLoaded."
           }
         },
@@ -6965,8 +7630,8 @@
           "edge": "solid",
           "wait": "",
           "note": {
-            "simple": "Only tried when no ping was received; these also fail quietly when the tablet is off.",
-            "builder": "Used only when ping is null or lacks turn/context; both legacy calls fail silently if the tablet is unreachable.",
+            "simple": "Only tried when the phone hasn't checked in recently; these also fail quietly when the tablet is off.",
+            "builder": "Used only when no ping was received or the combined route isn't listed; both older calls fail silently if the tablet is unreachable.",
             "developer": "TurnContextFetcher enters coroutineScope legacy branch when shouldUseCombined(ping) is false."
           }
         },

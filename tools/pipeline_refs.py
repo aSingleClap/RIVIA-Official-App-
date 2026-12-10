@@ -27,12 +27,69 @@ APP_SRC = os.path.join("app", "src", "main", "java", "com", "example")
 OWNER_FIRST_NAME = "jordan"
 BANNED = [
     OWNER_FIRST_NAME, "@gmail", "~/.rivia", ".rivia/", "admin_token", "app-token", "token.json", "tell-grok",
-    "trycloudflare", "cfargotunnel", ".ts.net", "tailscale", "aiza", "bearer ey", "mailbox",
+    "trycloudflare", "cfargotunnel", ".ts.net", "tailscale", "aiza", "bearer ey", "mailbox", "secrets",
     "fear", "scared", "afraid", "terrified",
 ]
 ALLOWED_HTTPS = ("generativelanguage.googleapis.com", "api.elevenlabs.io")
 IPV4 = re.compile(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b")
 PLACEHOLDER = re.compile(r"\[\[(\d+)]]")
+EXEMPT_NUMS = {"200", "400", "401", "403", "404", "405", "408", "413", "415", "429", "500", "502", "503", "504"}
+
+
+def _clean_num(s):
+    return s.replace("_", "").replace(",", "")
+
+
+def _symbol_numbers(refs):
+    """Numeric tokens found inside a node's ref symbols, with underscores/commas and Kotlin L/f suffixes stripped."""
+    sym = _clean_num(" ".join(r.get("symbol", "") for r in refs))
+    nums = set(re.findall(r"(?<![A-Za-z0-9_.])\d+(?:\.\d+)?(?=[LlFf]?(?![A-Za-z0-9_.]))", sym))
+    nums |= {n.lstrip("0") or "0" for n in list(nums) if "." not in n}
+    nums |= {n[:-2] for n in list(nums) if n.endswith(".0")}
+    return nums
+
+
+def unpinned_numbers(node):
+    """Numbers in a node's developer text (and fallback) that do not appear in any of its ref symbols."""
+    if node.get("lane") == "you":
+        return []
+    pinned = _symbol_numbers(node.get("refs", []))
+    out = []
+    seen = set()
+    for field in ("text", "fallback"):
+        dev = (node.get(field) or {}).get("developer", "")
+        if not dev:
+            continue
+        s = PLACEHOLDER.sub(" ", dev)
+        s = re.sub(r"https?://\S+", " ", s)
+        s = re.sub(r"(?<!\w)/[A-Za-z0-9_./:-]+", " ", s)
+        s = re.sub(r"\b(?:gemini|eleven|bge)-[A-Za-z0-9._-]+\b|\beleven_[A-Za-z0-9_]+\b", " ", s)
+        s = re.sub(r"\b(?:[lLpPHM]\d+(?:\.\d+)*|(?:Layer|Step)\s+\d+(?:\.\d+)*)\b", " ", s)
+        s = re.sub(r"\b[0-9a-f]{7}\b", " ", s)
+        s = re.sub(r"\b0o[0-7]+\b", lambda m: " " if m.group(0) in " ".join(r.get("symbol", "") for r in node.get("refs", [])) else m.group(0), s)
+        # Handle HH:MM times like 03:30 or 05:30: pinned if both h and m (or HHMM) appear in ref symbols
+        def _check_time(m):
+            hh, mm = m.group(1), m.group(2)
+            hhmm = hh + mm
+            h_i, m_i = str(int(hh)), str(int(mm))
+            if hhmm in pinned or (h_i in pinned and m_i in pinned):
+                return " "
+            if m.group(0) not in seen:
+                seen.add(m.group(0))
+                out.append(m.group(0))
+            return " "
+        s = re.sub(r"\b(\d{2}):(\d{2})\b", _check_time, s)
+        for m in re.finditer(r"\b\d+(?:[_,]\d+)*(?:\.\d+)?\b", s):
+            raw = m.group(0)
+            norm = _clean_num(raw)
+            if norm in EXEMPT_NUMS:
+                continue
+            if norm in pinned or (norm.endswith(".0") and norm[:-2] in pinned) or (norm + ".0") in pinned:
+                continue
+            if raw not in seen:
+                seen.add(raw)
+                out.append(raw)
+    return out
 
 
 def privacy_problems(text):
@@ -127,7 +184,7 @@ def main(argv=None):
     data = json.loads(raw)
     src = Sources(a.app, a.hub_git, a.hub_ref, a.hub, a.bin_dir)
 
-    counts = {"ok": 0, "moved": 0, "missing": 0, "unchecked": 0}
+    counts = {"ok": 0, "moved": 0, "missing": 0, "unchecked": 0, "unpinned": 0}
     problems = 0
     changed = False
     for node in data.get("nodes", []):
@@ -158,6 +215,9 @@ def main(argv=None):
                     problems += 1
                     print("placeholder: %s %s [[%d]] but the node has %d refs" % (
                         node.get("id"), field, n, len(refs)))
+        for num in unpinned_numbers(node):
+            counts["unpinned"] += 1
+            print("unpinned: %s %s" % (node.get("id"), num))
 
     for problem in privacy_problems(raw):
         problems += 1
@@ -176,8 +236,8 @@ def main(argv=None):
             f.write(dump(data))
         print("wrote %s" % asset_path)
 
-    print("refs: %d ok, %d moved, %d missing, %d unchecked" % (
-        counts["ok"], counts["moved"], counts["missing"], counts["unchecked"]))
+    print("refs: %d ok, %d moved, %d missing, %d unchecked, %d unpinned" % (
+        counts["ok"], counts["moved"], counts["missing"], counts["unchecked"], counts["unpinned"]))
     bad = counts["missing"] > 0 or (counts["moved"] > 0 and not a.fix_lines) or problems > 0
     return 1 if bad else 0
 
