@@ -102,6 +102,107 @@
       "refs": []
     },
     {
+      "id": "you.dictate",
+      "lane": "you",
+      "title": {
+        "simple": "Speak into dictation",
+        "builder": "Speak into dictation",
+        "developer": "Dictation trigger"
+      },
+      "text": {
+        "simple": "You tap the microphone button in the chat bar to speak instead of typing.",
+        "builder": "You open the dictation panel from the chat bar so your spoken words turn into text in the message box before you decide to send.",
+        "developer": "Tapping the mic button opens SphereDictationPanel inside ChatScreen, letting you review or edit speech before sending."
+      },
+      "timing": "until you tap done",
+      "refs": []
+    },
+    {
+      "id": "you.live",
+      "lane": "you",
+      "title": {
+        "simple": "Start Live voice",
+        "builder": "Start Live voice",
+        "developer": "Live voice entry"
+      },
+      "text": {
+        "simple": "You open Live voice mode for a hands-free back-and-forth conversation.",
+        "builder": "You enter Live mode from chat so Rivia listens continuously, detects when you stop speaking, and answers aloud without tapping send.",
+        "developer": "Opening Live mode starts LiveVoiceService and activates LiveSessionManager's hands-free listening loop."
+      },
+      "timing": "hands-free session",
+      "refs": []
+    },
+    {
+      "id": "you.photo",
+      "lane": "you",
+      "title": {
+        "simple": "Pick or share a photo",
+        "builder": "Pick or share a photo",
+        "developer": "Image picker or share intent"
+      },
+      "text": {
+        "simple": "You pick up to four photos, share one from another app, or tap Show Rivia.",
+        "builder": "You attach images by choosing up to 4 photos in chat, sharing an image from another app into Rivia, or tapping the Show Rivia quick-settings tile to capture your screen.",
+        "developer": "Images enter via ChatScreen PickMultipleVisualMedia [[1]], MainActivity.takeSharedImages for SEND/SEND_MULTIPLE [[2]], or ShowRiviaTileService."
+      },
+      "timing": "before sending",
+      "refs": [
+        {
+          "repo": "app",
+          "path": "ui/screens/ChatScreen.kt",
+          "line": 2371,
+          "symbol": "rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(ImageStore.MAX_PER_MESSAGE))",
+          "what": "photo picker up to 4 images"
+        },
+        {
+          "repo": "app",
+          "path": "MainActivity.kt",
+          "line": 88,
+          "symbol": "private fun takeSharedImages(intent: Intent?) {",
+          "what": "receives shared images or Show Rivia capture"
+        }
+      ]
+    },
+    {
+      "id": "you.listen",
+      "lane": "you",
+      "title": {
+        "simple": "Listen to a reply",
+        "builder": "Listen to a reply",
+        "developer": "Read-aloud trigger"
+      },
+      "text": {
+        "simple": "You tap the speaker button on a reply, or auto read-aloud starts after she answers.",
+        "builder": "You trigger read-aloud manually with the listen icon under a finished reply or enable automatic read-aloud in chat settings so typed replies play aloud right away.",
+        "developer": "AssistantMessageBubble onListen [[1]] routes through onListenMessage [[2]] to speakMarkdownMessage; typed replies also check settings.autoReadAloud [[3]]."
+      },
+      "timing": "on tap or right after typed reply",
+      "refs": [
+        {
+          "repo": "app",
+          "path": "ui/screens/ChatScreen.kt",
+          "line": 4920,
+          "symbol": "onClick = onListen,",
+          "what": "listen button on finished reply"
+        },
+        {
+          "repo": "app",
+          "path": "ui/screens/ChatScreen.kt",
+          "line": 598,
+          "symbol": "onListenMessage = { msg ->",
+          "what": "forwards listen tap to AudioPlayerManager"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3413,
+          "symbol": "settings.autoReadAloud &&",
+          "what": "auto read-aloud check after typed completion"
+        }
+      ]
+    },
+    {
       "id": "phone.send",
       "lane": "phone",
       "title": {
@@ -909,6 +1010,184 @@
       ]
     },
     {
+      "id": "phone.tool_loop",
+      "lane": "phone",
+      "title": {
+        "simple": "Run tool rounds with Gemini",
+        "builder": "Run tool rounds with Gemini",
+        "developer": "RiviaViewModel tool loop"
+      },
+      "text": {
+        "simple": "When Rivia asks for a tablet tool, the app runs it and hands the result back to Gemini.",
+        "builder": "If Gemini stops and asks to call one or more tools, the app runs them in order, packs the JSON results as a function result, and sends a follow-up request to Gemini. At most 3 tool rounds can run per reply.",
+        "developer": "RiviaViewModel loops while continueFnLoop && fnCallRound <= 3 [[1]]. When Gemini emits requires_action with functionCalls and fnCallRound < 3 [[2]], each tool runs through TabletToolBudget.callWithBudget [[3]], results are packed via geminiClient.buildFunctionResultInput [[4]], saved in currentOverrideInputSteps, and fnCallRound increments [[5]] for up to 4 Gemini requests total. Exhausting rounds with blank text triggers the No reply error [[6]]."
+      },
+      "timing": "up to 3 tool rounds (max 4 Gemini requests)",
+      "refs": [
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 2835,
+          "symbol": "while (continueFnLoop && fnCallRound <= 3) {",
+          "what": "caps tool loop at 3 rounds"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3009,
+          "symbol": "fnCallRound < 3",
+          "what": "runs tools only while rounds remain"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3054,
+          "symbol": "TabletToolBudget.callWithBudget(",
+          "what": "enforces per-tool timeout budget"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3073,
+          "symbol": "geminiClient.buildFunctionResultInput(",
+          "what": "formats tool JSON for Gemini"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3092,
+          "symbol": "fnCallRound++",
+          "what": "advances to next Gemini round"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3110,
+          "symbol": "\"No reply: Rivia wanted to use $toolName but it could not run (tool rounds used up or tablet tools off).\"",
+          "what": "error when 3 rounds finish without text"
+        }
+      ]
+    },
+    {
+      "id": "phone.tool_budget",
+      "lane": "phone",
+      "title": {
+        "simple": "Enforce tool time limit",
+        "builder": "Enforce tool time limit",
+        "developer": "TabletToolBudget.callWithBudget"
+      },
+      "text": {
+        "simple": "The phone gives each tool a strict time limit so a slow tablet cannot hang the reply.",
+        "builder": "Using the per-tool budgets advertised by the tablet's ping (or 30 seconds by default), the phone wraps each tool call in a timeout. The phone enforces this cap; the tablet only advertises the numbers.",
+        "developer": "TabletToolBudget.callWithBudget [[1]] reads ping.toolBudgets[toolName] or DEFAULT_BUDGET_S 30 s [[2]] and wraps the call in withTimeoutOrNull [[3]]. On timeout it returns timeoutResultJson [[4]] (code 'timeout'); other failures return code 'tablet_unreachable' [[5]] so Gemini can explain what didn't answer."
+      },
+      "timing": "per-tool ping budget, or 30 s default",
+      "fallback": {
+        "simple": "If a tool times out, Gemini receives a clear timeout note and tells you.",
+        "builder": "When a tool runs past its budget or fails, the phone passes a structured error JSON back to Gemini so Rivia can answer honestly instead of stalling.",
+        "developer": "Timeout yields timeoutResultJson [[4]]; other failures yield tablet_unreachable [[5]] inside callWithBudget [[1]]."
+      },
+      "refs": [
+        {
+          "repo": "app",
+          "path": "network/TabletToolBudget.kt",
+          "line": 62,
+          "symbol": "suspend fun callWithBudget(",
+          "what": "wraps tool call with timeout"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletToolBudget.kt",
+          "line": 28,
+          "symbol": "const val DEFAULT_BUDGET_S = TabletPingClient.DEFAULT_TOOL_BUDGET_S",
+          "what": "30 s default per-tool budget"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletToolBudget.kt",
+          "line": 89,
+          "symbol": "withTimeoutOrNull(timeoutMs) { deferred.await() }",
+          "what": "phone-side timeout enforcement"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletToolBudget.kt",
+          "line": 51,
+          "symbol": "fun timeoutResultJson(toolName: String, budgetSeconds: Int): JSONObject =",
+          "what": "JSON returned to Gemini on timeout"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletToolBudget.kt",
+          "line": 125,
+          "symbol": "put(\"code\", \"tablet_unreachable\")",
+          "what": "JSON returned on network or HTTP failure"
+        }
+      ]
+    },
+    {
+      "id": "phone.tool_call",
+      "lane": "phone",
+      "title": {
+        "simple": "Call tablet tool",
+        "builder": "Call tablet tool",
+        "developer": "TabletMcpClient.callTool"
+      },
+      "text": {
+        "simple": "The app sends Rivia's tool request to the tablet and waits for its structured answer.",
+        "builder": "The phone sends a JSON-RPC tools/call request to Rivia's tablet MCP endpoint using the app bearer token, retrying once on a transient error, and signs out if the tablet replies with 401.",
+        "developer": "TabletMcpClient.callTool [[1]] POSTs JSON-RPC method tools/call [[2]] to /rivia/v1/mcp via postJsonRpcWithRetry [[3]] (10 s connect [[4]], 30 s read [[5]], 2 attempts). RiviaViewModel logs the outcome and calls handleTabletHttp401IfNeeded [[6]] if errorCode is http_401."
+      },
+      "timing": "10 s connect, 30 s read (bounded by tool budget)",
+      "routes": [
+        "POST /rivia/v1/mcp (tools/call)"
+      ],
+      "refs": [
+        {
+          "repo": "app",
+          "path": "network/TabletMcpClient.kt",
+          "line": 355,
+          "symbol": "suspend fun callTool(",
+          "what": "invokes one MCP tool on the tablet"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletMcpClient.kt",
+          "line": 386,
+          "symbol": "put(\"method\", \"tools/call\")",
+          "what": "JSON-RPC tools/call method"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletMcpClient.kt",
+          "line": 512,
+          "symbol": "private fun postJsonRpcWithRetry(",
+          "what": "retries JSON-RPC transport once"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletMcpClient.kt",
+          "line": 147,
+          "symbol": ".connectTimeout(10, TimeUnit.SECONDS)",
+          "what": "10 s connect timeout"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletMcpClient.kt",
+          "line": 148,
+          "symbol": ".readTimeout(30, TimeUnit.SECONDS)",
+          "what": "30 s read timeout"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3068,
+          "symbol": "handleTabletHttp401IfNeeded(outcome.errorCode)",
+          "what": "signs out on 401"
+        }
+      ]
+    },
+    {
       "id": "phone.reply_copy",
       "lane": "phone",
       "title": {
@@ -1087,6 +1366,527 @@
       ]
     },
     {
+      "id": "phone.dictation",
+      "lane": "phone",
+      "title": {
+        "simple": "Speech to text",
+        "builder": "Speech to text",
+        "developer": "SphereDictationPanel"
+      },
+      "text": {
+        "simple": "Android turns your voice into words and drops them into the message box.",
+        "builder": "The dictation panel runs Android's speech recognizer with your chosen language and optional offline mode, restarts automatically on brief silence, and places the finished words into the composer box without sending.",
+        "developer": "SphereDictationPanel [[1]] creates Android SpeechRecognizer [[2]], sets EXTRA_LANGUAGE and optional EXTRA_PREFER_OFFLINE [[3]], restarts on ERROR_NO_MATCH or ERROR_SPEECH_TIMEOUT [[4]], and writes final text into composerText in onDone [[5]]."
+      },
+      "timing": "live partials; lands in composer on Done",
+      "refs": [
+        {
+          "repo": "app",
+          "path": "ui/screens/ChatScreen.kt",
+          "line": 4139,
+          "symbol": "private fun SphereDictationPanel(",
+          "what": "dictation UI and recognizer host"
+        },
+        {
+          "repo": "app",
+          "path": "ui/screens/ChatScreen.kt",
+          "line": 4211,
+          "symbol": "val recognizer = SpeechRecognizer.createSpeechRecognizer(context)",
+          "what": "Android speech recognizer instance"
+        },
+        {
+          "repo": "app",
+          "path": "ui/screens/ChatScreen.kt",
+          "line": 4284,
+          "symbol": "putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)",
+          "what": "optional on-device recognition preference"
+        },
+        {
+          "repo": "app",
+          "path": "ui/screens/ChatScreen.kt",
+          "line": 4236,
+          "symbol": "(error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||",
+          "what": "restarts dictation after silence"
+        },
+        {
+          "repo": "app",
+          "path": "ui/screens/ChatScreen.kt",
+          "line": 3956,
+          "symbol": "onDone = { finalDictatedText ->",
+          "what": "places dictated words into composerText"
+        }
+      ]
+    },
+    {
+      "id": "phone.live_session",
+      "lane": "phone",
+      "title": {
+        "simple": "Live listening loop",
+        "builder": "Live listening loop",
+        "developer": "LiveVoiceService & LiveSessionManager"
+      },
+      "text": {
+        "simple": "A background voice service listens for your speech and detects when you finish talking.",
+        "builder": "Live mode runs a foreground microphone and media service while listening with Android speech recognition, Silero voice activity detection to spot end of speech, and an on-device acoustic emotion model guarded by a 300-millisecond barrier.",
+        "developer": "LiveVoiceService [[1]] starts LiveSessionManager.onServiceStarted [[2]]. startListening [[3]] pairs SpeechRecognizer with MicSharingRecorder.startCaptureForLiveTurn [[4]] using SileroVadManager [[5]], a 3000 ms PIPE_CLOSE_FALLBACK_TIMEOUT_MS [[6]], and EmotionModelManager [[7]] capped at EMOTION_BARRIER_TIMEOUT_MS 300 ms [[8]] before processUserSpokenTurn [[9]]."
+      },
+      "timing": "300 ms emotion barrier, 3 s transcript fallback",
+      "fallback": {
+        "simple": "If emotion scoring takes too long, she still answers from your spoken words.",
+        "builder": "If the on-device emotion model exceeds 300 milliseconds or mic capture is unavailable, the turn continues immediately using the speech transcript alone.",
+        "developer": "awaitEmotionScoresWithBarrier [[8]] never holds the reply past EMOTION_BARRIER_TIMEOUT_MS 300 ms; fallback timer fires at 3000 ms [[6]]."
+      },
+      "refs": [
+        {
+          "repo": "app",
+          "path": "service/LiveVoiceService.kt",
+          "line": 17,
+          "symbol": "class LiveVoiceService : Service() {",
+          "what": "foreground service for Live voice"
+        },
+        {
+          "repo": "app",
+          "path": "service/LiveSessionManager.kt",
+          "line": 530,
+          "symbol": "fun onServiceStarted() {",
+          "what": "initializes Live session loop"
+        },
+        {
+          "repo": "app",
+          "path": "service/LiveSessionManager.kt",
+          "line": 716,
+          "symbol": "private fun startListening() {",
+          "what": "starts recognizer, VAD, and mic capture"
+        },
+        {
+          "repo": "app",
+          "path": "service/LiveSessionManager.kt",
+          "line": 1381,
+          "symbol": "MicSharingRecorder.startCaptureForLiveTurn(",
+          "what": "captures audio alongside recognizer"
+        },
+        {
+          "repo": "app",
+          "path": "audio/SileroVadManager.kt",
+          "line": 183,
+          "symbol": "class SileroVadManager(private val context: Context) {",
+          "what": "on-device Silero VAD detector"
+        },
+        {
+          "repo": "app",
+          "path": "service/LiveSessionManager.kt",
+          "line": 95,
+          "symbol": "const val PIPE_CLOSE_FALLBACK_TIMEOUT_MS = 3000L",
+          "what": "3 s transcript fallback after VAD end"
+        },
+        {
+          "repo": "app",
+          "path": "audio/EmotionModelManager.kt",
+          "line": 71,
+          "symbol": "class EmotionModelManager(private val context: Context) {",
+          "what": "on-device acoustic emotion scorer"
+        },
+        {
+          "repo": "app",
+          "path": "service/LiveSessionManager.kt",
+          "line": 97,
+          "symbol": "const val EMOTION_BARRIER_TIMEOUT_MS = 300L",
+          "what": "300 ms emotion scoring barrier"
+        },
+        {
+          "repo": "app",
+          "path": "service/LiveSessionManager.kt",
+          "line": 1480,
+          "symbol": "private fun processUserSpokenTurn(",
+          "what": "dispatches finalized transcript"
+        }
+      ]
+    },
+    {
+      "id": "phone.live_turn",
+      "lane": "phone",
+      "title": {
+        "simple": "Prepare Live voice turn",
+        "builder": "Prepare Live voice turn",
+        "developer": "RiviaViewModel.executeLiveVoiceTurnInChat"
+      },
+      "text": {
+        "simple": "The app saves your spoken turn locally and starts Rivia's Live voice reply.",
+        "builder": "Before calling Gemini, the app saves your spoken message with a voice duration label, logs local dispatch telemetry in the phone database, and enters the shared turn runner in Live voice mode with no words copy.",
+        "developer": "LiveSessionManager wires into RiviaViewModel.executeLiveVoiceTurnInChat [[1]], which inserts the voice MessageEntity [[2]], writes a local TurnDispatchLogEntity payload [[3]] (acoustic and dispatch data stay on phone), and calls executeAssistantTurn with channel = RiviaChannel.LIVE_VOICE [[4]] (voice style and H7 cap)."
+      },
+      "timing": "a few milliseconds",
+      "stores": [
+        "messages table (voice channel)",
+        "turn_dispatch_logs table (local to phone)"
+      ],
+      "refs": [
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3691,
+          "symbol": "private suspend fun executeLiveVoiceTurnInChat(",
+          "what": "handles one spoken Live turn"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3748,
+          "symbol": "dao.insertMessage(userMsg)",
+          "what": "saves voice user message in Room"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3812,
+          "symbol": "dao.insertTurnDispatchLog(",
+          "what": "stores local dispatch payload in Room"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3834,
+          "symbol": "channel = RiviaChannel.LIVE_VOICE,",
+          "what": "starts assistant turn in voice channel"
+        }
+      ]
+    },
+    {
+      "id": "phone.live_sentences",
+      "lane": "phone",
+      "title": {
+        "simple": "Split Live reply into sentences",
+        "builder": "Split Live reply into sentences",
+        "developer": "LiveSessionManager.onReplyDelta"
+      },
+      "text": {
+        "simple": "As Rivia's answer streams in, each finished sentence is sent straight to voice synthesis.",
+        "builder": "Rather than waiting for the entire reply to finish, the phone splits incoming text deltas at sentence boundaries, respects any spoken sentence limit, updates the Live caption, and pushes each complete sentence onto the audio channel.",
+        "developer": "LiveSessionManager.processUserSpokenTurn starts player.startLiveTurnStream [[1]]. Inside onReplyDelta [[2]], TextAudioTagProcessor.splitIntoSentences [[3]] extracts completed sentences and calls player.enqueueLiveSentence [[4]], stopping at h7Limit if active [[5]], while onTurnComplete flushes the final sentence [[6]]."
+      },
+      "timing": "real-time per completed sentence",
+      "refs": [
+        {
+          "repo": "app",
+          "path": "service/LiveSessionManager.kt",
+          "line": 1496,
+          "symbol": "player.startLiveTurnStream(",
+          "what": "opens Live TTS queue before Gemini reply"
+        },
+        {
+          "repo": "app",
+          "path": "service/LiveSessionManager.kt",
+          "line": 1551,
+          "symbol": "/* onReplyDelta = */ { delta ->",
+          "what": "splits streaming reply into sentences"
+        },
+        {
+          "repo": "app",
+          "path": "service/LiveSessionManager.kt",
+          "line": 1554,
+          "symbol": "TextAudioTagProcessor.splitIntoSentences(rawReplyAccumulator.toString())",
+          "what": "sentence boundary splitter"
+        },
+        {
+          "repo": "app",
+          "path": "service/LiveSessionManager.kt",
+          "line": 1583,
+          "symbol": "player.enqueueLiveSentence(sentencesSoFar[enqueuedSentenceCount])",
+          "what": "pushes complete sentence to TTS queue"
+        },
+        {
+          "repo": "app",
+          "path": "service/LiveSessionManager.kt",
+          "line": 1578,
+          "symbol": "if (h7Limit != null && enqueuedSentenceCount >= h7Limit) {",
+          "what": "enforces H7 spoken sentence cap"
+        },
+        {
+          "repo": "app",
+          "path": "service/LiveSessionManager.kt",
+          "line": 1593,
+          "symbol": "/* onTurnComplete = */ {",
+          "what": "enqueues final sentence on turn end"
+        }
+      ]
+    },
+    {
+      "id": "phone.show_tile",
+      "lane": "phone",
+      "title": {
+        "simple": "Show Rivia screen capture",
+        "builder": "Show Rivia screen capture",
+        "developer": "ShowRiviaTileService & ScreenCaptureActivity"
+      },
+      "text": {
+        "simple": "Tapping the Show Rivia quick tile takes a screenshot and opens chat with it attached.",
+        "builder": "The quick-settings tile launches a transparent capture activity that asks Android for screen projection permission, waits briefly for the prompt to fade, grabs a frame, saves it to app storage, and brings Rivia chat to the front.",
+        "developer": "ShowRiviaTileService.onClick [[1]] launches ScreenCaptureActivity [[2]], which requests MediaProjection [[3]], starts ScreenCaptureService (3 s ready timeout [[4]]), waits 500 ms [[5]], retries frame grab every 100 ms [[6]], saves via ImageStore.save [[7]], and sends ACTION_SHOW_RIVIA [[8]] to MainActivity."
+      },
+      "timing": "about 0.6 s after capture consent",
+      "stores": [
+        "app filesDir/images (private JPEG)"
+      ],
+      "refs": [
+        {
+          "repo": "app",
+          "path": "capture/ShowRiviaTileService.kt",
+          "line": 59,
+          "symbol": "override fun onClick() {",
+          "what": "quick-settings tile click handler"
+        },
+        {
+          "repo": "app",
+          "path": "capture/ShowRiviaTileService.kt",
+          "line": 61,
+          "symbol": "val intent = Intent(this, ScreenCaptureActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)",
+          "what": "opens capture consent activity"
+        },
+        {
+          "repo": "app",
+          "path": "capture/ScreenCaptureActivity.kt",
+          "line": 50,
+          "symbol": "mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())",
+          "what": "requests MediaProjection permission"
+        },
+        {
+          "repo": "app",
+          "path": "capture/ScreenCaptureActivity.kt",
+          "line": 65,
+          "symbol": "withTimeoutOrNull(3_000) { ScreenCaptureService.ready.await() } ?: error(\"capture service didn't start\")",
+          "what": "3 s wait for foreground capture service"
+        },
+        {
+          "repo": "app",
+          "path": "capture/ScreenCaptureActivity.kt",
+          "line": 81,
+          "symbol": "delay(500)",
+          "what": "500 ms wait for system prompt fade"
+        },
+        {
+          "repo": "app",
+          "path": "capture/ScreenCaptureActivity.kt",
+          "line": 92,
+          "symbol": "if (bitmap == null) delay(100)",
+          "what": "100 ms frame retry loop"
+        },
+        {
+          "repo": "app",
+          "path": "capture/ScreenCaptureActivity.kt",
+          "line": 96,
+          "symbol": "val file = ImageStore.save(this@ScreenCaptureActivity, shot) ?: error(\"couldn't save\")",
+          "what": "saves resized JPEG into app storage"
+        },
+        {
+          "repo": "app",
+          "path": "capture/ScreenCaptureActivity.kt",
+          "line": 99,
+          "symbol": ".setAction(ACTION_SHOW_RIVIA)",
+          "what": "delivers image path to MainActivity"
+        }
+      ]
+    },
+    {
+      "id": "phone.image_store",
+      "lane": "phone",
+      "title": {
+        "simple": "Prepare and store photos",
+        "builder": "Prepare and store photos",
+        "developer": "ImageStore & pendingImages"
+      },
+      "text": {
+        "simple": "Photos are copied into app storage, resized to fit cleanly, and held ready in the message bar.",
+        "builder": "Selected or shared images are copied immediately into private app storage so permissions from other apps never expire, scaled down to at most 1600 pixels on the longest side at 85% JPEG quality, and capped at 4 per message.",
+        "developer": "RiviaViewModel.addPendingImages [[1]] imports URIs through ImageStore.import [[2]], while addPendingImagePath [[3]] accepts Show Rivia files passing ImageStore.isOurs [[4]]. ImageStore scales to MAX_SIDE 1600 px [[5]] at JPEG_QUALITY 85 [[6]] (MAX_PER_MESSAGE 4 [[7]]), and MainActivity pulls the user back to CHAT when pendingImages is non-empty [[8]]."
+      },
+      "timing": "tens of milliseconds per photo",
+      "stores": [
+        "app filesDir/images (private JPEG, up to 4 per message)"
+      ],
+      "refs": [
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 2296,
+          "symbol": "fun addPendingImages(uris: List<android.net.Uri>) {",
+          "what": "queues picked or shared photos"
+        },
+        {
+          "repo": "app",
+          "path": "media/ImageStore.kt",
+          "line": 40,
+          "symbol": "suspend fun import(context: Context, uri: Uri): File? =",
+          "what": "copies and resizes external URI"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 2307,
+          "symbol": "fun addPendingImagePath(path: String) {",
+          "what": "queues internal screenshot file"
+        },
+        {
+          "repo": "app",
+          "path": "media/ImageStore.kt",
+          "line": 33,
+          "symbol": "fun isOurs(context: Context, path: String): Boolean =",
+          "what": "verifies path is in app images folder"
+        },
+        {
+          "repo": "app",
+          "path": "media/ImageStore.kt",
+          "line": 23,
+          "symbol": "const val MAX_SIDE = 1600",
+          "what": "1600 px longest-side cap"
+        },
+        {
+          "repo": "app",
+          "path": "media/ImageStore.kt",
+          "line": 24,
+          "symbol": "const val JPEG_QUALITY = 85",
+          "what": "85% JPEG compression"
+        },
+        {
+          "repo": "app",
+          "path": "media/ImageStore.kt",
+          "line": 25,
+          "symbol": "const val MAX_PER_MESSAGE = 4",
+          "what": "4 photos max per message"
+        },
+        {
+          "repo": "app",
+          "path": "MainActivity.kt",
+          "line": 131,
+          "symbol": "currentDestination = RiviaDestination.CHAT",
+          "what": "opens chat when photo arrives"
+        }
+      ]
+    },
+    {
+      "id": "phone.photo_copy",
+      "lane": "phone",
+      "title": {
+        "simple": "Queue photo copies",
+        "builder": "Queue photo copies",
+        "developer": "TrustThumbs.sendPhotos"
+      },
+      "text": {
+        "simple": "When the tablet's day log is active, the app queues copies of your photos to go there too.",
+        "builder": "Right after queuing your words, the app checks if the tablet lists the day log switch. If so, it queues each attached photo in the outbox under the same message ID so the tablet can keep it alongside your message.",
+        "developer": "TrustThumbs.sendPhotos [[1]] returns early unless paths is non-empty and LayerSwitches.memoryOnTablet() [[2]] (tablet lists l9) is true. For each path it builds TabletOutbox.imageBody [[3]] and enqueues KIND_IMAGE [[4]] under the words copy's messageId (or a new UUID if photo-only)."
+      },
+      "timing": "instant; sent via outbox",
+      "switches": [
+        "l9"
+      ],
+      "stores": [
+        "outbox table (KIND_IMAGE)"
+      ],
+      "refs": [
+        {
+          "repo": "app",
+          "path": "ui/screens/TrustThumbs.kt",
+          "line": 119,
+          "symbol": "fun sendPhotos(paths: List<String>, messageId: String?, chatId: String?) {",
+          "what": "queues attached photos for tablet"
+        },
+        {
+          "repo": "app",
+          "path": "ui/screens/TrustThumbs.kt",
+          "line": 120,
+          "symbol": "if (paths.isEmpty() || !LayerSwitches.memoryOnTablet()) return",
+          "what": "requires l9 on tablet"
+        },
+        {
+          "repo": "app",
+          "path": "ui/screens/TrustThumbs.kt",
+          "line": 125,
+          "symbol": "val body = TabletOutbox.imageBody(path, chatId, at)",
+          "what": "creates outbox image payload"
+        },
+        {
+          "repo": "app",
+          "path": "ui/screens/TrustThumbs.kt",
+          "line": 126,
+          "symbol": "viewModel.tabletOutbox.enqueue(TabletOutbox.KIND_IMAGE, id, chatId, body.toString())",
+          "what": "enqueues KIND_IMAGE in Room outbox"
+        }
+      ]
+    },
+    {
+      "id": "phone.speak",
+      "lane": "phone",
+      "title": {
+        "simple": "Prepare reply for speech",
+        "builder": "Prepare reply for speech",
+        "developer": "AudioPlayerManager.speakMarkdownMessage"
+      },
+      "text": {
+        "simple": "The app strips formatting and splits Rivia's reply into sentences to turn into speech.",
+        "builder": "When read-aloud starts, the app checks for an ElevenLabs key and chosen voice, strips markdown while keeping audio tags if the chosen model supports them, splits the reply into sentences, and initializes the playback timeline.",
+        "developer": "AudioPlayerManager.speakMarkdownMessage [[1]] calls speakMarkdownMessageInternalOnMain [[2]], checks ElevenLabs key and voiceId [[3]], selects voicePrefs.readAloudModelId (default eleven_v4) or liveModelId [[4]], runs TextAudioTagProcessor.toSpeakableText [[5]] and splitIntoSentences [[6]], builds PlaybackTimeline [[7]], and streams each sentence via streamSentenceToFile [[8]]."
+      },
+      "timing": "starts streaming first sentence right away",
+      "refs": [
+        {
+          "repo": "app",
+          "path": "audio/AudioPlayerManager.kt",
+          "line": 434,
+          "symbol": "fun speakMarkdownMessage(",
+          "what": "entry point for reply read-aloud"
+        },
+        {
+          "repo": "app",
+          "path": "audio/AudioPlayerManager.kt",
+          "line": 461,
+          "symbol": "private fun speakMarkdownMessageInternalOnMain(",
+          "what": "prepares TTS stream and timeline"
+        },
+        {
+          "repo": "app",
+          "path": "audio/AudioPlayerManager.kt",
+          "line": 487,
+          "symbol": "if (apiKey.isBlank()) {",
+          "what": "validates ElevenLabs key before calling API"
+        },
+        {
+          "repo": "app",
+          "path": "audio/AudioPlayerManager.kt",
+          "line": 506,
+          "symbol": "if (isLiveChannel) voicePrefs.liveModelId else voicePrefs.readAloudModelId",
+          "what": "picks typed or live TTS model"
+        },
+        {
+          "repo": "app",
+          "path": "util/TextAudioTagProcessor.kt",
+          "line": 70,
+          "symbol": "fun toSpeakableText(markdown: String, keepAudioTags: Boolean): String {",
+          "what": "cleans markdown for speech"
+        },
+        {
+          "repo": "app",
+          "path": "util/TextAudioTagProcessor.kt",
+          "line": 132,
+          "symbol": "fun splitIntoSentences(speakableText: String): List<String> {",
+          "what": "splits text into sentence chunks"
+        },
+        {
+          "repo": "app",
+          "path": "audio/AudioPlayerManager.kt",
+          "line": 528,
+          "symbol": "timeline = PlaybackTimeline(sentences.map { it.length })",
+          "what": "initializes estimated scrubber timeline"
+        },
+        {
+          "repo": "app",
+          "path": "audio/AudioPlayerManager.kt",
+          "line": 540,
+          "symbol": "elevenLabsClient.streamSentenceToFile(",
+          "what": "synthesizes one sentence at a time"
+        }
+      ]
+    },
+    {
       "id": "cloud.gemini",
       "lane": "cloud",
       "title": {
@@ -1173,6 +1973,83 @@
           "line": 1063,
           "symbol": "\"$BASE_URL/interactions/$id?alt=sse&stream=true&last_event_id=$lastEventId\"",
           "what": "resumes dropped stream from last event"
+        }
+      ]
+    },
+    {
+      "id": "cloud.elevenlabs",
+      "lane": "cloud",
+      "title": {
+        "simple": "ElevenLabs turns text to speech",
+        "builder": "ElevenLabs turns text to speech",
+        "developer": "ElevenLabsClient.executeTtsStreamRequest"
+      },
+      "text": {
+        "simple": "ElevenLabs turns each sentence into an audio clip, falling back to a backup voice model if needed.",
+        "builder": "For every sentence, the app calls ElevenLabs' streaming text-to-speech API (typically eleven_v4 for typed replies or eleven_v4_turbo for Live) and saves an MP3 clip in cache. If the primary model rejects the request, it automatically falls back to eleven_flash_v2_5.",
+        "developer": "ElevenLabsClient.executeTtsStreamRequest [[1]] POSTs to https://api.elevenlabs.io/v1/text-to-speech/{voiceId}/stream [[2]] (BASE_URL [[3]]) with xi-api-key, previous_text continuity, and 25 s connect / 60 s read timeouts [[4]]. On failure in streamSentenceToFile [[5]], it retries with FALLBACK_MODEL_ID eleven_flash_v2_5 [[6]] (stripping audio tags) and emits a notice [[7]]."
+      },
+      "timing": "25 s connect, 60 s read per sentence",
+      "routes": [
+        "POST https://api.elevenlabs.io/v1/text-to-speech/{voiceId}/stream"
+      ],
+      "stores": [
+        "temporary MP3 files in app cacheDir"
+      ],
+      "fallback": {
+        "simple": "If the main voice model rejects a line, it retries with a faster backup model.",
+        "builder": "When the primary model fails, ElevenLabsClient automatically strips audio tags and retries with eleven_flash_v2_5; if both fail, Live or read-aloud reports the error.",
+        "developer": "streamSentenceToFile [[5]] falls back to FALLBACK_MODEL_ID [[6]] with a notice [[7]], returning Result.failure if the fallback also fails."
+      },
+      "refs": [
+        {
+          "repo": "app",
+          "path": "network/ElevenLabsClient.kt",
+          "line": 301,
+          "symbol": "private fun executeTtsStreamRequest(",
+          "what": "streams one sentence MP3 to cacheDir"
+        },
+        {
+          "repo": "app",
+          "path": "network/ElevenLabsClient.kt",
+          "line": 357,
+          "symbol": "val url = \"$BASE_URL/v1/text-to-speech/$voiceId/stream?output_format=$outputFormat\"",
+          "what": "TTS streaming URL"
+        },
+        {
+          "repo": "app",
+          "path": "network/ElevenLabsClient.kt",
+          "line": 50,
+          "symbol": "private const val BASE_URL = \"https://api.elevenlabs.io\"",
+          "what": "ElevenLabs API host"
+        },
+        {
+          "repo": "app",
+          "path": "network/ElevenLabsClient.kt",
+          "line": 69,
+          "symbol": ".readTimeout(60, TimeUnit.SECONDS)",
+          "what": "60 s read timeout (25 s connect)"
+        },
+        {
+          "repo": "app",
+          "path": "network/ElevenLabsClient.kt",
+          "line": 280,
+          "symbol": "val fallbackTry =",
+          "what": "retries with fallback model on rejection"
+        },
+        {
+          "repo": "app",
+          "path": "network/ElevenLabsClient.kt",
+          "line": 52,
+          "symbol": "const val FALLBACK_MODEL_ID = \"eleven_flash_v2_5\"",
+          "what": "fallback TTS model id"
+        },
+        {
+          "repo": "app",
+          "path": "network/ElevenLabsClient.kt",
+          "line": 294,
+          "symbol": "fallbackNotice = \"$initialError — fell back to $FALLBACK_MODEL_ID\",",
+          "what": "surfaces fallback notice"
         }
       ]
     },
@@ -2336,6 +3213,73 @@
       ]
     },
     {
+      "id": "tablet.image",
+      "lane": "tablet",
+      "title": {
+        "simple": "Save photo on tablet",
+        "builder": "Save photo on tablet",
+        "developer": "rivia_memory_app.image & save_image"
+      },
+      "text": {
+        "simple": "The tablet checks that the upload is a real JPEG under 4 megabytes and saves it privately.",
+        "builder": "Exempt from the 64 KB phone cap, the image route streams up to 4 MB, verifies the JPEG header, and writes the file atomically into a dated folder on the tablet when the day log is on. It never sends the photo back.",
+        "developer": "rivia_memory_app.image [[1]] caps uploads at memory.IMAGE_MAX 4 MB [[2]] (413 too_big) and calls rivia_memory.save_image [[3]]. It skips when l9 is off, checks JPEG magic bytes (415 not_jpeg) [[4]], writes atomically via a .part file (folder mode 700, file mode 600) [[5]] under images/<day>/<sha256>.jpg, and logs a day-log row."
+      },
+      "timing": "tens of milliseconds",
+      "switches": [
+        "l9"
+      ],
+      "routes": [
+        "POST /phone/v1/turn/image"
+      ],
+      "stores": [
+        "~/rivia/images/<day>/<sha256>.jpg (mode 600)",
+        "today.db events (kind image)"
+      ],
+      "fallback": {
+        "simple": "If the day log is off or the file isn't a JPEG, it is not saved.",
+        "builder": "When Layer 9 is off, save_image returns kept false without writing; non-JPEG uploads get 415 and oversized files get 413.",
+        "developer": "save_image [[3]] returns early when logging_on() is false, returns 415 on bad magic bytes [[4]], and image [[1]] returns 413 past IMAGE_MAX [[2]]."
+      },
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_memory_app.py",
+          "line": 370,
+          "symbol": "async def image(request: Request):",
+          "what": "POST /phone/v1/turn/image handler"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_memory.py",
+          "line": 45,
+          "symbol": "IMAGE_MAX = 4 * 1024 * 1024    # the app sends JPEGs of at most 1600 px a side (a few hundred KB); this is the ceiling",
+          "what": "4 MB photo size cap"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_memory.py",
+          "line": 354,
+          "symbol": "def save_image(data, message_id, chat_id=None, at_ms=None, now=None):",
+          "what": "validates JPEG and writes private file"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_memory.py",
+          "line": 369,
+          "symbol": "if not bytes(data[:3]) == b\"\\xff\\xd8\\xff\":",
+          "what": "enforces JPEG magic header"
+        },
+        {
+          "repo": "tablet",
+          "path": "memory/rivia_memory.py",
+          "line": 382,
+          "symbol": "tmp = path + \".part\"",
+          "what": "atomic .part write before rename"
+        }
+      ]
+    },
+    {
       "id": "tablet.usage",
       "lane": "tablet",
       "title": {
@@ -2422,6 +3366,171 @@
       ]
     },
     {
+      "id": "tablet.registry",
+      "lane": "tablet",
+      "title": {
+        "simple": "Check allowed tools",
+        "builder": "Check allowed tools",
+        "developer": "rivia_registry & _RiviaDoorFilter"
+      },
+      "text": {
+        "simple": "The tablet checks its single tool list and blocks any tool that is switched off or off-limits.",
+        "builder": "Rivia's door exposes only the three built-in read-only tools from the central registry, filtered by switch state on both listing and calling. Phone routes and mood-changing paths are strictly forbidden here.",
+        "developer": "doors/rivia_registry.py REGISTRY [[1]] holds check_myself, my_tools, and my_recent_tool_use (all kind='reads', switch=None). _is_forbidden_name [[2]] bars app_*, /phone/, and hub names; _RiviaDoorFilter.on_list_tools [[3]] filters tools/list via is_listed [[4]]; _wrap_entry_fn re-checks is_listed per call, returning code switched_off [[5]] if off. Nothing here may change her mood [[6]]."
+      },
+      "timing": "instant",
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_registry.py",
+          "line": 225,
+          "symbol": "REGISTRY: list[ToolEntry] = [",
+          "what": "single source of truth for Rivia tools"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_registry.py",
+          "line": 55,
+          "symbol": "def _is_forbidden_name(name: str) -> bool:",
+          "what": "blocks phone and hub tool names"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_registry.py",
+          "line": 490,
+          "symbol": "async def on_list_tools(self, context, call_next):",
+          "what": "filters tools/list by live switches"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_registry.py",
+          "line": 362,
+          "symbol": "def is_listed(entry: ToolEntry) -> bool:",
+          "what": "checks switch state for each tool"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_registry.py",
+          "line": 454,
+          "symbol": "return {\"ok\": False, \"code\": \"switched_off\"}",
+          "what": "per-call switch guard"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_registry.py",
+          "line": 12,
+          "symbol": "#   - Nothing here changes Rivia's mood, and no tool may.",
+          "what": "enforces mood read-only rule"
+        }
+      ]
+    },
+    {
+      "id": "tablet.tool_run",
+      "lane": "tablet",
+      "title": {
+        "simple": "Run Rivia's tablet tool",
+        "builder": "Run Rivia's tablet tool",
+        "developer": "check_myself, my_tools & my_recent_tool_use"
+      },
+      "text": {
+        "simple": "The tablet runs Rivia's read-only check and returns numbers or status.",
+        "builder": "Each of Rivia's three tools is read-only and advertises a time budget to the phone: 10 seconds for check_myself (system and backup numbers) and 5 seconds each for my_tools and my_recent_tool_use.",
+        "developer": "check_myself [[1]] (time_budget_s 10 [[2]]) returns numeric uptime, clock, battery, Google, backup, dream, health (when l4.8 is on), errors, and restarts; my_tools [[3]] (time_budget_s 5 [[4]]) lists active tools and skill modes; my_recent_tool_use [[5]] (time_budget_s 5 [[6]]) queries core.db calls clamped 1-100, excluding phone routes and app_*."
+      },
+      "timing": "advertised budgets: 10 s, 5 s, 5 s (enforced by phone)",
+      "switches": [
+        "l4.8"
+      ],
+      "routes": [
+        "POST /rivia/v1/mcp (tools/call)"
+      ],
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_registry.py",
+          "line": 76,
+          "symbol": "def check_myself() -> dict:",
+          "what": "returns numeric self-status snapshot"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_registry.py",
+          "line": 237,
+          "symbol": "time_budget_s=10,",
+          "what": "10 s advertised budget for check_myself"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_registry.py",
+          "line": 156,
+          "symbol": "def my_tools() -> dict:",
+          "what": "lists enabled tools and skill modes"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_registry.py",
+          "line": 250,
+          "symbol": "time_budget_s=5,",
+          "what": "5 s advertised budget for my_tools"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_registry.py",
+          "line": 175,
+          "symbol": "def my_recent_tool_use(limit: int = 20) -> dict:",
+          "what": "reads Rivia's recent tool calls"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_registry.py",
+          "line": 263,
+          "symbol": "time_budget_s=5,",
+          "what": "5 s advertised budget for my_recent_tool_use"
+        }
+      ]
+    },
+    {
+      "id": "tablet.call_log",
+      "lane": "tablet",
+      "title": {
+        "simple": "Log Rivia's tool call",
+        "builder": "Log Rivia's tool call",
+        "developer": "rivia_tools.log_fixed & log_call"
+      },
+      "text": {
+        "simple": "Every tool Rivia calls is recorded in the tablet's call history, keeping the newest 500.",
+        "builder": "As soon as the tool finishes or fails, the tablet logs the timestamp, door, tool name, outcome, error code, and duration in milliseconds into core.db and trims older entries beyond 500 rows.",
+        "developer": "_wrap_entry_fn wraps each tool with tools.log_fixed [[1]], which delegates to rivia_tools.log_call [[2]] to insert into core.db calls with action fixed.<name>, ok, code, and ms, trimming rows past CALL_LIMIT 500 [[3]]."
+      },
+      "timing": "a few milliseconds",
+      "stores": [
+        "core.db calls (newest 500 rows)"
+      ],
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_registry.py",
+          "line": 457,
+          "symbol": "return tools.log_fixed(guarded, door=door, name=entry.name)",
+          "what": "wraps tool with call logger"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_tools.py",
+          "line": 276,
+          "symbol": "def log_call(door, tool, action, ok, code, ms):",
+          "what": "inserts call row into core.db"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_tools.py",
+          "line": 16,
+          "symbol": "CALL_LIMIT = 500",
+          "what": "keeps newest 500 call rows"
+        }
+      ]
+    },
+    {
       "id": "output.reply",
       "lane": "output",
       "title": {
@@ -2502,6 +3611,298 @@
           "line": 4900,
           "symbol": "if (!waitingForText && revealDone) Row(",
           "what": "shows listen and thumbs buttons after reveal"
+        }
+      ]
+    },
+    {
+      "id": "output.voice",
+      "lane": "output",
+      "title": {
+        "simple": "Play voice audio",
+        "builder": "Play voice audio",
+        "developer": "AudioPlayerManager & PlaybackTimeline"
+      },
+      "text": {
+        "simple": "Each finished audio clip plays in order through the phone's media player.",
+        "builder": "As ElevenLabs returns each sentence MP3, the player queues it into ExoPlayer, measures its real duration, and updates the timeline—estimating any not-yet-ready sentences at 62 milliseconds per character—every 200 milliseconds.",
+        "developer": "AudioPlayerManager.enqueueAudioFileOnMain [[1]] adds each MP3 to ExoPlayer and starts playback on the first chunk, updates timeline?.addReady [[2]] in PlaybackTimeline [[3]] (DEFAULT_MS_PER_CHAR 62.0 [[4]], supporting locate [[5]] and skipTarget [[6]]), and publishPlayback [[7]] emits SpokenPlayback every 200 ms [[8]]."
+      },
+      "timing": "200 ms UI progress updates",
+      "refs": [
+        {
+          "repo": "app",
+          "path": "audio/AudioPlayerManager.kt",
+          "line": 348,
+          "symbol": "private fun enqueueAudioFileOnMain(audioFile: File, firstChunkStarted: Boolean): Boolean {",
+          "what": "adds MP3 clip to ExoPlayer queue"
+        },
+        {
+          "repo": "app",
+          "path": "audio/AudioPlayerManager.kt",
+          "line": 564,
+          "symbol": "timeline?.addReady(clipMs)",
+          "what": "records measured clip duration"
+        },
+        {
+          "repo": "app",
+          "path": "audio/PlaybackTimeline.kt",
+          "line": 11,
+          "symbol": "class PlaybackTimeline(sentenceChars: List<Int>) {",
+          "what": "tracks ready vs estimated sentence durations"
+        },
+        {
+          "repo": "app",
+          "path": "audio/PlaybackTimeline.kt",
+          "line": 14,
+          "symbol": "const val DEFAULT_MS_PER_CHAR = 62.0",
+          "what": "62 ms/char estimate for pending clips"
+        },
+        {
+          "repo": "app",
+          "path": "audio/PlaybackTimeline.kt",
+          "line": 63,
+          "symbol": "fun locate(overallMs: Long): Pair<Int, Long>? {",
+          "what": "maps scrub position to clip index"
+        },
+        {
+          "repo": "app",
+          "path": "audio/PlaybackTimeline.kt",
+          "line": 75,
+          "symbol": "fun skipTarget(index: Int, offsetMs: Long, delta: Int): Int? {",
+          "what": "computes sentence skip target"
+        },
+        {
+          "repo": "app",
+          "path": "audio/AudioPlayerManager.kt",
+          "line": 1109,
+          "symbol": "private fun publishPlayback() {",
+          "what": "emits SpokenPlayback state"
+        },
+        {
+          "repo": "app",
+          "path": "audio/AudioPlayerManager.kt",
+          "line": 1146,
+          "symbol": "delay(200L)",
+          "what": "200 ms playback UI ticker"
+        }
+      ]
+    },
+    {
+      "id": "output.playback_bar",
+      "lane": "output",
+      "title": {
+        "simple": "Show voice playback bar",
+        "builder": "Show voice playback bar",
+        "developer": "VoicePlaybackPanel"
+      },
+      "text": {
+        "simple": "The playback bar lets you pause, scrub across sentences, or skip forward and back.",
+        "builder": "When you open the playback drawer in typed chat, VoicePlaybackPanel displays played, ready, and still-synthesizing segments along the scrubber and wires pause, seek, and sentence-skip buttons directly to the audio player.",
+        "developer": "ChatScreen opens VoicePlaybackPanel [[1]] under playbackPanelOpen [[2]], binding VoiceControls (togglePause, seek, skip) [[3]] to AudioPlayerManager while rendering SpokenPlayback."
+      },
+      "timing": "live with playback state",
+      "refs": [
+        {
+          "repo": "app",
+          "path": "ui/screens/VoicePlaybackPanel.kt",
+          "line": 80,
+          "symbol": "internal fun VoicePlaybackPanel(",
+          "what": "renders scrubber and playback controls"
+        },
+        {
+          "repo": "app",
+          "path": "ui/screens/ChatScreen.kt",
+          "line": 3412,
+          "symbol": "VoicePlaybackPanel(",
+          "what": "hosts playback bar in typed chat"
+        },
+        {
+          "repo": "app",
+          "path": "ui/screens/ChatScreen.kt",
+          "line": 289,
+          "symbol": "VoiceControls(togglePause = player::togglePausePlayback, seek = player::seekPlayback, skip = player::skipSentence)",
+          "what": "binds controls to AudioPlayerManager"
+        }
+      ]
+    },
+    {
+      "id": "output.lock_screen",
+      "lane": "output",
+      "title": {
+        "simple": "Lock-screen voice notification",
+        "builder": "Lock-screen voice notification",
+        "developer": "RiviaVoiceSession & RiviaVoiceService"
+      },
+      "text": {
+        "simple": "A lock-screen media card lets you pause, skip, or stop playback—and stops automatically after 10 minutes paused.",
+        "builder": "During read-aloud or Live voice, RiviaVoiceSession combines player state and Live state to keep a foreground notification active with transport or mute/end buttons. Read-aloud clears itself if left paused for 10 minutes.",
+        "developer": "RiviaVoiceSession [[1]] combines playback and LiveSessionManager.uiState [[2]]. In READ_ALOUD it starts RiviaVoiceService [[3]] (MEDIA_PLAYBACK [[4]]) with play/pause/skip/stop actions and stops playback after PAUSED_LIMIT_MS 10 minutes [[5]]. In LIVE it updates LiveVoiceService's notification via liveNotification [[6]] with Mute and End actions [[7]]."
+      },
+      "timing": "10-minute auto-stop when read-aloud stays paused",
+      "refs": [
+        {
+          "repo": "app",
+          "path": "notify/RiviaVoiceSession.kt",
+          "line": 35,
+          "symbol": "object RiviaVoiceSession {",
+          "what": "manages MediaSession and voice notifications"
+        },
+        {
+          "repo": "app",
+          "path": "notify/RiviaVoiceSession.kt",
+          "line": 149,
+          "symbol": "combine(player.playback, player.isSpeaking, player.isPausedByUser, LiveSessionManager.uiState) { p, s, u, l ->",
+          "what": "merges read-aloud and Live states"
+        },
+        {
+          "repo": "app",
+          "path": "notify/RiviaVoiceSession.kt",
+          "line": 202,
+          "symbol": "if (!serviceRunning) serviceRunning = RiviaVoiceService.start(ctx)",
+          "what": "starts read-aloud foreground service"
+        },
+        {
+          "repo": "app",
+          "path": "notify/RiviaVoiceService.kt",
+          "line": 58,
+          "symbol": "ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,",
+          "what": "mediaPlayback foreground type"
+        },
+        {
+          "repo": "app",
+          "path": "notify/RiviaVoiceSession.kt",
+          "line": 40,
+          "symbol": "private const val PAUSED_LIMIT_MS = 10 * 60 * 1000L",
+          "what": "10-minute pause auto-stop"
+        },
+        {
+          "repo": "app",
+          "path": "notify/RiviaVoiceSession.kt",
+          "line": 340,
+          "symbol": "fun liveNotification(ctx: Context, muted: Boolean): Notification {",
+          "what": "builds Live voice notification"
+        },
+        {
+          "repo": "app",
+          "path": "service/LiveVoiceService.kt",
+          "line": 23,
+          "symbol": "const val ACTION_END = \"observer.rivia.app.action.END_LIVE\"",
+          "what": "notification End Live action"
+        }
+      ]
+    },
+    {
+      "id": "output.live",
+      "lane": "output",
+      "title": {
+        "simple": "Live orb and captions",
+        "builder": "Live orb and captions",
+        "developer": "LiveModeScreen & LiveSessionManager"
+      },
+      "text": {
+        "simple": "The Live screen animates Rivia's orb, shows captions as she speaks, and pauses after three errors.",
+        "builder": "LiveModeScreen reflects whether Rivia is listening, thinking, or speaking through the orb and displays both your transcript and her spoken captions. After three errors in a row, Live mode pauses until you tap the orb.",
+        "developer": "LiveModeScreen [[1]] binds ctrl.liveOrbState [[2]] and renders liveState.riviaCaption [[3]]. LiveSessionManager.handleNonSilenceError [[4]] increments consecutiveErrors and sets stoppedAfterThreeErrors = true at 3 [[5]], displaying a tap-the-orb pause prompt [[6]]."
+      },
+      "timing": "real-time; auto-pauses at 3 consecutive errors",
+      "refs": [
+        {
+          "repo": "app",
+          "path": "ui/screens/LiveModeScreen.kt",
+          "line": 107,
+          "symbol": "fun LiveModeScreen(",
+          "what": "renders Live voice UI"
+        },
+        {
+          "repo": "app",
+          "path": "ui/screens/LiveModeScreen.kt",
+          "line": 282,
+          "symbol": "ctrl.liveOrbState = liveState.orbState",
+          "what": "drives particle orb from Live state"
+        },
+        {
+          "repo": "app",
+          "path": "ui/screens/LiveModeScreen.kt",
+          "line": 453,
+          "symbol": "text = liveState.riviaCaption,",
+          "what": "displays Rivia spoken captions"
+        },
+        {
+          "repo": "app",
+          "path": "service/LiveSessionManager.kt",
+          "line": 1647,
+          "symbol": "private fun handleNonSilenceError(",
+          "what": "handles Live errors and speaks failure line"
+        },
+        {
+          "repo": "app",
+          "path": "service/LiveSessionManager.kt",
+          "line": 1658,
+          "symbol": "val stopAfterThree = newCount >= 3",
+          "what": "pauses Live after 3 consecutive errors"
+        },
+        {
+          "repo": "app",
+          "path": "ui/screens/LiveModeScreen.kt",
+          "line": 320,
+          "symbol": "liveState.stoppedAfterThreeErrors -> \"Paused after errors. Tap the orb to try again.\"",
+          "what": "shows three-error pause prompt"
+        }
+      ]
+    },
+    {
+      "id": "output.error",
+      "lane": "output",
+      "title": {
+        "simple": "Reply error notice",
+        "builder": "Reply error notice",
+        "developer": "RiviaViewModel error states"
+      },
+      "text": {
+        "simple": "If Gemini fails or runs out of tool rounds with nothing to say, the chat shows a clear error.",
+        "builder": "When 3 tool rounds finish with Gemini still asking for a tool and no text, or when Gemini returns a stream error, the app marks the reply message as an error, logs any H9 rule event, and shows a safe message.",
+        "developer": "In RiviaViewModel, exhausting 3 tool rounds with blank text writes 'No reply: Rivia wanted to use ...' [[1]] and records an H9 rule event if active [[2]]. GeminiStreamEvent.Error [[3]] redacts the message [[4]], marks status = 'error' [[5]], logs the request, and speaks the failure if auto read-aloud is on."
+      },
+      "timing": "immediate on failure",
+      "stores": [
+        "messages table (status error)",
+        "rule_events table (if H9 active)"
+      ],
+      "refs": [
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3110,
+          "symbol": "\"No reply: Rivia wanted to use $toolName but it could not run (tool rounds used up or tablet tools off).\"",
+          "what": "empty-reply message when tool rounds run out"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3117,
+          "symbol": "dao.insertRuleEvent(",
+          "what": "logs H9 rule event on empty tool reply"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3424,
+          "symbol": "is GeminiStreamEvent.Error -> {",
+          "what": "handles Gemini stream error event"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3426,
+          "symbol": "val redactedErr = keyRepository.redact(event.message)",
+          "what": "redacts keys before saving error text"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3446,
+          "symbol": "status = \"error\",",
+          "what": "marks assistant message failed in Room"
         }
       ]
     }
@@ -2826,6 +4227,700 @@
           "edge": "solid",
           "wait": "",
           "note": null
+        }
+      ]
+    },
+    {
+      "id": "dictation",
+      "title": {
+        "simple": "Dictation",
+        "builder": "Dictation",
+        "developer": "Speech-to-composer dictation"
+      },
+      "summary": {
+        "simple": "Speak into the microphone and place the words into your message box before sending.",
+        "builder": "Captures your speech with Android's recognizer and drops the text into the composer box. Nothing is sent to Gemini or the tablet until you tap send.",
+        "developer": "Dictation flow across SphereDictationPanel and ChatScreen onDone, handing off to the typed pipeline on send."
+      },
+      "style": "normal",
+      "next_path": "typed",
+      "steps": [
+        {
+          "n": 1,
+          "node": "you.dictate",
+          "from": [],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 2,
+          "node": "phone.dictation",
+          "from": [
+            1
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 3,
+          "node": "you.type",
+          "from": [
+            2
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "Your words sit in the box; nothing goes out until you tap send.",
+            "builder": "The words land in the composer box so you can edit them. Nothing is copied or sent until you tap send.",
+            "developer": "onDone writes into composerText only; TrustThumbs.sendWords and RiviaViewModel.sendUserMessage wait for onSendMessage."
+          }
+        }
+      ]
+    },
+    {
+      "id": "live",
+      "title": {
+        "simple": "Live voice",
+        "builder": "Live voice",
+        "developer": "Hands-free Live voice turn"
+      },
+      "summary": {
+        "simple": "A hands-free voice conversation from your speech through Gemini and ElevenLabs back to your ears.",
+        "builder": "Follows a Live spoken turn: local listening with VAD and acoustic emotion scoring, before-reply mood and memory lookup (no Flash read), streaming Gemini reply split into sentences, ElevenLabs voice audio, Live captions, and usage reporting.",
+        "developer": "LIVE_VOICE pipeline across LiveVoiceService, LiveSessionManager, RiviaViewModel.executeLiveVoiceTurnInChat, TurnContextFetcher (no after id), GeminiInteractionsClient, AudioPlayerManager, ElevenLabsClient, LiveModeScreen, RiviaVoiceSession, and PhoneUsageReporter."
+      },
+      "style": "normal",
+      "next_path": null,
+      "steps": [
+        {
+          "n": 1,
+          "node": "you.live",
+          "from": [],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 2,
+          "node": "phone.live_session",
+          "from": [
+            1
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 3,
+          "node": "phone.live_turn",
+          "from": [
+            2
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 4,
+          "node": "phone.tools_list",
+          "from": [
+            3
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 5,
+          "node": "phone.before_reply",
+          "from": [
+            3
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "Live does not wait for a message read, so it asks right away for her mood and memories.",
+            "builder": "Live voice sends no words copy, so there is no message ID to wait on and no Flash read. The before-reply call waits at most 1.5 seconds.",
+            "developer": "No afterId is registered in Live, so getContext uses WAIT_MS (1500 ms) with no Flash read wait."
+          }
+        },
+        {
+          "n": 6,
+          "node": "tablet.gate",
+          "from": [
+            5
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 7,
+          "node": "tablet.mood_line",
+          "from": [
+            6
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 8,
+          "node": "tablet.recall",
+          "from": [
+            6
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 9,
+          "node": "phone.mood_frame",
+          "from": [
+            7,
+            8
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 10,
+          "node": "phone.instructions",
+          "from": [
+            9
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "Uses her voice speaking style and spoken sentence limit.",
+            "builder": "Uses the voice style card instead of the typed style card and includes any active spoken-sentence cap.",
+            "developer": "layerChannel = 'voice' selects style.voice and applies H7 spokenMaxSentences trimming."
+          }
+        },
+        {
+          "n": 11,
+          "node": "cloud.gemini",
+          "from": [
+            10,
+            4
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 12,
+          "node": "phone.live_sentences",
+          "from": [
+            11
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 13,
+          "node": "cloud.elevenlabs",
+          "from": [
+            12
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 14,
+          "node": "output.live",
+          "from": [
+            13
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 15,
+          "node": "output.lock_screen",
+          "from": [
+            14
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 16,
+          "node": "phone.usage",
+          "from": [
+            11
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "Reports token counts for Live voice; no reply copy is sent for Live.",
+            "builder": "Reports token usage tagged as Live voice, while reply copy skips voice turns.",
+            "developer": "PhoneUsageReporter tags kind as rivia_voice; ReplyCopyState ignores channel != 'text'."
+          }
+        }
+      ]
+    },
+    {
+      "id": "photo",
+      "title": {
+        "simple": "Photo",
+        "builder": "Photo",
+        "developer": "Photo or screenshot turn"
+      },
+      "summary": {
+        "simple": "What happens when you pick a photo, share one, or tap Show Rivia.",
+        "builder": "Follows an image from selection or screen capture into private app storage, to Gemini as image parts, and—when the tablet's day log is on—through the outbox to the tablet's dated photo folder.",
+        "developer": "Image pipeline through PickMultipleVisualMedia / takeSharedImages / ShowRiviaTileService, ImageStore, ChatScreen onSendMessage, TrustThumbs.sendPhotos, GeminiInteractionsClient.userContentParts, TabletOutbox, and rivia_memory_app.image."
+      },
+      "style": "normal",
+      "next_path": null,
+      "steps": [
+        {
+          "n": 1,
+          "node": "you.photo",
+          "from": [],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 2,
+          "node": "phone.show_tile",
+          "from": [
+            1
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "This capture step runs only when you tap the Show Rivia quick tile.",
+            "builder": "Only runs when you trigger the Show Rivia quick-settings tile to screenshot your screen.",
+            "developer": "ShowRiviaTileService -> ScreenCaptureActivity runs only for quick-tile captures; picker and share intents go straight to ImageStore."
+          }
+        },
+        {
+          "n": 3,
+          "node": "phone.image_store",
+          "from": [
+            1,
+            2
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 4,
+          "node": "phone.send",
+          "from": [
+            3
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 5,
+          "node": "phone.photo_copy",
+          "from": [
+            4
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "Photos go to the tablet only when its day log switch is active.",
+            "builder": "Only queues photo copies when the tablet lists the Day Log switch; otherwise Rivia still sees the photo in chat.",
+            "developer": "TrustThumbs.sendPhotos returns early unless LayerSwitches.memoryOnTablet() (l9) is true."
+          }
+        },
+        {
+          "n": 6,
+          "node": "phone.save_message",
+          "from": [
+            4
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 7,
+          "node": "phone.turn",
+          "from": [
+            6
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 8,
+          "node": "cloud.gemini",
+          "from": [
+            7
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "Photos travel inside your message; older ones are kept up to a size limit.",
+            "builder": "Photos ride as inline JPEG parts in the Gemini request; older conversation photos are resent newest first up to about 8 MB.",
+            "developer": "userContentParts encodes image/jpeg base64 parts; recentImageBudget keeps ~8 MB newest-first and notes earlier unsent photos."
+          }
+        },
+        {
+          "n": 9,
+          "node": "output.reply",
+          "from": [
+            8
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 10,
+          "node": "phone.outbox",
+          "from": [
+            5
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 11,
+          "node": "tablet.gate",
+          "from": [
+            10
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 12,
+          "node": "tablet.image",
+          "from": [
+            11
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 13,
+          "node": "tablet.day_log",
+          "from": [
+            12
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "voice_reply",
+      "title": {
+        "simple": "Voice reply",
+        "builder": "Voice reply",
+        "developer": "Read-aloud playback"
+      },
+      "summary": {
+        "simple": "How a finished reply is spoken aloud with playback bar and lock-screen controls.",
+        "builder": "Turns a reply into speakable sentences, streams each sentence through ElevenLabs into ExoPlayer, updates the playback scrubber, and keeps a lock-screen media notification active.",
+        "developer": "Read-aloud flow across AudioPlayerManager.speakMarkdownMessage, ElevenLabsClient, PlaybackTimeline, VoicePlaybackPanel, and RiviaVoiceSession/RiviaVoiceService."
+      },
+      "style": "normal",
+      "next_path": null,
+      "steps": [
+        {
+          "n": 1,
+          "node": "you.listen",
+          "from": [],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 2,
+          "node": "phone.speak",
+          "from": [
+            1
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 3,
+          "node": "cloud.elevenlabs",
+          "from": [
+            2
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 4,
+          "node": "output.voice",
+          "from": [
+            3
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 5,
+          "node": "output.playback_bar",
+          "from": [
+            4
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 6,
+          "node": "output.lock_screen",
+          "from": [
+            4
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "tool",
+      "title": {
+        "simple": "Tool call",
+        "builder": "Tool call",
+        "developer": "Rivia tool call round"
+      },
+      "summary": {
+        "simple": "What happens when Rivia asks her tablet a question before finishing her answer.",
+        "builder": "Traces a tool round: Gemini asks for a tablet tool, the phone enforces its time budget and sends the MCP call through the tablet gate and registry, logs the run, and hands the result back to Gemini—up to 3 rounds.",
+        "developer": "MCP tool-call loop across TabletToolsRefresher, GeminiInteractionsClient, RiviaViewModel tool loop, TabletToolBudget, TabletMcpClient, BearerGate, rivia_registry, and rivia_tools."
+      },
+      "style": "normal",
+      "next_path": null,
+      "steps": [
+        {
+          "n": 1,
+          "node": "phone.tools_list",
+          "from": [],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 2,
+          "node": "phone.instructions",
+          "from": [
+            1
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 3,
+          "node": "cloud.gemini",
+          "from": [
+            2
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "Gemini pauses its reply and asks the phone to run a tool.",
+            "builder": "Gemini emits a completed stream event with requires_action and the requested tool name and arguments.",
+            "developer": "GeminiStreamEvent.Completed arrives with completionStatus 'requires_action' and functionCalls."
+          }
+        },
+        {
+          "n": 4,
+          "node": "phone.tool_loop",
+          "from": [
+            3
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 5,
+          "node": "phone.tool_budget",
+          "from": [
+            4
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 6,
+          "node": "phone.tool_call",
+          "from": [
+            5
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 7,
+          "node": "tablet.gate",
+          "from": [
+            6
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 8,
+          "node": "tablet.registry",
+          "from": [
+            7
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 9,
+          "node": "tablet.tool_run",
+          "from": [
+            8
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 10,
+          "node": "tablet.call_log",
+          "from": [
+            9
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 11,
+          "node": "phone.tool_loop",
+          "from": [
+            9
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "The tool's answer goes back to Gemini so she can finish her reply.",
+            "builder": "Packs the tool's JSON output into a function result and starts the next Gemini request (up to 3 tool rounds).",
+            "developer": "buildFunctionResultInput feeds the tool result back to Gemini with previousInteractionId and increments fnCallRound."
+          }
+        },
+        {
+          "n": 12,
+          "node": "cloud.gemini",
+          "from": [
+            11
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "With the tool's answer in hand, Gemini writes Rivia's reply.",
+            "builder": "Gemini reads the tool output and streams the final text reply back to your phone.",
+            "developer": "Follow-up sendTurn with currentOverrideInputSteps produces TextDelta and final Completed text."
+          }
+        },
+        {
+          "n": 13,
+          "node": "output.reply",
+          "from": [
+            12
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 14,
+          "node": "output.error",
+          "from": [
+            11
+          ],
+          "joins": [],
+          "edge": "dashed",
+          "wait": "",
+          "note": {
+            "simple": "Shown only if three tool rounds run out with no reply text.",
+            "builder": "Reached only when 3 tool rounds are exhausted and Gemini still returned no text.",
+            "developer": "Triggered when fnCallRound reaches 3 with requires_action and blank assistantMsg.content."
+          }
         }
       ]
     }
