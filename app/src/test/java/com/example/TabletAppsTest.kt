@@ -209,7 +209,7 @@ class TabletAppsTest {
         }
       }
 
-    val remRes = client.setRemember(serverUrl, "  Bearer $appToken  ", "calendar", "note")
+    val remRes = client.setRemember(serverUrl, "  $appToken\n", "calendar", "note")
     assertTrue(remRes is AppRememberResult.Success)
     assertEquals("Bearer $appToken", capturedAuth)
     assertEquals("note", JSONObject(capturedBody).getString("remember"))
@@ -278,10 +278,38 @@ class TabletAppsTest {
     assertEquals("timeout", rTimeout.errorCode)
     assertEquals("Tablet didn't answer", rTimeout.message)
 
+    val cDecTimeout = clientWith { throw SocketTimeoutException("timed out") }
+    val rDecTimeout = cDecTimeout.decide(serverUrl, appToken, "id4", "confirm") as DecideResult.Failure
+    assertEquals("timeout", rDecTimeout.errorCode)
+    assertEquals("Didn't hear back. Check the Apps page", rDecTimeout.message)
+
     val cNet = clientWith { throw IOException("offline") }
     val rNet = cNet.decide(serverUrl, appToken, "id3", "decline") as DecideResult.Failure
     assertEquals("network_error", rNet.errorCode)
     assertEquals("Couldn't reach the tablet", rNet.message)
+  }
+
+  @Test
+  fun decide_usesThirtySecondTimeouts_whileOtherCallsKeepTen() = runBlocking {
+    var decideReadMs = -1
+    var decideCallMs = -1L
+    var otherReadMs = -1
+    val client =
+      clientWith { chain ->
+        if (chain.request().url.encodedPath.endsWith("/apps/confirm")) {
+          decideReadMs = chain.readTimeoutMillis()
+          decideCallMs = chain.call().timeout().timeoutNanos() / 1_000_000L
+          jsonResponse(chain, 200, """{"ok": true, "state": "done", "result_summary": "ok"}""")
+        } else {
+          otherReadMs = chain.readTimeoutMillis()
+          jsonResponse(chain, 200, """{"ok": true, "apps": []}""")
+        }
+      }
+    client.decide(serverUrl, appToken, "abcd1234", "confirm")
+    client.getApps(serverUrl, appToken)
+    assertEquals(30_000, decideReadMs)
+    assertEquals(30_000L, decideCallMs)
+    assertEquals(10_000, otherReadMs)
   }
 
   @Test

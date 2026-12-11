@@ -16,7 +16,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 // Phone app v93: plain HTTP client for Rivia's plug-and-play Apps routes on the tablet.
-// Uses the app token (never an MCP tool, never logs or leaks the token). No retries, 10 s timeouts.
+// Uses the app token (never an MCP tool, never logs or leaks the token). No retries, 10 s timeouts (30 s for the confirm POST).
 
 data class AppSwitch(
   val id: String,
@@ -223,6 +223,9 @@ class TabletAppsClient(
 ) {
   companion object {
     const val NOT_INSTALLED_MESSAGE = "Apps aren't installed on the tablet yet."
+    // A confirmed calendar change runs two Google calls on the tablet, so the confirm POST gets 30 s.
+    const val CONFIRM_TIMEOUT_SECONDS = 30L
+    const val CONFIRM_TIMEOUT_MESSAGE = "Didn't hear back. Check the Apps page"
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
     private val JSON_MEDIA_TYPE = "application/json".toMediaType()
 
@@ -467,8 +470,13 @@ class TabletAppsClient(
           .header("Authorization", "Bearer $cleanToken")
           .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
           .build()
+      val confirmClient =
+        httpClient.newBuilder()
+          .readTimeout(CONFIRM_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+          .callTimeout(CONFIRM_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+          .build()
       try {
-        httpClient.newCall(request).execute().use { resp ->
+        confirmClient.newCall(request).execute().use { resp ->
           val parsed = parse(resp.body?.string().orEmpty())
           if (resp.code != 200) {
             val (msg, code) = decideFailure(resp.code, parsed, cleanToken)
@@ -486,9 +494,9 @@ class TabletAppsClient(
           )
         }
       } catch (_: SocketTimeoutException) {
-        DecideResult.Failure("Tablet didn't answer", "timeout")
+        DecideResult.Failure(CONFIRM_TIMEOUT_MESSAGE, "timeout")
       } catch (_: InterruptedIOException) {
-        DecideResult.Failure("Tablet didn't answer", "timeout")
+        DecideResult.Failure(CONFIRM_TIMEOUT_MESSAGE, "timeout")
       } catch (_: IOException) {
         DecideResult.Failure("Couldn't reach the tablet", "network_error")
       }
