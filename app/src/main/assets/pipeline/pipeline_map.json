@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "meta": {
-    "tablet_commit": "fb82b16",
+    "tablet_commit": "394e4cc",
     "checked_on": "2026-12-10"
   },
   "lanes": [
@@ -681,7 +681,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4361,
+          "line": 4379,
           "symbol": "private suspend fun ensureTabletToolsLoaded(): List<TabletToolDef>? {",
           "what": "loads and caches tools for turns"
         },
@@ -737,21 +737,21 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4392,
+          "line": 4410,
           "symbol": "handleTabletHttp401IfNeeded(outcome.errorCode)",
           "what": "signs out on 401"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4013,
+          "line": 4019,
           "symbol": "TabletToolBudget.shouldRefetchTools(",
           "what": "triggers refetch during pingTablet"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4316,
+          "line": 4334,
           "symbol": "tabletToolsRefresher.acceptFetched(allTools, _tabletPing.value?.toolsVersion)",
           "what": "updates cache from Test connection"
         }
@@ -787,14 +787,14 @@
         {
           "repo": "app",
           "path": "network/TabletTurnContextClient.kt",
-          "line": 213,
+          "line": 220,
           "symbol": "suspend fun fetchForTurn(",
           "what": "coordinates before-reply context fetch"
         },
         {
           "repo": "app",
           "path": "network/TabletTurnContextClient.kt",
-          "line": 204,
+          "line": 211,
           "symbol": "private val moodLineEnabled: () -> Boolean = { LayerSwitches.moodLineOn() },",
           "what": "reads combined mood-line switch state"
         },
@@ -808,21 +808,21 @@
         {
           "repo": "app",
           "path": "network/TabletTurnContextClient.kt",
-          "line": 210,
+          "line": 217,
           "symbol": "fun shouldUseCombined(ping: PingInfo?): Boolean = ping?.hasRoute(TabletDoors.Turn.CONTEXT) == true",
           "what": "uses combined route when ping lists it"
         },
         {
           "repo": "app",
           "path": "network/TabletTurnContextClient.kt",
-          "line": 241,
+          "line": 248,
           "symbol": "moodAfter ?: memAfter",
           "what": "one-shot after message id"
         },
         {
           "repo": "app",
           "path": "network/TabletTurnContextClient.kt",
-          "line": 142,
+          "line": 149,
           "symbol": "suspend fun getContext(",
           "what": "GETs /phone/v1/turn/context"
         },
@@ -850,14 +850,14 @@
         {
           "repo": "app",
           "path": "network/TabletTurnContextClient.kt",
-          "line": 266,
+          "line": 273,
           "symbol": "return coroutineScope {",
           "what": "legacy parallel fallback branch"
         },
         {
           "repo": "app",
           "path": "network/TabletTurnContextClient.kt",
-          "line": 173,
+          "line": 180,
           "symbol": "resp.code == 401 -> TurnContextFetch(MoodLineFetch(\"\", null, \"signed out on the tablet\"), \"\")",
           "what": "401 returns empty context without throwing"
         }
@@ -890,14 +890,14 @@
         {
           "repo": "app",
           "path": "network/TabletTurnContextClient.kt",
-          "line": 210,
+          "line": 217,
           "symbol": "fun shouldUseCombined(ping: PingInfo?): Boolean = ping?.hasRoute(TabletDoors.Turn.CONTEXT) == true",
           "what": "checks if combined route is known"
         },
         {
           "repo": "app",
           "path": "network/TabletTurnContextClient.kt",
-          "line": 266,
+          "line": 273,
           "symbol": "return coroutineScope {",
           "what": "runs legacy mood and memory calls in parallel"
         },
@@ -1504,7 +1504,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4483,
+          "line": 4501,
           "symbol": "viewModelScope.launch { phoneUsageReporter.sendPending() }",
           "what": "triggers usage upload after logRequest"
         },
@@ -2120,7 +2120,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3999,
+          "line": 4005,
           "symbol": "fun pingTablet() {",
           "what": "pings tablet and updates PingInfo"
         },
@@ -2169,14 +2169,14 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4013,
+          "line": 4019,
           "symbol": "TabletToolBudget.shouldRefetchTools(",
           "what": "triggers tools refetch on version change"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4025,
+          "line": 4031,
           "symbol": "if (appToken.isNotBlank()) handleTabletHttp401IfNeeded(\"http_401\")",
           "what": "signs out on 401 ping"
         }
@@ -2272,42 +2272,42 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3974,
+          "line": 3980,
           "symbol": "private suspend fun handleTabletHttp401IfNeeded(errorCode: String?): Boolean {",
           "what": "central 401 sign-out handler"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3959,
+          "line": 3965,
           "symbol": "keyRepository.clearTabletAuthAndProfile()",
           "what": "clears saved tablet app token and profile"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3960,
+          "line": 3966,
           "symbol": "tabletToolsRefresher.clear()",
           "what": "drops cached tablet tools"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3984,
+          "line": 3990,
           "symbol": "_googleSignInStatusText.value = \"Signed out, sign in again\"",
           "what": "sets sign-out prompt"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4025,
+          "line": 4031,
           "symbol": "if (appToken.isNotBlank()) handleTabletHttp401IfNeeded(\"http_401\")",
           "what": "ping 401 trigger"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4392,
+          "line": 4410,
           "symbol": "handleTabletHttp401IfNeeded(outcome.errorCode)",
           "what": "tools/list 401 trigger"
         },
@@ -2321,7 +2321,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4025,
+          "line": 4031,
           "symbol": "handleTabletHttp401IfNeeded(\"http_401\")",
           "what": "tablet screen 401 trigger"
         },
@@ -2335,14 +2335,14 @@
         {
           "repo": "app",
           "path": "ui/components/GoogleSignInSection.kt",
-          "line": 200,
+          "line": 238,
           "symbol": ".authorize(GoogleRiviaAuthHelper.buildAuthorizationRequest())",
           "what": "Google sign-in launcher"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4199,
+          "line": 4217,
           "symbol": "tabletMcpClient.loginWithGoogleAuthCode(",
           "what": "exchanges auth code at /phone/v1/login"
         }
@@ -2654,14 +2654,14 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 511,
+          "line": 538,
           "symbol": "if at_limit(now):",
           "what": "checks Layer 5 limit before calling model"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 409,
+          "line": 436,
           "symbol": "res = baseline.HTTP(\"POST\", \"%s/interactions\" % baseline.API_BASE, b, api_key, timeout=CALL_TIMEOUT_S)",
           "what": "calls Gemini Interactions API for dream"
         },
@@ -2696,7 +2696,7 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 527,
+          "line": 554,
           "symbol": "_record_usage(tin, tout)",
           "what": "logs dream token usage to body.db"
         }
@@ -2727,56 +2727,56 @@
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 1466,
+          "line": 1629,
           "symbol": "require_scopes(SCOPE_DRIVE_FILE, tokens=tokens)",
           "what": "requires drive.file OAuth scope"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 93,
+          "line": 96,
           "symbol": "LEDGER_FOLDER_NAME = \"Rivia (History Ledger) \" + MANAGED_MARK",
           "what": "History Ledger folder name"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 1357,
+          "line": 1496,
           "symbol": "def _ledger_copy(file_id, name, ledger_id, token):",
           "what": "preserves previous Drive file in Ledger"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 772,
+          "line": 789,
           "symbol": "def upload_drive_file(path, *, name, file_id=None, token=None, parents=None, raw=None, mime=None):",
           "what": "creates or updates Drive file"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 94,
+          "line": 97,
           "symbol": "LIVE_FOLDER_NAME = \"Rivia (Live) \" + MANAGED_MARK",
           "what": "Live backup folder name"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 1486,
+          "line": 1651,
           "symbol": "_store().set_meta(scon, \"drive_file_id.\" + name, uploaded[\"id\"])",
           "what": "persists Drive file id map in backup-state.db"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 1501,
+          "line": 1672,
           "symbol": "up = upload_drive_file(path, name=dname, token=token, parents=[ledger_id])",
           "what": "uploads .bak copy once to Ledger"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 1511,
+          "line": 1682,
           "symbol": "up = upload_drive_file(path, name=dname, token=token, parents=[images_id],",
           "what": "uploads photo once to Live images subfolder"
         }
@@ -2815,7 +2815,7 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_phone_paths.py",
-          "line": 92,
+          "line": 96,
           "symbol": "class PhoneBodyLimitMiddleware:",
           "what": "enforces door-wide 64 KB cap"
         },
@@ -2829,14 +2829,14 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_phone_paths.py",
-          "line": 66,
+          "line": 70,
           "symbol": "IMAGE_PATHS = frozenset({",
           "what": "exempts photo upload from 64 KB cap"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_phone_paths.py",
-          "line": 87,
+          "line": 91,
           "symbol": "{\"ok\": False, \"code\": \"too_large\", \"error\": \"body is over %d bytes\" % MAX_BODY_BYTES},",
           "what": "413 body cap error"
         },
@@ -2878,14 +2878,14 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_phone_paths.py",
-          "line": 80,
+          "line": 84,
           "symbol": "def only_registered(routes):",
           "what": "filters routes against ROUTE_MAP"
         },
         {
           "repo": "tablet",
           "path": "rivia_server.py",
-          "line": 367,
+          "line": 421,
           "symbol": "def _logged_route(route, tool=\"app_emotion\", action=\"route.emotion\"):",
           "what": "logs each phone route hit to core.db calls"
         }
@@ -3021,28 +3021,28 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 305,
+          "line": 307,
           "symbol": "def log_words(body, now=None, con=None):",
           "what": "logs message and prior reply to today.db"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 200,
+          "line": 201,
           "symbol": "return toggles.runs(\"l9\")",
           "what": "gates day log on switch l9"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 317,
+          "line": 319,
           "symbol": "upto = dream_upto()",
           "what": "ignores events older than last settled dream"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 245,
+          "line": 246,
           "symbol": "def add_event(con, kind, text, *, at, message_id=None, chat_id=None, meta=None, now=None):",
           "what": "inserts or dedupes today.db event row"
         },
@@ -3063,35 +3063,35 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 266,
+          "line": 268,
           "symbol": "own_id = mid is not None and not mid.startswith(\"before:\") and (same[2] or \"\").startswith(\"before:\")",
           "what": "prefers full reply with own id over before: copy"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 291,
+          "line": 293,
           "symbol": "BACKFILL_S = 15 * 60       # a reply fills in the chat id of his message at most this long before it",
           "what": "15-minute chat_id backfill window"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 421,
+          "line": 451,
           "symbol": "def log_reply(body, now=None, con=None):",
           "what": "logs full reply copy"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 354,
+          "line": 356,
           "symbol": "def save_image(data, message_id, chat_id=None, at_ms=None, now=None):",
           "what": "logs photo note and saves JPEG"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 401,
+          "line": 403,
           "symbol": "def log_line(after_id, mood, style, now=None, con=None):",
           "what": "logs mood and style line used"
         }
@@ -3692,28 +3692,28 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_memory_app.py",
-          "line": 247,
+          "line": 248,
           "symbol": "async def context_after(after=None, record=True):",
           "what": "memory half of turn/context"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_memory_app.py",
-          "line": 248,
+          "line": 249,
           "symbol": "\"\"\"M5 recall for one reply: waits up to 1.5 s for after to reach today.db, then runs context_view in a thread.\"\"\"",
           "what": "1.5 s max wait for day log row"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_memory_app.py",
-          "line": 254,
+          "line": 255,
           "symbol": "for _ in range(15):",
           "what": "15 polling iterations"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_memory_app.py",
-          "line": 263,
+          "line": 264,
           "symbol": "await asyncio.sleep(0.1)",
           "what": "0.1 s sleep between polls"
         },
@@ -3811,7 +3811,7 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_turn_app.py",
-          "line": 70,
+          "line": 78,
           "symbol": "out[\"memory\"] = {\"ok\": False, \"code\": \"internal\"} if mem_err else mem_res",
           "what": "isolates memory failures from mood line"
         }
@@ -3955,49 +3955,49 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_memory_app.py",
-          "line": 370,
+          "line": 371,
           "symbol": "async def image(request: Request):",
           "what": "POST /phone/v1/turn/image handler"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 45,
+          "line": 46,
           "symbol": "IMAGE_MAX = 4 * 1024 * 1024    # the app sends JPEGs of at most 1600 px a side (a few hundred KB); this is the ceiling",
           "what": "4 MB photo size cap"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 354,
+          "line": 356,
           "symbol": "def save_image(data, message_id, chat_id=None, at_ms=None, now=None):",
           "what": "validates JPEG and writes private file"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 369,
+          "line": 371,
           "symbol": "if not bytes(data[:3]) == b\"\\xff\\xd8\\xff\":",
           "what": "enforces JPEG magic header"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 377,
+          "line": 379,
           "symbol": "os.makedirs(folder, mode=0o700, exist_ok=True)",
           "what": "private 0o700 folder permissions"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 383,
+          "line": 385,
           "symbol": "fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)",
           "what": "private 0o600 file permissions"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 382,
+          "line": 384,
           "symbol": "tmp = path + \".part\"",
           "what": "atomic .part write before rename"
         }
@@ -4325,7 +4325,7 @@
         {
           "repo": "tablet",
           "path": "core/rivia_tools.py",
-          "line": 311,
+          "line": 315,
           "symbol": "or \"unreadable\"",
           "what": "fallback code for errors without a code"
         },
@@ -4346,7 +4346,7 @@
         {
           "repo": "tablet",
           "path": "core/rivia_tools.py",
-          "line": 318,
+          "line": 322,
           "symbol": "log_call(door, name, \"fixed.\" + name, ok, code, int((time.perf_counter() - t0) * 1000))",
           "what": "records fixed.<name> action and elapsed ms"
         },
@@ -4605,7 +4605,7 @@
         {
           "repo": "tablet",
           "path": "rivia_server.py",
-          "line": 170,
+          "line": 207,
           "symbol": "def start_body_collector():",
           "what": "starts collector background task on server boot"
         },
@@ -5576,35 +5576,35 @@
         {
           "repo": "tablet",
           "path": "rivia_server.py",
-          "line": 151,
+          "line": 188,
           "symbol": "def start_dream_timer():",
           "what": "starts nightly dream background loop"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 781,
+          "line": 808,
           "symbol": "async def loop(*, sleep=None, every=60.0, first_delay=30.0):",
           "what": "checks dream schedule every 60 s"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 802,
+          "line": 829,
           "symbol": "def loop_enabled():",
           "what": "checks RIVIA_DREAM master flag"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 753,
+          "line": 780,
           "symbol": "def tick(now=None):",
           "what": "settles pending archives then checks due()"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 731,
+          "line": 758,
           "symbol": "def due(now):",
           "what": "computes no/wait/skip/run for NY time"
         },
@@ -5670,14 +5670,14 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 191,
+          "line": 193,
           "symbol": "for r in con.execute(\"select id, kind, text, about, happened, confidence from memories \"",
           "what": "loads active long-term memories"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 200,
+          "line": 202,
           "symbol": "def moods(start, end, limit=40):",
           "what": "reads up to 40 emotion/mood lines read-only"
         },
@@ -5691,7 +5691,7 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 503,
+          "line": 530,
           "symbol": "if not g[\"events\"]:",
           "what": "skips model call when day log is empty"
         }
@@ -5715,7 +5715,7 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 293,
+          "line": 320,
           "symbol": "def check(result, g):",
           "what": "validates dream JSON output"
         },
@@ -5729,14 +5729,14 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 390,
+          "line": 417,
           "symbol": "if len(result[\"new\"]) + len(result[\"replaces\"]) > MAX_NEW:",
           "what": "enforces 60-memory cap"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 392,
+          "line": 419,
           "symbol": "if len(result[\"questions\"]) > MAX_QUESTIONS:",
           "what": "enforces 5-question cap"
         },
@@ -5750,14 +5750,14 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 325,
+          "line": 352,
           "symbol": "elif copies(t, his):",
           "what": "checks for 12-word overlap with user messages"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 535,
+          "line": 562,
           "symbol": "if problems:",
           "what": "discards invalid dream and logs report"
         }
@@ -5788,21 +5788,21 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 473,
+          "line": 500,
           "symbol": "cur = con.execute(\"insert into dream_reports(night, mode, status, model, lines, counts, started_at, \"",
           "what": "saves nightly dream report"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 478,
+          "line": 505,
           "symbol": "if result is not None:",
           "what": "writes shadow copy only when dream produced a result"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 479,
+          "line": 506,
           "symbol": "con.execute(\"insert into dream_shadow(report_id, result) values (?,?)\", (rid, json.dumps(result)))",
           "what": "saves shadow JSON result"
         },
@@ -5823,21 +5823,21 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 583,
+          "line": 610,
           "symbol": "return toggles.runs(\"l9.dream_live\")",
           "what": "gates live memory writes on l9.dream_live"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 593,
+          "line": 620,
           "symbol": "def apply_live(result, g, cutoff, now=None):",
           "what": "commits memories and dream_upto atomically"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 560,
+          "line": 587,
           "symbol": "counts[\"indexed\"] = embed.index(mcon)",
           "what": "indexes new memories for local meaning search"
         }
@@ -5867,28 +5867,28 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 652,
+          "line": 679,
           "symbol": "def settle(now=None):",
           "what": "archives settled day logs and clears today.db"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 675,
+          "line": 702,
           "symbol": "arc.execute(\"pragma synchronous = FULL\")   # the archive write is on disk before anything is cleared",
           "what": "ensures archive durability before delete"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 689,
+          "line": 716,
           "symbol": "os.chmod(path, 0o600)",
           "what": "private file permissions on archive"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 694,
+          "line": 721,
           "symbol": "con.executemany(\"delete from events where id = ?\", [(i,) for i in ids])",
           "what": "clears verified rows from today.db"
         },
@@ -5922,56 +5922,56 @@
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 654,
+          "line": 671,
           "symbol": "async def signin_check_loop(*, get_now=None, sleep=None, interval_s=None):",
           "what": "60-second morning sign-in loop"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 589,
+          "line": 606,
           "symbol": "def signin_check_enabled():",
           "what": "checks RIVIA_SIGNIN_CHECK flag"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 386,
+          "line": 403,
           "symbol": "DEFAULT_CHECK_INTERVAL_S = 60",
           "what": "60 s poll interval"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 566,
+          "line": 583,
           "symbol": "def signin_check_due(now, last_ran_day=None, check_hour=None, check_minute=None):",
           "what": "due once daily from 05:30 NY"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 555,
+          "line": 572,
           "symbol": "raw = (os.environ.get(\"RIVIA_SIGNIN_CHECK_TIME\") or \"05:30\").strip()",
           "what": "default 05:30 NY check time"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 601,
+          "line": 618,
           "symbol": "def run_signin_check(now=None, *, mark_ran=True):",
           "what": "refreshes Google token via read-only calendar check"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 624,
+          "line": 641,
           "symbol": "if scopes[\"scopes_complete\"]:",
           "what": "verifies Calendar + Drive backup scopes"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 637,
+          "line": 654,
           "symbol": "rec = maybe_notify_signin_expired(e, now=now)",
           "what": "sends at most one Termux notice per NY day"
         }
@@ -6001,7 +6001,7 @@
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 686,
+          "line": 703,
           "symbol": "if drift_weekly.enabled() and toggles.runs(\"l2.8\") and drift_weekly.weekly_due(now):",
           "what": "gates weekly drift inside sign-in loop"
         },
@@ -6162,7 +6162,7 @@
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 1538,
+          "line": 1709,
           "symbol": "def cmd_backup(argv=None):",
           "what": "CLI entrypoint for backup"
         },
@@ -6196,126 +6196,126 @@
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 1407,
+          "line": 1546,
           "symbol": "def run_drive_backup(*, force=False, only=None, light=False):",
           "what": "executes incremental Drive backup"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 820,
+          "line": 837,
           "symbol": "BACKUP_DBS = (\"core\", \"emotion\", \"body\", \"auth\")",
           "what": "core tablet databases backed up"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 875,
+          "line": 962,
           "symbol": "def _backup_names():",
           "what": "discovers additional safe DBs"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 921,
+          "line": 1006,
           "symbol": "def _snapshot(con, name):",
           "what": "SQLite online backup snapshot"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 834,
+          "line": 854,
           "symbol": "ARCHIVES = (",
           "what": "code, logs, app, and a separate archive of sign-in files"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 839,
+          "line": 859,
           "symbol": "EXTRA_FILES = (\"embed-model\", \"restore\")",
           "what": "extra restore files"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 1205,
+          "line": 1367,
           "symbol": "def bak_items():",
           "what": "finds unuploaded local .bak copies"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 841,
+          "line": 861,
           "symbol": "NOT_BACKED_UP = (",
           "what": "lists files and folders excluded from backup"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 855,
+          "line": 875,
           "symbol": "PRIVATE_DBS = (\"today\",)",
           "what": "never backs up today.db"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 856,
+          "line": 876,
           "symbol": "PRIVATE_DIRS = (\"dream_archive\",)",
           "what": "never backs up dream_archive"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 848,
+          "line": 868,
           "symbol": "today.db",
           "what": "excludes day log from backup"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 849,
+          "line": 869,
           "symbol": "dream_archive",
           "what": "excludes 3-night dream archive from backup"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 850,
+          "line": 870,
           "symbol": "backup-state.db",
           "what": "excludes backup-state.db from backup"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 844,
+          "line": 864,
           "symbol": "/rivia/backup",
           "what": "excludes local backup snapshot folder"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 842,
+          "line": 862,
           "symbol": "~/models",
           "what": "excludes local chat models folder"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 845,
+          "line": 865,
           "symbol": "g2audio",
           "what": "excludes local audio folder"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 825,
+          "line": 842,
           "symbol": "RETIRED_DBS = (",
           "what": "never backs up retired DBs; Drive copies stay untouched"
         },
         {
           "repo": "tablet",
           "path": "core/rivia_gcal.py",
-          "line": 864,
+          "line": 884,
           "symbol": "RETIRED_CODE = (\"rivia_sched\", \"rivia_planner\", \"rivia_places\", \"rivia_settings\", \"rivia_approvals\")",
           "what": "keeps retired modules out of Drive"
         }
