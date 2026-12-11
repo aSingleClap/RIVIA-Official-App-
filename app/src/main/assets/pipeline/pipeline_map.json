@@ -151,14 +151,14 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 2365,
+          "line": 2462,
           "symbol": "rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(ImageStore.MAX_PER_MESSAGE))",
           "what": "photo picker up to 4 images"
         },
         {
           "repo": "app",
           "path": "MainActivity.kt",
-          "line": 89,
+          "line": 91,
           "symbol": "private fun takeSharedImages(intent: Intent?) {",
           "what": "receives shared images or Show Rivia capture"
         }
@@ -182,21 +182,21 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4914,
+          "line": 5070,
           "symbol": "onClick = onListen,",
           "what": "listen button on finished reply"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 598,
+          "line": 624,
           "symbol": "onListenMessage = { msg ->",
           "what": "forwards listen tap to AudioPlayerManager"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3413,
+          "line": 3445,
           "symbol": "settings.autoReadAloud &&",
           "what": "auto read-aloud check after typed completion"
         }
@@ -220,49 +220,49 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 580,
+          "line": 606,
           "symbol": "onSendMessage = { text ->",
           "what": "main composer send handler"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 981,
+          "line": 1025,
           "symbol": "onSendMessage = { text ->",
           "what": "second composer send handler"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 583,
+          "line": 609,
           "symbol": "val photos = viewModel.pendingImages.value",
           "what": "reads pending photos before sending"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 584,
+          "line": 610,
           "symbol": "val copies = !isStreaming && !isActiveChatLab && layersLoadError == null",
           "what": "gates tablet copies to Rivia chats"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 592,
+          "line": 618,
           "symbol": "val copyId = if (sends) trustThumbs.sendWords(",
           "what": "enqueues words copy before model call"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 593,
+          "line": 619,
           "symbol": "if (copies) trustThumbs.sendPhotos(photos, copyId, chatId)",
           "what": "enqueues attached photos"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 594,
+          "line": 620,
           "symbol": "viewModel.sendUserMessage(text)",
           "what": "starts the local save and Gemini turn"
         }
@@ -538,42 +538,42 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2318,
+          "line": 2342,
           "symbol": "fun sendUserMessage(text: String) {",
           "what": "entry point for typed turns"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2321,
+          "line": 2345,
           "symbol": "if ((trimmed.isEmpty() && images.isEmpty()) || _isStreaming.value) return",
           "what": "guards empty sends and concurrent turns"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2326,
+          "line": 2350,
           "symbol": "if (!willBeLab && _layersLoadError.value != null) {",
           "what": "fails closed if Rivia layers failed to load"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2337,
+          "line": 2361,
           "symbol": "getChatTurnMutex(initialChat.id).withLock {",
           "what": "serializes turns per chat"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2383,
+          "line": 2407,
           "symbol": "dao.insertMessage(userMsg)",
           "what": "persists user message in Room"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2388,
+          "line": 2412,
           "symbol": "channel = RiviaChannel.TYPED_CHAT,",
           "what": "starts typed assistant turn"
         }
@@ -600,56 +600,56 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2605,
+          "line": 2629,
           "symbol": "private suspend fun executeAssistantTurn(",
           "what": "orchestrates a Rivia or Lab turn"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2621,
+          "line": 2645,
           "symbol": "if (isRivia && (bundle == null || _layersLoadError.value != null)) {",
           "what": "refuses Rivia reply if layers failed"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2633,
+          "line": 2657,
           "symbol": "turnContextFetcher.fetchForTurn(",
           "what": "starts async before-reply tablet fetch"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2688,
+          "line": 2712,
           "symbol": "bundle.engine.profiles[normalizedProfile]?.model ?: \"gemini-3.8-flash\"",
           "what": "resolves Gemini model for profile"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2723,
+          "line": 2747,
           "symbol": "dao.insertMessage(assistantMsg)",
           "what": "creates streaming message row"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2785,
+          "line": 2809,
           "symbol": "withContext(Dispatchers.IO) { ensureTabletToolsLoaded() }",
           "what": "loads cached or fresh tablet tools"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2792,
+          "line": 2816,
           "symbol": "val moodLineForTurn = turnContextDeferred?.await()?.combined.orEmpty()",
           "what": "awaits before-reply mood and memory"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2795,
+          "line": 2819,
           "symbol": "assistantMsg = assistantMsg.copy(temperament = MoodLine.temperament)",
           "what": "captures temperament for the orb"
         }
@@ -681,7 +681,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4235,
+          "line": 4361,
           "symbol": "private suspend fun ensureTabletToolsLoaded(): List<TabletToolDef>? {",
           "what": "loads and caches tools for turns"
         },
@@ -737,21 +737,21 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4266,
+          "line": 4392,
           "symbol": "handleTabletHttp401IfNeeded(outcome.errorCode)",
           "what": "signs out on 401"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3972,
+          "line": 4013,
           "symbol": "TabletToolBudget.shouldRefetchTools(",
           "what": "triggers refetch during pingTablet"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4190,
+          "line": 4316,
           "symbol": "tabletToolsRefresher.acceptFetched(allTools, _tabletPing.value?.toolsVersion)",
           "what": "updates cache from Test connection"
         }
@@ -787,14 +787,14 @@
         {
           "repo": "app",
           "path": "network/TabletTurnContextClient.kt",
-          "line": 169,
+          "line": 213,
           "symbol": "suspend fun fetchForTurn(",
           "what": "coordinates before-reply context fetch"
         },
         {
           "repo": "app",
           "path": "network/TabletTurnContextClient.kt",
-          "line": 160,
+          "line": 204,
           "symbol": "private val moodLineEnabled: () -> Boolean = { LayerSwitches.moodLineOn() },",
           "what": "reads combined mood-line switch state"
         },
@@ -808,21 +808,21 @@
         {
           "repo": "app",
           "path": "network/TabletTurnContextClient.kt",
-          "line": 166,
+          "line": 210,
           "symbol": "fun shouldUseCombined(ping: PingInfo?): Boolean = ping?.hasRoute(TabletDoors.Turn.CONTEXT) == true",
           "what": "uses combined route when ping lists it"
         },
         {
           "repo": "app",
           "path": "network/TabletTurnContextClient.kt",
-          "line": 197,
+          "line": 241,
           "symbol": "moodAfter ?: memAfter",
           "what": "one-shot after message id"
         },
         {
           "repo": "app",
           "path": "network/TabletTurnContextClient.kt",
-          "line": 98,
+          "line": 142,
           "symbol": "suspend fun getContext(",
           "what": "GETs /phone/v1/turn/context"
         },
@@ -850,14 +850,14 @@
         {
           "repo": "app",
           "path": "network/TabletTurnContextClient.kt",
-          "line": 221,
+          "line": 266,
           "symbol": "return coroutineScope {",
           "what": "legacy parallel fallback branch"
         },
         {
           "repo": "app",
           "path": "network/TabletTurnContextClient.kt",
-          "line": 129,
+          "line": 173,
           "symbol": "resp.code == 401 -> TurnContextFetch(MoodLineFetch(\"\", null, \"signed out on the tablet\"), \"\")",
           "what": "401 returns empty context without throwing"
         }
@@ -890,14 +890,14 @@
         {
           "repo": "app",
           "path": "network/TabletTurnContextClient.kt",
-          "line": 166,
+          "line": 210,
           "symbol": "fun shouldUseCombined(ping: PingInfo?): Boolean = ping?.hasRoute(TabletDoors.Turn.CONTEXT) == true",
           "what": "checks if combined route is known"
         },
         {
           "repo": "app",
           "path": "network/TabletTurnContextClient.kt",
-          "line": 221,
+          "line": 266,
           "symbol": "return coroutineScope {",
           "what": "runs legacy mood and memory calls in parallel"
         },
@@ -911,7 +911,7 @@
         {
           "repo": "app",
           "path": "network/TabletDoors.kt",
-          "line": 64,
+          "line": 68,
           "symbol": "const val EMOTION_LINE = \"/phone/v1/emotion/line\"",
           "what": "legacy emotion line route"
         },
@@ -939,7 +939,7 @@
         {
           "repo": "app",
           "path": "network/TabletDoors.kt",
-          "line": 65,
+          "line": 69,
           "symbol": "const val MEMORY_CONTEXT = \"/phone/v1/memory/context\"",
           "what": "legacy memory route"
         },
@@ -1033,7 +1033,7 @@
         {
           "repo": "app",
           "path": "network/TabletTurnContextClient.kt",
-          "line": 31,
+          "line": 39,
           "symbol": "val combined: String",
           "what": "joins moodPart and memoryPart"
         },
@@ -1092,7 +1092,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2800,
+          "line": 2824,
           "symbol": "val customBodyBuilder: ((JSONArray, String?, Boolean) -> JSONObject)? =",
           "what": "builds per-request Gemini JSON"
         },
@@ -1106,7 +1106,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2734,
+          "line": 2758,
           "symbol": "val effectivePersonaForTurn =",
           "what": "blanks disabled layer cards for this turn"
         },
@@ -1148,7 +1148,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2688,
+          "line": 2712,
           "symbol": "bundle.engine.profiles[normalizedProfile]?.model ?: \"gemini-3.8-flash\"",
           "what": "default model fallback"
         },
@@ -1186,42 +1186,42 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2835,
+          "line": 2859,
           "symbol": "while (continueFnLoop && fnCallRound <= 3) {",
           "what": "caps tool loop at 3 rounds"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3009,
+          "line": 3033,
           "symbol": "fnCallRound < 3",
           "what": "runs tools only while rounds remain"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3054,
+          "line": 3078,
           "symbol": "TabletToolBudget.callWithBudget(",
           "what": "enforces per-tool timeout budget"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3073,
+          "line": 3105,
           "symbol": "geminiClient.buildFunctionResultInput(",
           "what": "formats tool JSON for Gemini"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3092,
+          "line": 3124,
           "symbol": "fnCallRound++",
           "what": "advances to next Gemini round"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3110,
+          "line": 3142,
           "symbol": "\"No reply: Rivia wanted to use $toolName but it could not run (tool rounds used up or tablet tools off).\"",
           "what": "error when 3 rounds finish without text"
         },
@@ -1368,7 +1368,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3068,
+          "line": 3100,
           "symbol": "handleTabletHttp401IfNeeded(outcome.errorCode)",
           "what": "signs out on 401"
         },
@@ -1420,7 +1420,7 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 319,
+          "line": 340,
           "symbol": "LaunchedEffect(messages, isActiveChatLab) { replyCopy.onMessages(messages, isActiveChatLab) }",
           "what": "observes new finished messages"
         },
@@ -1504,7 +1504,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4357,
+          "line": 4483,
           "symbol": "viewModelScope.launch { phoneUsageReporter.sendPending() }",
           "what": "triggers usage upload after logRequest"
         },
@@ -1518,7 +1518,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 1328,
+          "line": 1352,
           "symbol": "viewModelScope.launch { phoneUsageReporter.sendPending() }",
           "what": "uploads pending usage at init"
         },
@@ -1591,35 +1591,35 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4133,
+          "line": 4289,
           "symbol": "private fun SphereDictationPanel(",
           "what": "dictation UI and recognizer host"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4205,
+          "line": 4361,
           "symbol": "val recognizer = SpeechRecognizer.createSpeechRecognizer(context)",
           "what": "Android speech recognizer instance"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4278,
+          "line": 4434,
           "symbol": "putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)",
           "what": "optional on-device recognition preference"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4230,
+          "line": 4386,
           "symbol": "(error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||",
           "what": "restarts dictation after silence"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 3950,
+          "line": 4106,
           "symbol": "onDone = { finalDictatedText ->",
           "what": "places dictated words into composerText"
         }
@@ -1732,28 +1732,28 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3691,
+          "line": 3723,
           "symbol": "private suspend fun executeLiveVoiceTurnInChat(",
           "what": "handles one spoken Live turn"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3748,
+          "line": 3780,
           "symbol": "dao.insertMessage(userMsg)",
           "what": "saves voice user message in Room"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3812,
+          "line": 3844,
           "symbol": "dao.insertTurnDispatchLog(",
           "what": "stores local dispatch payload in Room"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3834,
+          "line": 3866,
           "symbol": "channel = RiviaChannel.LIVE_VOICE,",
           "what": "starts assistant turn in voice channel"
         }
@@ -1915,7 +1915,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2296,
+          "line": 2320,
           "symbol": "fun addPendingImages(uris: List<android.net.Uri>) {",
           "what": "queues picked or shared photos"
         },
@@ -1929,7 +1929,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2307,
+          "line": 2331,
           "symbol": "fun addPendingImagePath(path: String) {",
           "what": "queues internal screenshot file"
         },
@@ -1964,7 +1964,7 @@
         {
           "repo": "app",
           "path": "MainActivity.kt",
-          "line": 132,
+          "line": 134,
           "symbol": "currentDestination = RiviaDestination.CHAT",
           "what": "opens chat when photo arrives"
         }
@@ -2120,7 +2120,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3963,
+          "line": 3999,
           "symbol": "fun pingTablet() {",
           "what": "pings tablet and updates PingInfo"
         },
@@ -2141,14 +2141,14 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 1331,
+          "line": 1355,
           "symbol": "pingTablet()",
           "what": "initial ping at ViewModel startup"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 1333,
+          "line": 1357,
           "symbol": "tabletOutbox.recoveryEvents.collect { count ->",
           "what": "re-pings when outbox recovers"
         },
@@ -2162,21 +2162,21 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 312,
+          "line": 332,
           "symbol": "kotlinx.coroutines.delay(com.example.network.TabletToolBudget.CHAT_PING_INTERVAL_MS)",
           "what": "10-minute chat ping loop"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3972,
+          "line": 4013,
           "symbol": "TabletToolBudget.shouldRefetchTools(",
           "what": "triggers tools refetch on version change"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3984,
+          "line": 4025,
           "symbol": "if (appToken.isNotBlank()) handleTabletHttp401IfNeeded(\"http_401\")",
           "what": "signs out on 401 ping"
         }
@@ -2210,7 +2210,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 1329,
+          "line": 1353,
           "symbol": "viewModelScope.launch { tabletOutbox.flush() }",
           "what": "trigger 2: flush at ViewModel startup"
         },
@@ -2272,77 +2272,77 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3940,
+          "line": 3974,
           "symbol": "private suspend fun handleTabletHttp401IfNeeded(errorCode: String?): Boolean {",
           "what": "central 401 sign-out handler"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3944,
+          "line": 3959,
           "symbol": "keyRepository.clearTabletAuthAndProfile()",
           "what": "clears saved tablet app token and profile"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3945,
+          "line": 3960,
           "symbol": "tabletToolsRefresher.clear()",
           "what": "drops cached tablet tools"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3950,
+          "line": 3984,
           "symbol": "_googleSignInStatusText.value = \"Signed out, sign in again\"",
           "what": "sets sign-out prompt"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3984,
+          "line": 4025,
           "symbol": "if (appToken.isNotBlank()) handleTabletHttp401IfNeeded(\"http_401\")",
           "what": "ping 401 trigger"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4266,
+          "line": 4392,
           "symbol": "handleTabletHttp401IfNeeded(outcome.errorCode)",
           "what": "tools/list 401 trigger"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3068,
+          "line": 3100,
           "symbol": "handleTabletHttp401IfNeeded(outcome.errorCode)",
           "what": "tools/call 401 trigger"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4004,
+          "line": 4025,
           "symbol": "handleTabletHttp401IfNeeded(\"http_401\")",
           "what": "tablet screen 401 trigger"
         },
         {
           "repo": "app",
           "path": "network/GoogleRiviaAuthHelper.kt",
-          "line": 37,
+          "line": 61,
           "symbol": "fun buildAuthorizationRequest(): AuthorizationRequest {",
           "what": "Google sign-in auth request"
         },
         {
           "repo": "app",
           "path": "ui/components/GoogleSignInSection.kt",
-          "line": 158,
+          "line": 200,
           "symbol": ".authorize(GoogleRiviaAuthHelper.buildAuthorizationRequest())",
           "what": "Google sign-in launcher"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4073,
+          "line": 4199,
           "symbol": "tabletMcpClient.loginWithGoogleAuthCode(",
           "what": "exchanges auth code at /phone/v1/login"
         }
@@ -5128,42 +5128,42 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2912,
+          "line": 2936,
           "symbol": "if (now - lastDbWriteMs >= 300L) {",
           "what": "throttles streaming DB writes to 300 ms"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3360,
+          "line": 3392,
           "symbol": "status = \"completed\",",
           "what": "marks finished reply completed in Room"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3390,
+          "line": 3422,
           "symbol": "logRequest(",
           "what": "records RequestLogEntity and triggers usage send"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3412,
+          "line": 3444,
           "symbol": "channel == RiviaChannel.TYPED_CHAT &&",
           "what": "triggers auto read-aloud for typed replies"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4787,
+          "line": 4943,
           "symbol": "internal fun AssistantMessageBubble(",
           "what": "renders Rivia reply bubble"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4803,
+          "line": 4959,
           "symbol": "val waitingForText = isStreaming && message.errorMessage.isNullOrBlank()",
           "what": "waits until stream finishes before reveal"
         },
@@ -5177,14 +5177,14 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4825,
+          "line": 4981,
           "symbol": "val ms = 900 + (message.content.length / 1000 * 150).coerceAtMost(600)",
           "what": "900-1500 ms reveal duration"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4894,
+          "line": 5050,
           "symbol": "if (!waitingForText && revealDone) Row(",
           "what": "shows listen and thumbs buttons after reveal"
         }
@@ -5288,14 +5288,14 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 3406,
+          "line": 3503,
           "symbol": "VoicePlaybackPanel(",
           "what": "hosts playback bar in typed chat"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 289,
+          "line": 298,
           "symbol": "VoiceControls(togglePause = player::togglePausePlayback, seek = player::seekPlayback, skip = player::skipSentence)",
           "what": "binds controls to AudioPlayerManager"
         }
@@ -5448,42 +5448,42 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2835,
+          "line": 2859,
           "symbol": "while (continueFnLoop && fnCallRound <= 3) {",
           "what": "3-round tool loop bound"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3110,
+          "line": 3142,
           "symbol": "\"No reply: Rivia wanted to use $toolName but it could not run (tool rounds used up or tablet tools off).\"",
           "what": "empty-reply message when tool rounds run out"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3117,
+          "line": 3149,
           "symbol": "dao.insertRuleEvent(",
           "what": "logs H9 rule event on empty tool reply"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3424,
+          "line": 3456,
           "symbol": "is GeminiStreamEvent.Error -> {",
           "what": "handles Gemini stream error event"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3426,
+          "line": 3458,
           "symbol": "val redactedErr = keyRepository.redact(event.message)",
           "what": "redacts keys before saving error text"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3446,
+          "line": 3478,
           "symbol": "status = \"error\",",
           "what": "marks assistant message failed in Room"
         }
@@ -5521,7 +5521,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 1228,
+          "line": 1252,
           "symbol": "val outboxCount: StateFlow<Int> =",
           "what": "Room outbox count flow"
         },

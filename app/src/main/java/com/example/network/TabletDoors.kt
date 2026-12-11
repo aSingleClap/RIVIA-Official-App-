@@ -40,6 +40,8 @@ object TabletDoors {
     const val MEMORY = "/phone/v1/screens/memory"
     const val MEMORY_ITEMS = "/phone/v1/screens/memory/items"
     const val READING = "/phone/v1/screens/reading"
+    const val APPS = "/phone/v1/screens/apps"
+    const val APPS_PENDING = "/phone/v1/screens/apps/pending"
   }
 
   /** POST-only routes for Jordan's edits. */
@@ -57,6 +59,8 @@ object TabletDoors {
     const val MEMORY_QUESTION = "/phone/v1/settings/memory/question"
     const val READING = "/phone/v1/settings/reading"
     const val READING_PATTERN = "/phone/v1/settings/reading/pattern"
+    const val APPS = "/phone/v1/settings/apps"
+    const val APPS_CONFIRM = "/phone/v1/settings/apps/confirm"
   }
 
   /** Retired before-reply paths kept only for fallback against older tablets that don't list Turn.CONTEXT. */
@@ -82,6 +86,8 @@ object TabletDoors {
       Screens.MEMORY,
       Screens.MEMORY_ITEMS,
       Screens.READING,
+      Screens.APPS,
+      Screens.APPS_PENDING,
       Settings.EMOTION,
       Settings.PROGRESS,
       Settings.TRUST,
@@ -95,6 +101,8 @@ object TabletDoors {
       Settings.MEMORY_QUESTION,
       Settings.READING,
       Settings.READING_PATTERN,
+      Settings.APPS,
+      Settings.APPS_CONFIRM,
     )
 
   /** Strips \r, \n and spaces at the ends; an address ending in the old MCP path moves to the new one. */

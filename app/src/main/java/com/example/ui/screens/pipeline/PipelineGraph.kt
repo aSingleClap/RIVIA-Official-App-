@@ -34,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -94,8 +95,8 @@ import kotlin.math.hypot
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-private const val MIN_ZOOM = 0.6f
-private const val MAX_ZOOM = 1.6f
+internal const val MIN_ZOOM = 0.35f
+internal const val MAX_ZOOM = 1.6f
 private const val FUTURE_ALPHA = 0.45f
 private val LANE_LABEL_WIDTH = 76.dp
 
@@ -137,23 +138,21 @@ internal fun PipelineGraph(
   val currentOnNodeTap by rememberUpdatedState(onNodeTap)
   val currentRemoveAnimations by rememberUpdatedState(removeAnimations)
 
-  val glowPulse =
+  val glowPulseState: State<Float>? =
     if (removeAnimations) {
-      0.45f
+      null
     } else {
       val transition = rememberInfiniteTransition(label = "pipeline_current_glow")
-      val animated by
-        transition.animateFloat(
-          initialValue = 0.25f,
-          targetValue = 0.78f,
-          animationSpec =
-            infiniteRepeatable(
-              animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
-              repeatMode = RepeatMode.Reverse,
-            ),
-          label = "pipeline_current_glow_alpha",
-        )
-      animated
+      transition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.78f,
+        animationSpec =
+          infiniteRepeatable(
+            animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+          ),
+        label = "pipeline_current_glow_alpha",
+      )
     }
 
   // Animate horizontal scroll so the active step sits comfortably in view whenever it changes.
@@ -284,7 +283,7 @@ internal fun PipelineGraph(
                     if (pressedCount == 0) break
 
                     if (pressedCount >= 2) {
-                      // Pinch-to-zoom (0.6x..1.6x) anchored around the fingers' centroid.
+                      // Pinch-to-zoom (0.35x..1.6x) anchored around the fingers' centroid.
                       animJob?.cancel()
                       horizontalDragLocked = true
                       val zoomChange = event.calculateZoom()
@@ -541,6 +540,7 @@ internal fun PipelineGraph(
             val isFallbackStep = pos.step.edge == "dashed" || isFallbackPath
 
             if (isCurrent) {
+              val glowPulse = glowPulseState?.value ?: 0.45f
               val outerExpand = 7.dp.toPx() * zoomScale
               val innerExpand = 3.5.dp.toPx() * zoomScale
               drawRoundRect(

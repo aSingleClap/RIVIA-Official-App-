@@ -14,6 +14,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -79,6 +85,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -130,6 +137,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -260,6 +268,7 @@ fun ChatScreen(
   onOpenGlobalSettings: () -> Unit,
   onOpenLiveMode: () -> Unit,
   onOpenPipeline: () -> Unit = {},
+  onOpenApps: () -> Unit = {},
   onOpenLayers: (focusLayer: String?) -> Unit = {},
   onOpenMemory: () -> Unit = {},
   onOpenTests: () -> Unit = {},
@@ -300,6 +309,16 @@ fun ChatScreen(
   val layersLoadError by viewModel.layersLoadError.collectAsStateWithLifecycle()
   val loadedBundle by viewModel.loadedLayersBundle.collectAsStateWithLifecycle()
   val cardMetas by viewModel.layerCardMetas.collectAsStateWithLifecycle()
+  val tabletPing by viewModel.tabletPing.collectAsStateWithLifecycle()
+  val pendingActions by viewModel.pendingActions.collectAsStateWithLifecycle()
+  val decidingPendingIds by viewModel.decidingPendingIds.collectAsStateWithLifecycle()
+  val googlePermissionRequest by viewModel.googlePermissionRequest.collectAsStateWithLifecycle()
+  val googleSignInRunning by viewModel.googleSignInRunning.collectAsStateWithLifecycle()
+  val googleAuthLauncher =
+    com.example.ui.components.rememberGoogleAuthLauncher(
+      viewModel = viewModel,
+      onPermissionGranted = { viewModel.onGooglePermissionGranted() },
+    )
 
   val particleController = LocalRiviaParticleFieldController.current
   val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -308,9 +327,11 @@ fun ChatScreen(
   LaunchedEffect(trustThumbs) { trustThumbs.loadSwitches() }
   LaunchedEffect(activeChat?.id) {
     viewModel.pingTablet()
+    viewModel.refreshPendingActions()
     while (true) {
       kotlinx.coroutines.delay(com.example.network.TabletToolBudget.CHAT_PING_INTERVAL_MS)
       viewModel.pingTablet()
+      viewModel.refreshPendingActions()
     }
   }
   // Step 3.6: a copy of each finished typed reply of hers to the tablet, for the shadow rewording. Rivia text only.
@@ -486,6 +507,11 @@ fun ChatScreen(
               focusManager.clearFocus()
               onOpenPipeline()
             },
+            onOpenApps = {
+              keyboardController?.hide()
+              focusManager.clearFocus()
+              onOpenApps()
+            },
             onOpenLayers = {
               keyboardController?.hide()
               focusManager.clearFocus()
@@ -611,6 +637,18 @@ fun ChatScreen(
               messageForEdit = msg
               editDraftText = msg.content
             },
+            showPendingBar =
+              !isActiveChatLab &&
+                tabletPing?.hasRoute(com.example.network.TabletDoors.Screens.APPS_PENDING) == true,
+            pendingActions = pendingActions,
+            decidingPendingIds = decidingPendingIds,
+            onConfirmPending = { id -> viewModel.decidePendingAction(id, "confirm") },
+            onDeclinePending = { id -> viewModel.decidePendingAction(id, "decline") },
+            onOpenApps = onOpenApps,
+            googlePermissionRequest = if (!isActiveChatLab) googlePermissionRequest else null,
+            googleSignInRunning = googleSignInRunning,
+            onApproveGooglePermission = { req -> googleAuthLauncher.launch(req.scopes) },
+            onDismissGooglePermission = viewModel::dismissGooglePermissionRequest,
           )
         }
       }
@@ -883,6 +921,12 @@ fun ChatScreen(
                   requestCloseDrawer()
                   onOpenPipeline()
                 },
+                onOpenApps = {
+                  keyboardController?.hide()
+                  focusManager.clearFocus()
+                  requestCloseDrawer()
+                  onOpenApps()
+                },
                 onOpenLayers = {
                   keyboardController?.hide()
                   focusManager.clearFocus()
@@ -1012,6 +1056,18 @@ fun ChatScreen(
             messageForEdit = msg
             editDraftText = msg.content
           },
+          showPendingBar =
+            !isActiveChatLab &&
+              tabletPing?.hasRoute(com.example.network.TabletDoors.Screens.APPS_PENDING) == true,
+          pendingActions = pendingActions,
+          decidingPendingIds = decidingPendingIds,
+          onConfirmPending = { id -> viewModel.decidePendingAction(id, "confirm") },
+          onDeclinePending = { id -> viewModel.decidePendingAction(id, "decline") },
+          onOpenApps = onOpenApps,
+          googlePermissionRequest = if (!isActiveChatLab) googlePermissionRequest else null,
+          googleSignInRunning = googleSignInRunning,
+          onApproveGooglePermission = { req -> googleAuthLauncher.launch(req.scopes) },
+          onDismissGooglePermission = viewModel::dismissGooglePermissionRequest,
         )
         }
       }
@@ -1439,6 +1495,7 @@ private fun ChatDrawerContent(
   onOpenBots: () -> Unit = {},
   onOpenLiveMode: () -> Unit,
   onOpenPipeline: () -> Unit,
+  onOpenApps: () -> Unit = {},
   onOpenLayers: () -> Unit,
   onOpenMemory: () -> Unit = {},
   onOpenRunSettings: () -> Unit = {},
@@ -1941,6 +1998,36 @@ private fun ChatDrawerContent(
         )
       }
 
+      // Apps row
+      Row(
+        modifier =
+          Modifier.fillMaxWidth()
+            .height(44.dp)
+            .drawerStaggerReveal(
+              revealElapsedMsProvider = revealElapsedMsProvider,
+              closeAlphaProvider = closeAlphaProvider,
+              startMs = bottomBaseStartMs + 100f,
+            )
+            .clickable(onClick = onOpenApps)
+            .padding(horizontal = 8.dp)
+            .testTag("open_apps_button"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Start,
+      ) {
+        Icon(
+          imageVector = Icons.Outlined.Apps,
+          contentDescription = "Apps",
+          tint = Color(0xFFA3A3A3),
+          modifier = Modifier.size(17.dp),
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+          text = "Apps",
+          fontSize = 14.sp,
+          color = Color(0xFFEDEDED),
+        )
+      }
+
       // Labs-only Run settings and Tests rows (moved from Labs top bar into the drawer)
       if (appUiMode == AppUiMode.LABS) {
         Row(
@@ -1950,7 +2037,7 @@ private fun ChatDrawerContent(
               .drawerStaggerReveal(
                 revealElapsedMsProvider = revealElapsedMsProvider,
                 closeAlphaProvider = closeAlphaProvider,
-                startMs = bottomBaseStartMs + 115f,
+                startMs = bottomBaseStartMs + 130f,
               )
               .clickable(onClick = onOpenRunSettings)
               .padding(horizontal = 8.dp)
@@ -1979,7 +2066,7 @@ private fun ChatDrawerContent(
               .drawerStaggerReveal(
                 revealElapsedMsProvider = revealElapsedMsProvider,
                 closeAlphaProvider = closeAlphaProvider,
-                startMs = bottomBaseStartMs + 145f,
+                startMs = bottomBaseStartMs + 160f,
               )
               .clickable(onClick = onOpenTests)
               .padding(horizontal = 8.dp)
@@ -2003,7 +2090,7 @@ private fun ChatDrawerContent(
       }
 
       val settingsStartMs =
-        if (appUiMode == AppUiMode.LABS) bottomBaseStartMs + 175f else bottomBaseStartMs + 115f
+        if (appUiMode == AppUiMode.LABS) bottomBaseStartMs + 190f else bottomBaseStartMs + 130f
 
       // Settings row (flask icon)
       Row(
@@ -2037,7 +2124,7 @@ private fun ChatDrawerContent(
     }
 
     val footerStartMs =
-      if (appUiMode == AppUiMode.LABS) bottomBaseStartMs + 205f else bottomBaseStartMs + 145f
+      if (appUiMode == AppUiMode.LABS) bottomBaseStartMs + 220f else bottomBaseStartMs + 160f
 
     if (appUiMode == AppUiMode.RIVIA) {
       Text(
@@ -2352,6 +2439,16 @@ private fun ChatConversationPane(
   /** Dec 6: her read-aloud for the playback bar, and its controls. */
   voicePlayback: com.example.audio.SpokenPlayback? = null,
   voiceControls: VoiceControls = VoiceControls(),
+  showPendingBar: Boolean = false,
+  pendingActions: List<com.example.network.PendingAction> = emptyList(),
+  decidingPendingIds: Set<String> = emptySet(),
+  onConfirmPending: (String) -> Unit = {},
+  onDeclinePending: (String) -> Unit = {},
+  onOpenApps: () -> Unit = {},
+  googlePermissionRequest: com.example.network.GooglePermissionRequest? = null,
+  googleSignInRunning: Boolean = false,
+  onApproveGooglePermission: (com.example.network.GooglePermissionRequest) -> Unit = {},
+  onDismissGooglePermission: () -> Unit = {},
 ) {
   val context = LocalContext.current
   val view = LocalView.current
@@ -3797,6 +3894,65 @@ private fun ChatConversationPane(
                       }
                     }
                   }
+                }
+              }
+            }
+          }
+        }
+
+        val showBottomCards = !isLabChat && !isInLiveMode && !isInDictationPanel
+        val showGooglePermCard = showBottomCards && googlePermissionRequest != null
+        val showConfirmBar = showBottomCards && showPendingBar && pendingActions.isNotEmpty()
+        var pendingNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(showConfirmBar) {
+          if (!showConfirmBar) return@LaunchedEffect
+          while (true) {
+            pendingNowMs = System.currentTimeMillis()
+            delay(30_000L)
+          }
+        }
+
+        AnimatedVisibility(
+          visible = showGooglePermCard || showConfirmBar,
+          enter = if (removeAnimations) EnterTransition.None else fadeIn() + expandVertically(),
+          exit = if (removeAnimations) ExitTransition.None else fadeOut() + shrinkVertically(),
+        ) {
+          Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            if (showGooglePermCard && googlePermissionRequest != null) {
+              GooglePermissionPromptCard(
+                request = googlePermissionRequest,
+                isRunning = googleSignInRunning,
+                onApprove = { onApproveGooglePermission(googlePermissionRequest) },
+                onDismiss = onDismissGooglePermission,
+              )
+            }
+            if (showConfirmBar) {
+              val barState = com.example.network.AppsDisplayHelpers.computePendingBarState(pendingActions)
+              barState.visible.forEach { action ->
+                PendingActionCard(
+                  action = action,
+                  isBusy = action.id in decidingPendingIds,
+                  nowMs = pendingNowMs,
+                  removeAnimations = removeAnimations,
+                  onConfirm = { onConfirmPending(action.id) },
+                  onDecline = { onDeclinePending(action.id) },
+                )
+              }
+              barState.moreLabel?.let { moreText ->
+                TextButton(
+                  onClick = onOpenApps,
+                  contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                  modifier = Modifier.testTag("pending_bar_more"),
+                ) {
+                  Text(
+                    text = moreText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = RiviaMint,
+                    fontWeight = FontWeight.SemiBold,
+                  )
                 }
               }
             }

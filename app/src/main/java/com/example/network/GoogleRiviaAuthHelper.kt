@@ -1,5 +1,7 @@
 package com.example.network
 
+import android.content.Context
+import android.content.SharedPreferences
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.common.api.Scope
 import java.util.concurrent.TimeUnit
@@ -27,6 +29,18 @@ object GoogleRiviaAuthHelper {
     "83613706666-uoisu45esq9jm2v3kfmbp3l0drf09ocj.apps.googleusercontent.com"
 
   private const val USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
+  const val EXTRA_SCOPES_PREFS = "google_extra_scopes"
+  private const val EXTRA_SCOPES_KEY = "scopes"
+
+  val BASE_SCOPES: List<String> =
+    listOf(
+      "openid",
+      "profile",
+      "https://www.googleapis.com/auth/userinfo.email",
+      "https://www.googleapis.com/auth/calendar.events.readonly",
+      "https://www.googleapis.com/auth/calendar.app.created",
+      "https://www.googleapis.com/auth/drive.file",
+    )
 
   private val userInfoClient: OkHttpClient =
     OkHttpClient.Builder()
@@ -34,21 +48,76 @@ object GoogleRiviaAuthHelper {
       .readTimeout(15, TimeUnit.SECONDS)
       .build()
 
+  fun mergedScopes(extraScopes: Collection<String>): List<String> {
+    val merged = LinkedHashSet<String>(BASE_SCOPES.size + extraScopes.size)
+    merged.addAll(BASE_SCOPES)
+    for (raw in extraScopes) {
+      val clean = raw.trim()
+      if (clean.isNotEmpty()) merged.add(clean)
+    }
+    return merged.toList()
+  }
+
   fun buildAuthorizationRequest(): AuthorizationRequest {
     return AuthorizationRequest.builder()
-      .setRequestedScopes(
-        listOf(
-          Scope("openid"),
-          Scope("profile"),
-          Scope("https://www.googleapis.com/auth/userinfo.email"),
-          Scope("https://www.googleapis.com/auth/calendar.events.readonly"),
-          Scope("https://www.googleapis.com/auth/calendar.app.created"),
-          Scope("https://www.googleapis.com/auth/drive.file"),
-        )
-      )
+      .setRequestedScopes(BASE_SCOPES.map { Scope(it) })
       .requestOfflineAccess(WEB_CLIENT_ID, true)
       .build()
   }
+
+  fun buildAuthorizationRequest(extraScopes: Collection<String>): AuthorizationRequest {
+    return AuthorizationRequest.builder()
+      .setRequestedScopes(mergedScopes(extraScopes).map { Scope(it) })
+      .requestOfflineAccess(WEB_CLIENT_ID, true)
+      .build()
+  }
+
+  /** Reads extra Google scopes previously granted by the user. Returns empty on any pref error. */
+  fun loadRememberedExtraScopes(context: Context): Set<String> =
+    try {
+      val appCtx = context.applicationContext ?: context
+      val prefs = appCtx.getSharedPreferences(EXTRA_SCOPES_PREFS, Context.MODE_PRIVATE)
+      loadRememberedExtraScopes(prefs)
+    } catch (_: Throwable) {
+      emptySet()
+    }
+
+  internal fun loadRememberedExtraScopes(prefs: SharedPreferences): Set<String> =
+    try {
+      val raw = prefs.getStringSet(EXTRA_SCOPES_KEY, null)
+      if (raw == null) {
+        emptySet()
+      } else {
+        raw.mapNotNull { it?.trim()?.takeIf { s -> s.isNotEmpty() } }.toCollection(LinkedHashSet())
+      }
+    } catch (_: Throwable) {
+      emptySet()
+    }
+
+  /** Remembers newly granted extra Google scopes so future normal sign-ins keep them. Never throws. */
+  fun rememberExtraScopes(context: Context, scopes: Collection<String>): Set<String> =
+    try {
+      val appCtx = context.applicationContext ?: context
+      val prefs = appCtx.getSharedPreferences(EXTRA_SCOPES_PREFS, Context.MODE_PRIVATE)
+      rememberExtraScopes(prefs, scopes)
+    } catch (_: Throwable) {
+      emptySet()
+    }
+
+  internal fun rememberExtraScopes(prefs: SharedPreferences, scopes: Collection<String>): Set<String> =
+    try {
+      val updated = LinkedHashSet(loadRememberedExtraScopes(prefs))
+      for (raw in scopes) {
+        val clean = raw.trim()
+        if (clean.isNotEmpty() && clean !in BASE_SCOPES) {
+          updated.add(clean)
+        }
+      }
+      prefs.edit().putStringSet(EXTRA_SCOPES_KEY, HashSet(updated)).apply()
+      updated
+    } catch (_: Throwable) {
+      emptySet()
+    }
 
   /**
    * Fetches email and picture URL from Google's OIDC userinfo endpoint using the

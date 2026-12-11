@@ -27,9 +27,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,35 +62,54 @@ import com.google.android.gms.common.api.CommonStatusCodes
 
 private const val RIVIA_SIGN_IN_LOG_TAG = "RiviaSignIn"
 
+class GoogleAuthLauncher internal constructor(
+  private val startFn: (extraScopes: Collection<String>) -> Unit,
+) {
+  fun launch(extraScopes: Collection<String> = emptyList()) {
+    startFn(extraScopes)
+  }
+}
+
 /**
- * Reusable "Sign in with Google" action block backed by Play Services AuthorizationClient.
- * Requests offline access for the Rivia server Web client ID, fetches Google OIDC profile
- * (email + picture), and posts serverAuthCode to /phone/v1/login to receive and save a fresh
- * Rivia app_token. Driven by saved token and email state so sign-out updates all instances.
+ * Reusable Play Services AuthorizationClient launcher shared by Settings sign-in and incremental
+ * Google permission prompts. Always includes any previously remembered extra scopes so a normal
+ * sign-in never drops granted app permissions, and finishes via
+ * [RiviaViewModel.completeGoogleSignInWithAuthCode].
  */
 @Composable
-fun GoogleSignInActionBlock(
+fun rememberGoogleAuthLauncher(
   viewModel: RiviaViewModel,
   currentServerUrlProvider: (() -> String)? = null,
   onBeforeStart: (() -> Unit)? = null,
-  buttonTestTag: String = "google_sign_in_button",
-  statusTestTag: String = "google_sign_in_status_text",
-  modifier: Modifier = Modifier,
-) {
+  onPermissionGranted: ((List<String>) -> Unit)? = null,
+): GoogleAuthLauncher {
   val context = LocalContext.current
-  val focusManager = LocalFocusManager.current
-  val isRunning by viewModel.googleSignInRunning.collectAsStateWithLifecycle()
-  val statusText by viewModel.googleSignInStatusText.collectAsStateWithLifecycle()
-  val isError by viewModel.googleSignInIsError.collectAsStateWithLifecycle()
-  val savedToken by viewModel.tabletAppToken.collectAsStateWithLifecycle()
-  val savedEmail by viewModel.googleAccountEmail.collectAsStateWithLifecycle()
-  val savedPictureUrl by viewModel.googleAccountPictureUrl.collectAsStateWithLifecycle()
+  val isSignInRunning by viewModel.googleSignInRunning.collectAsStateWithLifecycle()
+  val isSignInError by viewModel.googleSignInIsError.collectAsStateWithLifecycle()
+  val signInStatus by viewModel.googleSignInStatusText.collectAsStateWithLifecycle()
 
-  var showSignOutConfirm by remember { mutableStateOf(false) }
+  val latestUrlProvider by rememberUpdatedState(currentServerUrlProvider)
+  val latestOnBeforeStart by rememberUpdatedState(onBeforeStart)
+  val latestOnPermissionGranted by rememberUpdatedState(onPermissionGranted)
 
-  val isSignedInWithGoogle = savedToken.isNotBlank() && savedEmail.isNotBlank()
+  var pendingAttemptScopes by remember { mutableStateOf<List<String>>(emptyList()) }
+  var awaitingLoginGrantScopes by remember { mutableStateOf<List<String>?>(null) }
+
+  LaunchedEffect(awaitingLoginGrantScopes, isSignInRunning, signInStatus, isSignInError) {
+    val grantedScopes = awaitingLoginGrantScopes
+    if (grantedScopes != null && !isSignInRunning && signInStatus != null) {
+      awaitingLoginGrantScopes = null
+      if (!isSignInError) {
+        GoogleRiviaAuthHelper.rememberExtraScopes(context, grantedScopes)
+        viewModel.showNotice("Permission added")
+        latestOnPermissionGranted?.invoke(grantedScopes)
+      }
+    }
+  }
 
   fun handleApiException(source: String, e: ApiException) {
+    pendingAttemptScopes = emptyList()
+    awaitingLoginGrantScopes = null
     val code = e.statusCode
     val statusName = CommonStatusCodes.getStatusCodeString(code)
     Log.w(RIVIA_SIGN_IN_LOG_TAG, "$source ApiException statusCode=$code ($statusName)")
@@ -112,6 +133,8 @@ fun GoogleSignInActionBlock(
             Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(data)
           val authCode = authResult.serverAuthCode
           if (authCode.isNullOrBlank()) {
+            pendingAttemptScopes = emptyList()
+            awaitingLoginGrantScopes = null
             if (resultCode == Activity.RESULT_CANCELED) {
               Log.i(RIVIA_SIGN_IN_LOG_TAG, "Resolution cancelled (RESULT_CANCELED, empty code)")
               viewModel.setGoogleSignInCancelled()
@@ -123,15 +146,21 @@ fun GoogleSignInActionBlock(
               viewModel.setGoogleSignInFailed("Google sign-in failed (result $resultCode)")
             }
           } else {
+            if (pendingAttemptScopes.isNotEmpty()) {
+              awaitingLoginGrantScopes = pendingAttemptScopes
+              pendingAttemptScopes = emptyList()
+            }
             viewModel.completeGoogleSignInWithAuthCode(
               serverAuthCode = authCode,
               accessToken = authResult.accessToken,
-              customRawUrl = currentServerUrlProvider?.invoke(),
+              customRawUrl = latestUrlProvider?.invoke(),
             )
           }
         } catch (e: ApiException) {
           handleApiException("getAuthorizationResultFromIntent", e)
         } catch (e: Exception) {
+          pendingAttemptScopes = emptyList()
+          awaitingLoginGrantScopes = null
           Log.w(
             RIVIA_SIGN_IN_LOG_TAG,
             "getAuthorizationResultFromIntent unexpected error: ${e.javaClass.simpleName}",
@@ -139,6 +168,8 @@ fun GoogleSignInActionBlock(
           viewModel.setGoogleSignInFailed("Google sign-in failed (result $resultCode)")
         }
       } else {
+        pendingAttemptScopes = emptyList()
+        awaitingLoginGrantScopes = null
         if (resultCode == Activity.RESULT_CANCELED) {
           Log.i(RIVIA_SIGN_IN_LOG_TAG, "Resolution cancelled (RESULT_CANCELED, no data)")
           viewModel.setGoogleSignInCancelled()
@@ -149,13 +180,30 @@ fun GoogleSignInActionBlock(
       }
     }
 
-  fun startGoogleSignIn() {
-    focusManager.clearFocus()
-    onBeforeStart?.invoke()
+  fun startAuthorize(extraScopes: Collection<String>) {
+    val cleanRequested = extraScopes.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    pendingAttemptScopes = cleanRequested
+    awaitingLoginGrantScopes = null
+    latestOnBeforeStart?.invoke()
     viewModel.setGoogleSignInStarted()
 
-    Identity.getAuthorizationClient(context)
-      .authorize(GoogleRiviaAuthHelper.buildAuthorizationRequest())
+    val allExtraScopes = buildList {
+      addAll(GoogleRiviaAuthHelper.loadRememberedExtraScopes(context))
+      for (scope in cleanRequested) {
+        if (scope !in this) add(scope)
+      }
+    }
+
+    val authorizeTask =
+      if (allExtraScopes.isEmpty()) {
+        Identity.getAuthorizationClient(context)
+          .authorize(GoogleRiviaAuthHelper.buildAuthorizationRequest())
+      } else {
+        Identity.getAuthorizationClient(context)
+          .authorize(GoogleRiviaAuthHelper.buildAuthorizationRequest(allExtraScopes))
+      }
+
+    authorizeTask
       .addOnSuccessListener { result ->
         if (result.hasResolution()) {
           val pendingIntent = result.pendingIntent
@@ -165,6 +213,8 @@ fun GoogleSignInActionBlock(
                 IntentSenderRequest.Builder(pendingIntent.intentSender).build()
               )
             } catch (e: Exception) {
+              pendingAttemptScopes = emptyList()
+              awaitingLoginGrantScopes = null
               Log.w(
                 RIVIA_SIGN_IN_LOG_TAG,
                 "Failed to launch authorization resolution: ${e.javaClass.simpleName}",
@@ -172,19 +222,27 @@ fun GoogleSignInActionBlock(
               viewModel.setGoogleSignInFailed("Google sign-in failed (could not open prompt)")
             }
           } else {
+            pendingAttemptScopes = emptyList()
+            awaitingLoginGrantScopes = null
             Log.w(RIVIA_SIGN_IN_LOG_TAG, "authorize() had resolution=true but null pendingIntent")
             viewModel.setGoogleSignInFailed("Google sign-in resolution was unavailable.")
           }
         } else {
           val authCode = result.serverAuthCode
           if (authCode.isNullOrBlank()) {
+            pendingAttemptScopes = emptyList()
+            awaitingLoginGrantScopes = null
             Log.w(RIVIA_SIGN_IN_LOG_TAG, "authorize() succeeded without resolution or serverAuthCode")
             viewModel.setGoogleSignInFailed("Google did not return an authorization code.")
           } else {
+            if (pendingAttemptScopes.isNotEmpty()) {
+              awaitingLoginGrantScopes = pendingAttemptScopes
+              pendingAttemptScopes = emptyList()
+            }
             viewModel.completeGoogleSignInWithAuthCode(
               serverAuthCode = authCode,
               accessToken = result.accessToken,
-              customRawUrl = currentServerUrlProvider?.invoke(),
+              customRawUrl = latestUrlProvider?.invoke(),
             )
           }
         }
@@ -193,6 +251,8 @@ fun GoogleSignInActionBlock(
         if (e is ApiException) {
           handleApiException("authorize", e)
         } else {
+          pendingAttemptScopes = emptyList()
+          awaitingLoginGrantScopes = null
           Log.w(
             RIVIA_SIGN_IN_LOG_TAG,
             "authorize() failure: ${e.javaClass.simpleName}",
@@ -203,6 +263,48 @@ fun GoogleSignInActionBlock(
         }
       }
   }
+
+  return remember(viewModel, context, authResolutionLauncher) {
+    GoogleAuthLauncher { scopes -> startAuthorize(scopes) }
+  }
+}
+
+/**
+ * Reusable "Sign in with Google" action block backed by Play Services AuthorizationClient.
+ * Requests offline access for the Rivia server Web client ID, fetches Google OIDC profile
+ * (email + picture), and posts serverAuthCode to /phone/v1/login to receive and save a fresh
+ * Rivia app_token. Driven by saved token and email state so sign-out updates all instances.
+ */
+@Composable
+fun GoogleSignInActionBlock(
+  viewModel: RiviaViewModel,
+  currentServerUrlProvider: (() -> String)? = null,
+  onBeforeStart: (() -> Unit)? = null,
+  buttonTestTag: String = "google_sign_in_button",
+  statusTestTag: String = "google_sign_in_status_text",
+  modifier: Modifier = Modifier,
+) {
+  val focusManager = LocalFocusManager.current
+  val isRunning by viewModel.googleSignInRunning.collectAsStateWithLifecycle()
+  val statusText by viewModel.googleSignInStatusText.collectAsStateWithLifecycle()
+  val isError by viewModel.googleSignInIsError.collectAsStateWithLifecycle()
+  val savedToken by viewModel.tabletAppToken.collectAsStateWithLifecycle()
+  val savedEmail by viewModel.googleAccountEmail.collectAsStateWithLifecycle()
+  val savedPictureUrl by viewModel.googleAccountPictureUrl.collectAsStateWithLifecycle()
+
+  var showSignOutConfirm by remember { mutableStateOf(false) }
+
+  val isSignedInWithGoogle = savedToken.isNotBlank() && savedEmail.isNotBlank()
+
+  val authLauncher =
+    rememberGoogleAuthLauncher(
+      viewModel = viewModel,
+      currentServerUrlProvider = currentServerUrlProvider,
+      onBeforeStart = {
+        focusManager.clearFocus()
+        onBeforeStart?.invoke()
+      },
+    )
 
   Column(
     modifier = modifier.fillMaxWidth(),
@@ -277,7 +379,7 @@ fun GoogleSignInActionBlock(
       }
     } else {
       OutlinedButton(
-        onClick = { startGoogleSignIn() },
+        onClick = { authLauncher.launch() },
         enabled = !isRunning,
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.dp, RiviaBorder),

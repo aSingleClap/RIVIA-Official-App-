@@ -40,18 +40,25 @@ import com.example.model.PersonaLayerConfig
 import com.example.model.ProfileTestState
 import com.example.model.RunSettings
 import com.example.model.StyleLayerConfig
+import com.example.network.AppInfo
+import com.example.network.AppsDisplayHelpers
+import com.example.network.DecideResult
 import com.example.network.ElevenLabsClient
 import com.example.network.ElevenLabsModel
 import com.example.network.ElevenLabsVoice
 import com.example.network.GeminiInteractionsClient
 import com.example.network.GeminiStreamEvent
+import com.example.network.GooglePermissionRequest
 import com.example.network.GoogleRiviaAuthHelper
 import com.example.network.MoodLine
 import com.example.network.MoodResult
 import com.example.network.OutboxFlushWorker
+import com.example.network.PendingAction
+import com.example.network.PendingActionsResult
 import com.example.network.PhoneUsageReporter
 import com.example.network.PingInfo
 import com.example.network.PingResult
+import com.example.network.TabletAppsClient
 import com.example.network.TabletCallOutcome
 import com.example.network.TabletDoors
 import com.example.network.TabletMcpClient
@@ -1203,6 +1210,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
   val tabletMcpClient = TabletMcpClient()
   private val tabletMoodClient = TabletMoodClient()
   private val tabletPingClient = TabletPingClient()
+  private val tabletAppsClient = TabletAppsClient()
   private val turnContextFetcher = TurnContextFetcher()
   private val tabletToolsRefresher =
     TabletToolsRefresher(
@@ -1224,6 +1232,22 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
   // Refactor piece 5, pass 2: last /phone/v1/ping answer (null until first answer or when unreachable)
   private val _tabletPing = MutableStateFlow<PingInfo?>(null)
   val tabletPing: StateFlow<PingInfo?> = _tabletPing.asStateFlow()
+
+  // Version 93: plug-and-play Apps pending confirmations and incremental Google permission requests
+  private val _pendingActions = MutableStateFlow<List<PendingAction>>(emptyList())
+  val pendingActions: StateFlow<List<PendingAction>> = _pendingActions.asStateFlow()
+
+  private val _decidingPendingIds = MutableStateFlow<Set<String>>(emptySet())
+  val decidingPendingIds: StateFlow<Set<String>> = _decidingPendingIds.asStateFlow()
+
+  private val _googlePermissionRequest = MutableStateFlow<GooglePermissionRequest?>(null)
+  val googlePermissionRequest: StateFlow<GooglePermissionRequest?> =
+    _googlePermissionRequest.asStateFlow()
+
+  private val _appsRefreshVersion = MutableStateFlow(0)
+  val appsRefreshVersion: StateFlow<Int> = _appsRefreshVersion.asStateFlow()
+
+  private val _appsLabelMap = MutableStateFlow<Map<String, String>>(emptyMap())
 
   val outboxCount: StateFlow<Int> =
     outboxDao
@@ -3064,7 +3088,15 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
                     }
                   val outcome = budgeted.outcome
                   logTabletCallOutcome(tool = fnCall.name, outcome = outcome)
-                  if (outcome is TabletCallOutcome.Failure) {
+                  if (outcome is TabletCallOutcome.Success) {
+                    if (outcome.status == "needs_confirm") {
+                      refreshPendingActions()
+                    } else if (outcome.status == "needs_google_permission") {
+                      AppsDisplayHelpers.parseGooglePermissionRequest(outcome.value) { appName ->
+                        _appsLabelMap.value[appName]
+                      }?.let { _googlePermissionRequest.value = it }
+                    }
+                  } else if (outcome is TabletCallOutcome.Failure) {
                     handleTabletHttp401IfNeeded(outcome.errorCode)
                   }
                   val toolResultJsonString = budgeted.geminiResultJson
@@ -3931,6 +3963,8 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
         _googleSignInRunning.value = false
         _googleSignInIsError.value = false
         _googleSignInStatusText.value = "Signed out"
+        _pendingActions.value = emptyList()
+        _googlePermissionRequest.value = null
         autoSignOutBannerShown = false
       }
       showNotice("Signed out")
@@ -3948,6 +3982,8 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
       _googleSignInRunning.value = false
       _googleSignInIsError.value = true
       _googleSignInStatusText.value = "Signed out, sign in again"
+      _pendingActions.value = emptyList()
+      _googlePermissionRequest.value = null
       if (!autoSignOutBannerShown) {
         autoSignOutBannerShown = true
         shouldShowBanner = true
@@ -3967,6 +4003,11 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
       when (val res = tabletPingClient.pingWithStatus(serverUrl, appToken)) {
         is PingResult.Success -> {
           _tabletPing.value = res.info
+          if (res.info.hasRoute(TabletDoors.Screens.APPS_PENDING)) {
+            refreshPendingActions()
+          } else {
+            _pendingActions.value = emptyList()
+          }
           if (
             tabletToolsRefresher.hasFetched &&
             TabletToolBudget.shouldRefetchTools(
@@ -3984,6 +4025,91 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
           if (appToken.isNotBlank()) handleTabletHttp401IfNeeded("http_401")
         }
         is PingResult.Unreachable -> _tabletPing.value = null
+      }
+    }
+  }
+
+  fun updateAppsLabels(apps: List<AppInfo>) {
+    if (apps.isEmpty()) return
+    _appsLabelMap.value =
+      _appsLabelMap.value + apps.associate { it.name to it.label }
+  }
+
+  fun dismissGooglePermissionRequest() {
+    _googlePermissionRequest.value = null
+  }
+
+  fun onGooglePermissionGranted() {
+    _googlePermissionRequest.value = null
+    _appsRefreshVersion.value = _appsRefreshVersion.value + 1
+    refreshPendingActions()
+  }
+
+  fun refreshPendingActions() {
+    val ping = _tabletPing.value
+    if (ping != null && !ping.hasRoute(TabletDoors.Screens.APPS_PENDING)) {
+      _pendingActions.value = emptyList()
+      return
+    }
+    viewModelScope.launch {
+      val serverUrl = keyRepository.getTabletServerUrl()
+      val appToken = keyRepository.getTabletAppToken()
+      if (appToken.isBlank()) {
+        _pendingActions.value = emptyList()
+        return@launch
+      }
+      when (val res = tabletAppsClient.getPending(serverUrl, appToken)) {
+        is PendingActionsResult.Success -> {
+          _pendingActions.value = res.pending
+        }
+        is PendingActionsResult.Failure -> {
+          if (res.errorCode == "http_401") {
+            _pendingActions.value = emptyList()
+            handleTabletHttp401IfNeeded("http_401")
+          } else if (res.errorCode == "http_404" || res.errorCode == "http_405") {
+            _pendingActions.value = emptyList()
+          }
+        }
+      }
+    }
+  }
+
+  fun decidePendingAction(id: String, decision: String) {
+    if (id in _decidingPendingIds.value) return
+    _decidingPendingIds.value = _decidingPendingIds.value + id
+    viewModelScope.launch {
+      try {
+        val serverUrl = keyRepository.getTabletServerUrl()
+        val appToken = keyRepository.getTabletAppToken()
+        when (val res = tabletAppsClient.decide(serverUrl, appToken, id, decision)) {
+          is DecideResult.Success -> {
+            _pendingActions.value = _pendingActions.value.filterNot { it.id == id }
+            val summary = res.outcome.resultSummary.trim()
+            if (res.outcome.state == "failed") {
+              showError(summary.ifBlank { "Couldn't finish that action." })
+            } else {
+              showNotice(
+                summary.ifBlank {
+                  if (decision == "confirm") "Confirmed" else "Declined"
+                }
+              )
+            }
+            refreshPendingActions()
+          }
+          is DecideResult.Failure -> {
+            if (res.errorCode == "http_401" && appToken.isNotBlank()) {
+              handleTabletHttp401IfNeeded("http_401")
+            } else {
+              showError(res.message)
+            }
+            if (res.errorCode in setOf("already_decided", "expired", "not_found")) {
+              _pendingActions.value = _pendingActions.value.filterNot { it.id == id }
+            }
+            refreshPendingActions()
+          }
+        }
+      } finally {
+        _decidingPendingIds.value = _decidingPendingIds.value - id
       }
     }
   }
