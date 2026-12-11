@@ -52,6 +52,7 @@ class TabletTurnContextClient(
 
     const val AFTER_ID_MAX = TabletMoodLineClient.AFTER_ID_MAX
     const val MAX_REPORTED_ACTIONS = 5
+    const val MAX_ACTION_SUMMARY_CHARS = 120
 
     fun parseActions(json: JSONObject): List<TurnAction> {
       if (!json.has("actions") || json.isNull("actions")) return emptyList()
@@ -73,13 +74,19 @@ class TabletTurnContextClient(
         actions
           .mapNotNull { action ->
             val cleanSummary = action.summary.replace("\r", " ").replace("\n", " ").trim()
+            val cappedSummary =
+              if (cleanSummary.length > MAX_ACTION_SUMMARY_CHARS) {
+                cleanSummary.take(MAX_ACTION_SUMMARY_CHARS - 1).trimEnd() + "…"
+              } else {
+                cleanSummary
+              }
             if (cleanSummary.isEmpty()) return@mapNotNull null
             when (action.state.trim().lowercase(Locale.US)) {
-              "confirmed" -> "he confirmed '$cleanSummary' (done)"
-              "declined" -> "he declined '$cleanSummary'"
-              "expired" -> "'$cleanSummary' expired"
-              "failed" -> "'$cleanSummary' couldn't finish"
-              else -> "'$cleanSummary' (${action.state.trim()})"
+              "confirmed" -> "he confirmed '$cappedSummary' (done)"
+              "declined" -> "he declined '$cappedSummary'"
+              "expired" -> "'$cappedSummary' expired"
+              "failed" -> "'$cappedSummary' couldn't finish"
+              else -> "'$cappedSummary' (${action.state.trim()})"
             }
           }
           .take(MAX_REPORTED_ACTIONS)

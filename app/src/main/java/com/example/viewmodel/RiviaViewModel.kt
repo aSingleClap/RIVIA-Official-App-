@@ -3945,6 +3945,12 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
     showNotice("Sign-in cancelled")
   }
 
+  /** A cancelled or failed Google permission prompt (not the Settings sign-in). */
+  fun setGooglePermissionNotAdded() {
+    _googleSignInRunning.value = false
+    showNotice("Permission not added")
+  }
+
   fun setGoogleSignInFailed(errorMessage: String) {
     val cleanMsg = errorMessage.ifBlank { "Google sign-in failed." }
     _googleSignInRunning.value = false
@@ -4083,6 +4089,17 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
         val appToken = keyRepository.getTabletAppToken()
         when (val res = tabletAppsClient.decide(serverUrl, appToken, id, decision)) {
           is DecideResult.Success -> {
+            if (res.outcome.status == "needs_google_permission" && res.outcome.scopes.isNotEmpty()) {
+              val pending = _pendingActions.value.firstOrNull { it.id == id }
+              val appName = pending?.app.orEmpty()
+              val appLabel =
+                pending?.label?.takeIf { it.isNotBlank() }
+                  ?: _appsLabelMap.value[appName]?.takeIf { it.isNotBlank() }
+                  ?: appName.ifBlank { "This app" }
+              _googlePermissionRequest.value =
+                GooglePermissionRequest(app = appName, label = appLabel, scopes = res.outcome.scopes)
+              refreshPendingActions()
+            } else {
             _pendingActions.value = _pendingActions.value.filterNot { it.id == id }
             val summary = res.outcome.resultSummary.trim()
             if (res.outcome.state == "failed") {
@@ -4095,6 +4112,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
               )
             }
             refreshPendingActions()
+            }
           }
           is DecideResult.Failure -> {
             if (res.errorCode == "http_401" && appToken.isNotBlank()) {

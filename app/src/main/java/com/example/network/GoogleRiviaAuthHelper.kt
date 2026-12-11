@@ -119,6 +119,52 @@ object GoogleRiviaAuthHelper {
       emptySet()
     }
 
+  private const val PENDING_EXTRA_SCOPES_KEY = "pending_scopes"
+
+  /**
+   * Saves the extra scopes a permission prompt is asking for, so they survive Android recreating the
+   * activity while Google's consent screen is open. Never throws.
+   */
+  fun savePendingExtraScopes(context: Context, scopes: Collection<String>) {
+    try {
+      val appCtx = context.applicationContext ?: context
+      val prefs = appCtx.getSharedPreferences(EXTRA_SCOPES_PREFS, Context.MODE_PRIVATE)
+      val clean = scopes.mapNotNull { it.trim().takeIf { s -> s.isNotEmpty() } }.distinct()
+      if (clean.isEmpty()) {
+        prefs.edit().remove(PENDING_EXTRA_SCOPES_KEY).apply()
+      } else {
+        prefs.edit().putStringSet(PENDING_EXTRA_SCOPES_KEY, HashSet(clean)).apply()
+      }
+    } catch (_: Throwable) {
+      // ignore
+    }
+  }
+
+  /** Reads the saved pending extra scopes; empty when none or on any pref error. */
+  fun loadPendingExtraScopes(context: Context): List<String> =
+    try {
+      val appCtx = context.applicationContext ?: context
+      val prefs = appCtx.getSharedPreferences(EXTRA_SCOPES_PREFS, Context.MODE_PRIVATE)
+      val raw = prefs.getStringSet(PENDING_EXTRA_SCOPES_KEY, null)
+      raw?.mapNotNull { it?.trim()?.takeIf { s -> s.isNotEmpty() } }?.distinct() ?: emptyList()
+    } catch (_: Throwable) {
+      emptyList()
+    }
+
+  /** Clears the saved pending extra scopes. Never throws. */
+  fun clearPendingExtraScopes(context: Context) {
+    try {
+      val appCtx = context.applicationContext ?: context
+      appCtx
+        .getSharedPreferences(EXTRA_SCOPES_PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .remove(PENDING_EXTRA_SCOPES_KEY)
+        .apply()
+    } catch (_: Throwable) {
+      // ignore
+    }
+  }
+
   /**
    * Fetches email and picture URL from Google's OIDC userinfo endpoint using the
    * AuthorizationResult access token. Never logs the access token or email.

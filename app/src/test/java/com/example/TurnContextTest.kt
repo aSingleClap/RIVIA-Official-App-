@@ -429,4 +429,14 @@ class TurnContextTest {
     assertFalse(fetched.combined.contains("Action 6"))
     assertTrue(fetched.combined.endsWith("\n\n$expectedSixLine"))
   }
+
+  @Test
+  fun formatActionsLine_capsEachSummaryAt120CharsWithEllipsis() {
+    val long = "x".repeat(200)
+    val line = TabletTurnContextClient.formatActionsLine(listOf(TurnAction(long, "declined")))
+    assertEquals("Since your last reply: he declined '" + "x".repeat(119) + "…'.", line)
+    val short = "y".repeat(120)
+    val lineShort = TabletTurnContextClient.formatActionsLine(listOf(TurnAction(short, "expired")))
+    assertEquals("Since your last reply: '" + short + "' expired.", lineShort)
+  }
 }

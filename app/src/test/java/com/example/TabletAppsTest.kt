@@ -462,4 +462,47 @@ class TabletAppsTest {
     assertEquals(0, AppsDisplayHelpers.pendingExpiryMinutes(1000.0, nowMs))
     assertEquals("expiring now", AppsDisplayHelpers.pendingExpiryText(990.0, nowMs))
   }
+
+  @Test
+  fun decide_parsesNeedsGooglePermissionStatusAndScopes() = runBlocking {
+    val client =
+      clientWith { chain ->
+        jsonResponse(
+          chain,
+          200,
+          """{"ok": true, "state": "pending", "status": "needs_google_permission", "app": "google_calendar", "scopes": ["https://www.googleapis.com/auth/calendar.events.owned", "https://www.googleapis.com/auth/calendar.events.owned", ""]}""",
+        )
+      }
+    val res = client.decide(serverUrl, appToken, "abcd1234", "confirm") as DecideResult.Success
+    assertEquals("needs_google_permission", res.outcome.status)
+    assertEquals(listOf("https://www.googleapis.com/auth/calendar.events.owned"), res.outcome.scopes)
+  }
+
+  @Test
+  fun decide_withoutStatus_hasEmptyStatusAndScopes() = runBlocking {
+    val client =
+      clientWith { chain ->
+        jsonResponse(chain, 200, """{"ok": true, "state": "confirmed", "result_summary": "Added."}""")
+      }
+    val res = client.decide(serverUrl, appToken, "abcd1234", "confirm") as DecideResult.Success
+    assertEquals("", res.outcome.status)
+    assertTrue(res.outcome.scopes.isEmpty())
+  }
+
+  @Test
+  fun pendingExtraScopes_roundTripAndClear() {
+    val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+    GoogleRiviaAuthHelper.clearPendingExtraScopes(ctx)
+    assertTrue(GoogleRiviaAuthHelper.loadPendingExtraScopes(ctx).isEmpty())
+    GoogleRiviaAuthHelper.savePendingExtraScopes(
+      ctx,
+      listOf(" https://www.googleapis.com/auth/calendar.events.owned ", "https://www.googleapis.com/auth/calendar.events.owned"),
+    )
+    assertEquals(
+      listOf("https://www.googleapis.com/auth/calendar.events.owned"),
+      GoogleRiviaAuthHelper.loadPendingExtraScopes(ctx),
+    )
+    GoogleRiviaAuthHelper.clearPendingExtraScopes(ctx)
+    assertTrue(GoogleRiviaAuthHelper.loadPendingExtraScopes(ctx).isEmpty())
+  }
 }

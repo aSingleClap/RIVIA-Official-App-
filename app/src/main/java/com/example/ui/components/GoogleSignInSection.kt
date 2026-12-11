@@ -107,13 +107,25 @@ fun rememberGoogleAuthLauncher(
     }
   }
 
-  fun handleApiException(source: String, e: ApiException) {
+  // Scopes this attempt asked for: in memory, or (after the activity was recreated) the saved copy.
+  fun attemptScopes(): List<String> =
+    pendingAttemptScopes.ifEmpty { GoogleRiviaAuthHelper.loadPendingExtraScopes(context) }
+
+  fun clearAttempt() {
     pendingAttemptScopes = emptyList()
+    GoogleRiviaAuthHelper.clearPendingExtraScopes(context)
+  }
+
+  fun handleApiException(source: String, e: ApiException) {
+    val wasPermissionPrompt = attemptScopes().isNotEmpty()
+    clearAttempt()
     awaitingLoginGrantScopes = null
     val code = e.statusCode
     val statusName = CommonStatusCodes.getStatusCodeString(code)
     Log.w(RIVIA_SIGN_IN_LOG_TAG, "$source ApiException statusCode=$code ($statusName)")
-    if (code == CommonStatusCodes.CANCELED) {
+    if (wasPermissionPrompt) {
+      viewModel.setGooglePermissionNotAdded()
+    } else if (code == CommonStatusCodes.CANCELED) {
       viewModel.setGoogleSignInCancelled()
     } else {
       viewModel.setGoogleSignInFailed("Google sign-in failed (code $code)")
@@ -133,23 +145,33 @@ fun rememberGoogleAuthLauncher(
             Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(data)
           val authCode = authResult.serverAuthCode
           if (authCode.isNullOrBlank()) {
-            pendingAttemptScopes = emptyList()
+            val wasPermissionPrompt = attemptScopes().isNotEmpty()
+            clearAttempt()
             awaitingLoginGrantScopes = null
             if (resultCode == Activity.RESULT_CANCELED) {
               Log.i(RIVIA_SIGN_IN_LOG_TAG, "Resolution cancelled (RESULT_CANCELED, empty code)")
-              viewModel.setGoogleSignInCancelled()
+              if (wasPermissionPrompt) {
+                viewModel.setGooglePermissionNotAdded()
+              } else {
+                viewModel.setGoogleSignInCancelled()
+              }
             } else {
               Log.w(
                 RIVIA_SIGN_IN_LOG_TAG,
                 "Resolution returned no serverAuthCode (resultCode=$resultCode)",
               )
-              viewModel.setGoogleSignInFailed("Google sign-in failed (result $resultCode)")
+              if (wasPermissionPrompt) {
+                viewModel.setGooglePermissionNotAdded()
+              } else {
+                viewModel.setGoogleSignInFailed("Google sign-in failed (result $resultCode)")
+              }
             }
           } else {
-            if (pendingAttemptScopes.isNotEmpty()) {
-              awaitingLoginGrantScopes = pendingAttemptScopes
-              pendingAttemptScopes = emptyList()
+            val grantedAttemptScopes = attemptScopes()
+            if (grantedAttemptScopes.isNotEmpty()) {
+              awaitingLoginGrantScopes = grantedAttemptScopes
             }
+            clearAttempt()
             viewModel.completeGoogleSignInWithAuthCode(
               serverAuthCode = authCode,
               accessToken = authResult.accessToken,
@@ -159,23 +181,37 @@ fun rememberGoogleAuthLauncher(
         } catch (e: ApiException) {
           handleApiException("getAuthorizationResultFromIntent", e)
         } catch (e: Exception) {
-          pendingAttemptScopes = emptyList()
+          val wasPermissionPrompt = attemptScopes().isNotEmpty()
+          clearAttempt()
           awaitingLoginGrantScopes = null
           Log.w(
             RIVIA_SIGN_IN_LOG_TAG,
             "getAuthorizationResultFromIntent unexpected error: ${e.javaClass.simpleName}",
           )
-          viewModel.setGoogleSignInFailed("Google sign-in failed (result $resultCode)")
+          if (wasPermissionPrompt) {
+            viewModel.setGooglePermissionNotAdded()
+          } else {
+            viewModel.setGoogleSignInFailed("Google sign-in failed (result $resultCode)")
+          }
         }
       } else {
-        pendingAttemptScopes = emptyList()
+        val wasPermissionPrompt = attemptScopes().isNotEmpty()
+        clearAttempt()
         awaitingLoginGrantScopes = null
         if (resultCode == Activity.RESULT_CANCELED) {
           Log.i(RIVIA_SIGN_IN_LOG_TAG, "Resolution cancelled (RESULT_CANCELED, no data)")
-          viewModel.setGoogleSignInCancelled()
+          if (wasPermissionPrompt) {
+            viewModel.setGooglePermissionNotAdded()
+          } else {
+            viewModel.setGoogleSignInCancelled()
+          }
         } else {
           Log.w(RIVIA_SIGN_IN_LOG_TAG, "Resolution returned no data (resultCode=$resultCode)")
-          viewModel.setGoogleSignInFailed("Google sign-in failed (result $resultCode)")
+          if (wasPermissionPrompt) {
+            viewModel.setGooglePermissionNotAdded()
+          } else {
+            viewModel.setGoogleSignInFailed("Google sign-in failed (result $resultCode)")
+          }
         }
       }
     }
@@ -183,6 +219,8 @@ fun rememberGoogleAuthLauncher(
   fun startAuthorize(extraScopes: Collection<String>) {
     val cleanRequested = extraScopes.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
     pendingAttemptScopes = cleanRequested
+    // Persist before Google's consent screen opens, so a recreated activity still knows the extras.
+    GoogleRiviaAuthHelper.savePendingExtraScopes(context, cleanRequested)
     awaitingLoginGrantScopes = null
     latestOnBeforeStart?.invoke()
     viewModel.setGoogleSignInStarted()
@@ -213,32 +251,48 @@ fun rememberGoogleAuthLauncher(
                 IntentSenderRequest.Builder(pendingIntent.intentSender).build()
               )
             } catch (e: Exception) {
-              pendingAttemptScopes = emptyList()
+              val wasPermissionPrompt = attemptScopes().isNotEmpty()
+              clearAttempt()
               awaitingLoginGrantScopes = null
               Log.w(
                 RIVIA_SIGN_IN_LOG_TAG,
                 "Failed to launch authorization resolution: ${e.javaClass.simpleName}",
               )
-              viewModel.setGoogleSignInFailed("Google sign-in failed (could not open prompt)")
+              if (wasPermissionPrompt) {
+                viewModel.setGooglePermissionNotAdded()
+              } else {
+                viewModel.setGoogleSignInFailed("Google sign-in failed (could not open prompt)")
+              }
             }
           } else {
-            pendingAttemptScopes = emptyList()
+            val wasPermissionPrompt = attemptScopes().isNotEmpty()
+            clearAttempt()
             awaitingLoginGrantScopes = null
             Log.w(RIVIA_SIGN_IN_LOG_TAG, "authorize() had resolution=true but null pendingIntent")
-            viewModel.setGoogleSignInFailed("Google sign-in resolution was unavailable.")
+            if (wasPermissionPrompt) {
+              viewModel.setGooglePermissionNotAdded()
+            } else {
+              viewModel.setGoogleSignInFailed("Google sign-in resolution was unavailable.")
+            }
           }
         } else {
           val authCode = result.serverAuthCode
           if (authCode.isNullOrBlank()) {
-            pendingAttemptScopes = emptyList()
+            val wasPermissionPrompt = attemptScopes().isNotEmpty()
+            clearAttempt()
             awaitingLoginGrantScopes = null
             Log.w(RIVIA_SIGN_IN_LOG_TAG, "authorize() succeeded without resolution or serverAuthCode")
-            viewModel.setGoogleSignInFailed("Google did not return an authorization code.")
-          } else {
-            if (pendingAttemptScopes.isNotEmpty()) {
-              awaitingLoginGrantScopes = pendingAttemptScopes
-              pendingAttemptScopes = emptyList()
+            if (wasPermissionPrompt) {
+              viewModel.setGooglePermissionNotAdded()
+            } else {
+              viewModel.setGoogleSignInFailed("Google did not return an authorization code.")
             }
+          } else {
+            val grantedAttemptScopes = attemptScopes()
+            if (grantedAttemptScopes.isNotEmpty()) {
+              awaitingLoginGrantScopes = grantedAttemptScopes
+            }
+            clearAttempt()
             viewModel.completeGoogleSignInWithAuthCode(
               serverAuthCode = authCode,
               accessToken = result.accessToken,
@@ -251,15 +305,20 @@ fun rememberGoogleAuthLauncher(
         if (e is ApiException) {
           handleApiException("authorize", e)
         } else {
-          pendingAttemptScopes = emptyList()
+          val wasPermissionPrompt = attemptScopes().isNotEmpty()
+          clearAttempt()
           awaitingLoginGrantScopes = null
           Log.w(
             RIVIA_SIGN_IN_LOG_TAG,
             "authorize() failure: ${e.javaClass.simpleName}",
           )
-          viewModel.setGoogleSignInFailed(
-            e.localizedMessage?.takeIf { it.isNotBlank() } ?: "Google sign-in failed"
-          )
+          if (wasPermissionPrompt) {
+            viewModel.setGooglePermissionNotAdded()
+          } else {
+            viewModel.setGoogleSignInFailed(
+              e.localizedMessage?.takeIf { it.isNotBlank() } ?: "Google sign-in failed"
+            )
+          }
         }
       }
   }

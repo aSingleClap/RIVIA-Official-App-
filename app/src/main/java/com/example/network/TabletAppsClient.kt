@@ -70,6 +70,8 @@ data class PendingAction(
 data class DecideOutcome(
   val state: String,
   val resultSummary: String,
+  val status: String = "",
+  val scopes: List<String> = emptyList(),
 )
 
 data class GooglePermissionRequest(
@@ -490,6 +492,16 @@ class TabletAppsClient(
             DecideOutcome(
               state = str(parsed, "state").trim(),
               resultSummary = str(parsed, "result_summary").trim(),
+              status = str(parsed, "status").trim(),
+              scopes =
+                parsed.optJSONArray("scopes")?.let { arr ->
+                  buildList {
+                    for (i in 0 until arr.length()) {
+                      val v = if (arr.isNull(i)) "" else arr.optString(i, "").trim()
+                      if (v.isNotEmpty() && v !in this) add(v)
+                    }
+                  }
+                } ?: emptyList(),
             )
           )
         }
