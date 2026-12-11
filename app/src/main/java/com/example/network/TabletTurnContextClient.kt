@@ -4,6 +4,7 @@ import android.content.Context
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.URLEncoder
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -19,17 +20,24 @@ import org.json.JSONObject
 // Plain HTTP with the app token, never an MCP tool, never logs or shows the app token.
 // Fails safe: slow, unreachable, off or odd = empty strings and the reply goes ahead as before.
 
+data class TurnAction(
+  val summary: String,
+  val state: String,
+)
+
 data class TurnContextFetch(
   val mood: MoodLineFetch,
   val memoryText: String,
+  val actions: List<TurnAction> = emptyList(),
 )
 
 data class BeforeReplyResult(
   val moodPart: String,
   val memoryPart: String,
+  val actionsPart: String = "",
 ) {
   val combined: String
-    get() = listOf(moodPart, memoryPart).filter { it.isNotBlank() }.joinToString("\n\n")
+    get() = listOf(moodPart, memoryPart, actionsPart).filter { it.isNotBlank() }.joinToString("\n\n")
 }
 
 class TabletTurnContextClient(
@@ -43,6 +51,48 @@ class TabletTurnContextClient(
     const val AFTER_WAIT_MS = TabletMoodLineClient.AFTER_WAIT_MS
 
     const val AFTER_ID_MAX = TabletMoodLineClient.AFTER_ID_MAX
+    const val MAX_REPORTED_ACTIONS = 5
+    const val MAX_ACTION_SUMMARY_CHARS = 120
+
+    fun parseActions(json: JSONObject): List<TurnAction> {
+      if (!json.has("actions") || json.isNull("actions")) return emptyList()
+      val arr = json.optJSONArray("actions") ?: return emptyList()
+      return buildList {
+        for (i in 0 until arr.length()) {
+          val o = arr.optJSONObject(i) ?: continue
+          val summary = if (o.isNull("summary")) "" else o.optString("summary", "").trim()
+          val state = if (o.isNull("state")) "" else o.optString("state", "").trim().lowercase(Locale.US)
+          if (summary.isNotEmpty() && state.isNotEmpty()) {
+            add(TurnAction(summary = summary, state = state))
+          }
+        }
+      }
+    }
+
+    fun formatActionsLine(actions: List<TurnAction>): String {
+      val clauses =
+        actions
+          .mapNotNull { action ->
+            val cleanSummary = action.summary.replace("\r", " ").replace("\n", " ").trim()
+            val cappedSummary =
+              if (cleanSummary.length > MAX_ACTION_SUMMARY_CHARS) {
+                cleanSummary.take(MAX_ACTION_SUMMARY_CHARS - 1).trimEnd() + "…"
+              } else {
+                cleanSummary
+              }
+            if (cleanSummary.isEmpty()) return@mapNotNull null
+            when (action.state.trim().lowercase(Locale.US)) {
+              "confirmed" -> "he confirmed '$cappedSummary' (done)"
+              "declined" -> "he declined '$cappedSummary'"
+              "expired" -> "'$cappedSummary' expired"
+              "failed" -> "'$cappedSummary' couldn't finish"
+              else -> "'$cappedSummary' (${action.state.trim()})"
+            }
+          }
+          .take(MAX_REPORTED_ACTIONS)
+      if (clauses.isEmpty()) return ""
+      return "Since your last reply: " + clauses.joinToString("; ") + "."
+    }
 
     fun buildUrl(rawServerUrl: String, afterId: String? = null, preview: Boolean = false): Result<String> =
       TabletDoors.url(rawServerUrl, TabletDoors.Turn.CONTEXT).map { base ->
@@ -64,8 +114,9 @@ class TabletTurnContextClient(
     fun parseResponse(json: JSONObject): TurnContextFetch {
       val memoryObj = if (json.isNull("memory")) null else json.optJSONObject("memory")
       val memoryText = MemoryLine.parseJson(memoryObj)
+      val actions = parseActions(json)
       if (json.optString("code") == "layer_off") {
-        return TurnContextFetch(MoodLineFetch("", null, "Layer 1 is off on the tablet"), memoryText)
+        return TurnContextFetch(MoodLineFetch("", null, "Layer 1 is off on the tablet"), memoryText, actions)
       }
       if (!json.optBoolean("ok", false)) {
         return TurnContextFetch(MoodLineFetch("", null, "the tablet answered with an error"), "")
@@ -77,7 +128,7 @@ class TabletTurnContextClient(
         } else {
           parsedMood
         }
-      return TurnContextFetch(mood = mood, memoryText = memoryText)
+      return TurnContextFetch(mood = mood, memoryText = memoryText, actions = actions)
     }
 
     private fun defaultHttpClient(): OkHttpClient =
@@ -214,7 +265,8 @@ class TurnContextFetcher(
           MoodLine.applyFetch(fetched.mood, record)
         }
       val memoryPart = if (record) fetched.memoryText else ""
-      return BeforeReplyResult(moodPart = moodPart, memoryPart = memoryPart)
+      val actionsPart = if (record) TabletTurnContextClient.formatActionsLine(fetched.actions) else ""
+      return BeforeReplyResult(moodPart = moodPart, memoryPart = memoryPart, actionsPart = actionsPart)
     }
 
     // Fallback for old tablets (ping is null or doesn't list turn/context): keep the two old calls in parallel.

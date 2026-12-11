@@ -6,6 +6,8 @@ import com.example.model.pipeline.PipelineMap
 import com.example.model.pipeline.PipelineMapParser
 import com.example.model.pipeline.PipelineStep
 import com.example.network.PingInfo
+import com.example.ui.screens.pipeline.MAX_ZOOM
+import com.example.ui.screens.pipeline.MIN_ZOOM
 import com.example.ui.screens.pipeline.PipelineFreshness
 import com.example.ui.screens.pipeline.PipelineLayout
 import com.example.ui.screens.pipeline.PipelineLayoutMetrics
@@ -308,5 +310,11 @@ class PipelineScreenLogicTest {
         )
       }
     }
+  }
+
+  @Test
+  fun pipelineGraphZoomRangeAllowsZoomingOutToFitWholePath() {
+    assertEquals(0.35f, MIN_ZOOM, 0.0001f)
+    assertEquals(1.6f, MAX_ZOOM, 0.0001f)
   }
 }

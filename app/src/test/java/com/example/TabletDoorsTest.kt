@@ -2,6 +2,7 @@ package com.example
 
 import com.example.network.PhoneUsageReporter
 import com.example.network.TabletAppraisalClient
+import com.example.network.TabletAppsClient
 import com.example.network.TabletDoors
 import com.example.network.TabletMcpClient
 import com.example.network.TabletMemoryClient
@@ -106,6 +107,8 @@ class TabletDoorsTest {
         "/phone/v1/screens/memory",
         "/phone/v1/screens/memory/items",
         "/phone/v1/screens/reading",
+        "/phone/v1/screens/apps",
+        "/phone/v1/screens/apps/pending",
         // settings/
         "/phone/v1/settings/emotion",
         "/phone/v1/settings/progress",
@@ -120,6 +123,8 @@ class TabletDoorsTest {
         "/phone/v1/settings/memory/question",
         "/phone/v1/settings/reading",
         "/phone/v1/settings/reading/pattern",
+        "/phone/v1/settings/apps",
+        "/phone/v1/settings/apps/confirm",
       )
     assertEquals(expectedRouteMapPaths, TabletDoors.ROUTE_MAP_NEW_PATHS)
     assertEquals("/phone/v1/login", TabletDoors.LOGIN)
@@ -210,6 +215,18 @@ class TabletDoorsTest {
     assertEquals(
       "https://mcp.rivia.observer/phone/v1/settings/trust",
       TabletProgressClient.buildWriteUrl(server, TabletDoors.Settings.TRUST).getOrThrow(),
+    )
+
+    // Apps routes (version 93)
+    assertEquals("https://mcp.rivia.observer/phone/v1/screens/apps", TabletAppsClient.buildAppsUrl(server).getOrThrow())
+    assertEquals(
+      "https://mcp.rivia.observer/phone/v1/screens/apps/pending",
+      TabletAppsClient.buildPendingUrl(server).getOrThrow(),
+    )
+    assertEquals("https://mcp.rivia.observer/phone/v1/settings/apps", TabletAppsClient.buildSettingsUrl(server).getOrThrow())
+    assertEquals(
+      "https://mcp.rivia.observer/phone/v1/settings/apps/confirm",
+      TabletAppsClient.buildConfirmUrl(server).getOrThrow(),
     )
   }
 

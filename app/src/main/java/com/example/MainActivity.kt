@@ -27,6 +27,7 @@ import com.example.network.MoodLine
 import com.example.ui.components.LocalRiviaParticleFieldController
 import com.example.ui.components.RiviaParticleFieldCanvas
 import com.example.ui.components.rememberRiviaParticleFieldController
+import com.example.ui.screens.AppsScreen
 import com.example.ui.screens.BotsScreen
 import com.example.ui.screens.ChatScreen
 import com.example.ui.screens.ComingSoonScreen
@@ -44,6 +45,7 @@ import com.example.viewmodel.RiviaViewModel
 enum class RiviaDestination {
   CHAT,
   PIPELINE,
+  APPS,
   LAYERS_COMING_SOON,
   LAYERS,
   MEMORY,
@@ -171,6 +173,9 @@ fun RiviaAppRoot(viewModel: RiviaViewModel) {
                 onOpenPipeline = {
                   currentDestination = RiviaDestination.PIPELINE
                 },
+                onOpenApps = {
+                  currentDestination = RiviaDestination.APPS
+                },
                 onOpenLayers = { focusLayer ->
                   layersFocusTarget = focusLayer
                   currentDestination = RiviaDestination.LAYERS
@@ -227,6 +232,13 @@ fun RiviaAppRoot(viewModel: RiviaViewModel) {
             RiviaDestination.MEMORY -> {
               BackHandler { currentDestination = RiviaDestination.CHAT }
               MemorySuiteScreen(
+                viewModel = viewModel,
+                onNavigateBack = { currentDestination = RiviaDestination.CHAT },
+              )
+            }
+            RiviaDestination.APPS -> {
+              BackHandler { currentDestination = RiviaDestination.CHAT }
+              AppsScreen(
                 viewModel = viewModel,
                 onNavigateBack = { currentDestination = RiviaDestination.CHAT },
               )

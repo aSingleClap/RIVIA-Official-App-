@@ -1,11 +1,13 @@
 package com.example
 
+import com.example.network.BeforeReplyResult
 import com.example.network.MemoryLine
 import com.example.network.MoodLine
 import com.example.network.PingInfo
 import com.example.network.TabletDoors
 import com.example.network.TabletMoodLineClient
 import com.example.network.TabletTurnContextClient
+import com.example.network.TurnAction
 import com.example.network.TurnContextFetcher
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -335,5 +337,106 @@ class TurnContextTest {
         PingInfo("a", 1L, emptyMap(), setOf(TabletDoors.PING, TabletDoors.Turn.CONTEXT), 30)
       )
     )
+  }
+
+  @Test
+  fun turnContext_parsesActions_andFormatsZeroOneAndSixCappedAtFive() = runBlocking {
+    val withActions =
+      JSONObject(
+        """
+        {
+          "ok": true,
+          "line": "mood: calm, intensity 1 of 4",
+          "shadow": false,
+          "style": "",
+          "caution": "",
+          "permissions": "",
+          "read": "done",
+          "waited_ms": 100,
+          "memory": {"ok": true, "text": ""},
+          "actions": [
+            {"summary": "Add dentist Tuesday", "state": "confirmed"},
+            {"summary": "Delete old note", "state": "declined"},
+            {"summary": "Move meeting", "state": "expired"},
+            {"summary": "Send invite", "state": "failed"}
+          ]
+        }
+        """.trimIndent()
+      )
+    val parsed = TabletTurnContextClient.parseResponse(withActions)
+    assertEquals(
+      listOf(
+        TurnAction("Add dentist Tuesday", "confirmed"),
+        TurnAction("Delete old note", "declined"),
+        TurnAction("Move meeting", "expired"),
+        TurnAction("Send invite", "failed"),
+      ),
+      parsed.actions,
+    )
+    assertEquals(
+      "Since your last reply: he confirmed 'Add dentist Tuesday' (done); he declined 'Delete old note'; 'Move meeting' expired; 'Send invite' couldn't finish.",
+      TabletTurnContextClient.formatActionsLine(parsed.actions),
+    )
+
+    // 0 actions -> empty actionsPart and combined unchanged.
+    assertEquals("", TabletTurnContextClient.formatActionsLine(emptyList()))
+    val zeroCombined = BeforeReplyResult(moodPart = "Mood line", memoryPart = "Mem line", actionsPart = "")
+    assertEquals("Mood line\n\nMem line", zeroCombined.combined)
+
+    // 1 action -> single line appended to combined.
+    val oneLine = TabletTurnContextClient.formatActionsLine(listOf(TurnAction("Add event", "confirmed")))
+    assertEquals("Since your last reply: he confirmed 'Add event' (done).", oneLine)
+    val oneCombined = BeforeReplyResult(moodPart = "Mood line", memoryPart = "", actionsPart = oneLine)
+    assertEquals("Mood line\n\nSince your last reply: he confirmed 'Add event' (done).", oneCombined.combined)
+
+    // 6 actions -> capped at 5 in combined via TurnContextFetcher.
+    val sixPayload =
+      """
+      {
+        "ok": true,
+        "line": "mood: calm, intensity 1 of 4",
+        "shadow": false,
+        "style": "",
+        "caution": "",
+        "permissions": "",
+        "read": "done",
+        "waited_ms": 80,
+        "memory": {"ok": true, "text": "About user:\nPrefers mornings."},
+        "actions": [
+          {"summary": "Action 1", "state": "confirmed"},
+          {"summary": "Action 2", "state": "declined"},
+          {"summary": "Action 3", "state": "expired"},
+          {"summary": "Action 4", "state": "failed"},
+          {"summary": "Action 5", "state": "confirmed"},
+          {"summary": "Action 6 should be omitted", "state": "confirmed"}
+        ]
+      }
+      """.trimIndent()
+    val turnClient = turnClientWith { chain -> jsonResponse(chain, 200, sixPayload) }
+    val fetcher =
+      TurnContextFetcher(
+        turnClient = turnClient,
+        moodLineEnabled = { true },
+        loadPhoneSwitches = {},
+        takeMoodAfter = { null },
+        takeMemoryAfter = { null },
+      )
+    val pingCombined = PingInfo("sha", 1L, emptyMap(), setOf(TabletDoors.Turn.CONTEXT), 30)
+    val fetched = fetcher.fetchForTurn(null, serverUrl, appToken, pingCombined, record = true)
+    val expectedSixLine =
+      "Since your last reply: he confirmed 'Action 1' (done); he declined 'Action 2'; 'Action 3' expired; 'Action 4' couldn't finish; he confirmed 'Action 5' (done)."
+    assertEquals(expectedSixLine, fetched.actionsPart)
+    assertFalse(fetched.combined.contains("Action 6"))
+    assertTrue(fetched.combined.endsWith("\n\n$expectedSixLine"))
+  }
+
+  @Test
+  fun formatActionsLine_capsEachSummaryAt120CharsWithEllipsis() {
+    val long = "x".repeat(200)
+    val line = TabletTurnContextClient.formatActionsLine(listOf(TurnAction(long, "declined")))
+    assertEquals("Since your last reply: he declined '" + "x".repeat(119) + "…'.", line)
+    val short = "y".repeat(120)
+    val lineShort = TabletTurnContextClient.formatActionsLine(listOf(TurnAction(short, "expired")))
+    assertEquals("Since your last reply: '" + short + "' expired.", lineShort)
   }
 }
