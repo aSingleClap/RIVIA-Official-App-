@@ -66,7 +66,7 @@ interface RiviaDao {
            thoughtTokens, ttftMs, totalTimeMs, status, errorMessage, voiceLabel,
            '[]' AS rawStepsJson, createdAt,
            chatKind, profile, channel, fingerprint, ruleEventsSummary, h7TrimmedFrom, h7TrimmedTo,
-           temperament, imagePaths, afterNotifications
+           temperament, imagePaths
     FROM messages
     WHERE chatId = :chatId
     ORDER BY createdAt ASC
@@ -117,24 +117,6 @@ interface RiviaDao {
 
   @Query("DELETE FROM messages WHERE chatId = :chatId AND createdAt >= :fromTimestamp")
   suspend fun deleteMessagesFromTimestamp(chatId: String, fromTimestamp: Long)
-
-  @Query("SELECT * FROM messages WHERE afterNotifications = 1 AND createdAt <= :cutoffMs")
-  suspend fun getNotificationMessagesOlderThan(cutoffMs: Long): List<MessageEntity>
-
-  @Query(
-    """
-    UPDATE messages
-    SET content = :note,
-        thoughtSummary = '',
-        rawStepsJson = :scrubbedRawStepsJson
-    WHERE id = :id
-    """
-  )
-  suspend fun shrinkNotificationMessage(
-    id: String,
-    note: String,
-    scrubbedRawStepsJson: String,
-  )
 
   // Cached Models
   @Query("SELECT * FROM cached_models ORDER BY id ASC")

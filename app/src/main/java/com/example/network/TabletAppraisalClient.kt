@@ -1,6 +1,5 @@
 package com.example.network
 
-import com.example.notifications.NotificationRetention
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
@@ -110,29 +109,15 @@ class TabletAppraisalClient {
     private fun optLong(o: JSONObject?, key: String): Long? =
       if (o == null || !o.has(key) || o.isNull(key)) null else o.optLong(key)
 
-    /** The body of one reply copy. Text only, no names or chat titles. Replies after notifications send the note only. */
-    fun replyBody(
-      messageId: String,
-      text: String,
-      atMs: Long,
-      toolOnly: Boolean,
-      chatId: String? = null,
-      afterNotifications: Boolean = false,
-    ): JSONObject =
+    /** The body of one reply copy. Text only, no names or chat titles. */
+    fun replyBody(messageId: String, text: String, atMs: Long, toolOnly: Boolean, chatId: String? = null): JSONObject =
       JSONObject()
         .put("message_id", messageId.take(80))
-        .put(
-          "text",
-          if (afterNotifications) NotificationRetention.NOTIFICATION_REPLY_NOTE
-          else text.take(TEXT_MAX),
-        )
+        .put("text", text.take(TEXT_MAX))
         .put("at", atMs)
         .put("tool_only", toolOnly)
         // Memory M2 (Dec 3): which chat it was in, for the day log. Only sent to a tablet that has memory.
-        .also { b ->
-          if (!chatId.isNullOrBlank() && chatId.length <= 80) b.put("chat_id", chatId)
-          if (afterNotifications) b.put("after_notifications", true)
-        }
+        .also { b -> if (!chatId.isNullOrBlank() && chatId.length <= 80) b.put("chat_id", chatId) }
 
     /** GET /phone/v1/appraisal's reply -> what the card draws. Unknown fields are ignored. */
     fun parseSnapshot(obj: JSONObject): AppraisalSnapshot {
@@ -207,14 +192,7 @@ class TabletAppraisalClient {
     atMs: Long,
     toolOnly: Boolean,
     chatId: String? = null,
-    afterNotifications: Boolean = false,
-  ): AppraisalResult =
-    call(
-      serverUrl,
-      appToken,
-      TabletDoors.Turn.REPLY,
-      replyBody(messageId, text, atMs, toolOnly, chatId, afterNotifications),
-    )
+  ): AppraisalResult = call(serverUrl, appToken, TabletDoors.Turn.REPLY, replyBody(messageId, text, atMs, toolOnly, chatId))
 
   /** Outbox delivery for a saved reply copy body (keeps its original timestamp verbatim). */
   suspend fun sendReplyJson(serverUrl: String, appToken: String, bodyJson: String): OutboxSendResult =

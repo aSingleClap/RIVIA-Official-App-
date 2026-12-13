@@ -37,7 +37,6 @@ data class AppTool(
   val summary: String,
   val mode: Int,
   val budgetS: Int,
-  val locked: Boolean = false,
 )
 
 data class AppInfo(
@@ -115,9 +114,6 @@ data class PendingBarState(
 
 object AppsDisplayHelpers {
   const val MAX_CHAT_PENDING_CARDS = 3
-  const val LOCKED_TOOL_WORDING = "Locked until she levels up"
-  const val GMAIL_READ_ONLY_WORDING =
-    "Rivia can read your email. She can never send, delete or change it."
 
   fun toolKindLabel(kind: String): String =
     when (kind.trim().lowercase(Locale.US)) {
@@ -126,15 +122,11 @@ object AppsDisplayHelpers {
       else -> kind.trim().replaceFirstChar { it.uppercase(Locale.US) }.ifBlank { "Reads" }
     }
 
-  fun toolModeWords(kind: String, mode: Int, locked: Boolean = false): String =
-    if (locked && kind.trim().lowercase(Locale.US) == "acts") {
-      LOCKED_TOOL_WORDING
-    } else {
-      when (mode) {
-        2 -> "Does it and tells you"
-        3 -> "Does it quietly"
-        else -> if (kind.trim().lowercase(Locale.US) == "acts") "Asks first" else "Only when you ask"
-      }
+  fun toolModeWords(kind: String, mode: Int): String =
+    when (mode) {
+      2 -> "Does it and tells you"
+      3 -> "Does it quietly"
+      else -> if (kind.trim().lowercase(Locale.US) == "acts") "Asks first" else "Only when you ask"
     }
 
   fun rememberChoiceLabel(remember: String): String =
@@ -156,33 +148,9 @@ object AppsDisplayHelpers {
     val last = clean.substringAfterLast('/').ifBlank { clean }
     return when (last.lowercase(Locale.US)) {
       "calendar.events.owned", "calendar.events" -> "change your calendar"
-      "calendar.events.readonly" -> "read your calendar"
-      "gmail.readonly" -> "read your email"
       else -> if (last.isBlank()) "use Google" else "use $last"
     }
   }
-
-  fun isGmailAppOrScope(appName: String, scopes: Collection<String>): Boolean {
-    if (appName.trim().equals("gmail", ignoreCase = true)) return true
-    if (scopes.isEmpty()) return false
-    return scopes.all { scope ->
-      scope.trim().trimEnd('/').substringAfterLast('/').equals("gmail.readonly", ignoreCase = true)
-    }
-  }
-
-  fun googlePermissionPromptText(request: GooglePermissionRequest): String =
-    if (isGmailAppOrScope(request.app, request.scopes)) {
-      GMAIL_READ_ONLY_WORDING
-    } else {
-      "${request.label} needs your OK to ${scopesToPlainWording(request.scopes)}"
-    }
-
-  fun appCardGooglePermissionText(appName: String, missingScopes: Collection<String>): String =
-    if (isGmailAppOrScope(appName, missingScopes)) {
-      GMAIL_READ_ONLY_WORDING
-    } else {
-      "Needs your OK to ${scopesToPlainWording(missingScopes)}"
-    }
 
   fun scopesToPlainWording(scopes: Collection<String>): String {
     val parts =
@@ -260,13 +228,6 @@ class TabletAppsClient(
     // A confirmed calendar change runs two Google calls on the tablet, so the confirm POST gets 30 s.
     const val CONFIRM_TIMEOUT_SECONDS = 30L
     const val CONFIRM_TIMEOUT_MESSAGE = "Didn't hear back. Check the Apps page"
-    // Taint call before reading notifications waits at most 3 s (fail closed if tablet is unreachable).
-    const val TAINT_TIMEOUT_SECONDS = 3L
-    const val NOTIF_MAX_COUNT = 200
-    const val NOTIF_MAX_APPS = 8
-    const val NOTIF_MAX_APP_LABEL_CHARS = 40
-    private val NOTIF_ALLOWED_LABEL_CHARS = Regex("""[^A-Za-z0-9 .&'-]""")
-    private val MULTISPACE_RE = Regex("""\s+""")
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
     private val JSON_MEDIA_TYPE = "application/json".toMediaType()
 
@@ -290,50 +251,11 @@ class TabletAppsClient(
     fun buildConfirmUrl(rawServerUrl: String): Result<String> =
       TabletDoors.url(rawServerUrl, TabletDoors.Settings.APPS_CONFIRM)
 
-    fun buildTaintUrl(rawServerUrl: String): Result<String> =
-      TabletDoors.url(rawServerUrl, TabletDoors.Settings.APPS_TAINT)
-
-    fun buildNotificationsNoteUrl(rawServerUrl: String): Result<String> =
-      TabletDoors.url(rawServerUrl, TabletDoors.Turn.NOTIFICATIONS_NOTE)
-
     fun rememberBody(app: String, remember: String): JSONObject =
       JSONObject().put("app", app).put("remember", remember)
 
     fun decideBody(id: String, decision: String): JSONObject =
       JSONObject().put("id", id).put("decision", decision)
-
-    fun taintBody(source: String = "notification"): JSONObject =
-      JSONObject().put("source", source)
-
-    /**
-     * Cleans app labels for the tablet's notifications_note route: only [A-Za-z0-9 .&'-], 1..40
-     * chars, deduplicated, at most 8 labels. Never includes notification text or sender names.
-     */
-    fun sanitizeNotificationAppLabels(rawLabels: Collection<String>): List<String> {
-      val out = LinkedHashSet<String>()
-      for (raw in rawLabels) {
-        if (out.size >= NOTIF_MAX_APPS) break
-        val stripped = NOTIF_ALLOWED_LABEL_CHARS.replace(raw, " ")
-        val collapsed = MULTISPACE_RE.replace(stripped, " ").trim().take(NOTIF_MAX_APP_LABEL_CHARS).trim()
-        if (collapsed.isNotEmpty()) {
-          out.add(collapsed)
-        }
-      }
-      return out.toList()
-    }
-
-    fun notificationsNoteBody(
-      count: Int,
-      appLabels: Collection<String>,
-      atMs: Long,
-    ): JSONObject {
-      val appsArr = JSONArray()
-      sanitizeNotificationAppLabels(appLabels).forEach { appsArr.put(it) }
-      return JSONObject()
-        .put("count", count.coerceIn(0, NOTIF_MAX_COUNT))
-        .put("apps", appsArr)
-        .put("at", atMs.coerceAtLeast(0L))
-    }
 
     private fun str(o: JSONObject?, key: String): String =
       if (o == null || !o.has(key) || o.isNull(key)) "" else o.optString(key, "")
@@ -378,7 +300,6 @@ class TabletAppsClient(
                   summary = str(t, "summary").trim(),
                   mode = t.optInt("mode", 1),
                   budgetS = t.optInt("budget_s", 0),
-                  locked = t.optBoolean("locked", false),
                 )
             }
           AppInfo(
@@ -590,77 +511,6 @@ class TabletAppsClient(
         DecideResult.Failure(CONFIRM_TIMEOUT_MESSAGE, "timeout")
       } catch (_: IOException) {
         DecideResult.Failure("Couldn't reach the tablet", "network_error")
-      }
-    }
-
-  /**
-   * Starts the tablet's 10-minute outside-text taint window before notification text reaches
-   * Gemini. Waits up to 3 s; returns true ONLY on HTTP 200 with ok=true (fail closed).
-   */
-  suspend fun postTaint(
-    serverUrl: String,
-    appToken: String,
-    source: String = "notification",
-  ): Boolean =
-    withContext(Dispatchers.IO) {
-      val url = buildTaintUrl(serverUrl).getOrElse { return@withContext false }
-      val cleanToken = TabletMcpClient.normalizeAppToken(appToken)
-      if (cleanToken.isBlank()) return@withContext false
-      val body = taintBody(source)
-      val request =
-        Request.Builder()
-          .url(url)
-          .header("Authorization", "Bearer $cleanToken")
-          .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
-          .header("Content-Type", "application/json")
-          .build()
-      val taintClient =
-        httpClient.newBuilder()
-          .connectTimeout(TAINT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-          .readTimeout(TAINT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-          .callTimeout(TAINT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-          .build()
-      try {
-        taintClient.newCall(request).execute().use { resp ->
-          if (resp.code != 200) return@withContext false
-          val parsed = parse(resp.body?.string().orEmpty())
-          parsed != null && parsed.optBoolean("ok", false)
-        }
-      } catch (_: Throwable) {
-        false
-      }
-    }
-
-  /** Outbox delivery for a saved notifications_note body (count, app labels, and timestamp only). */
-  suspend fun sendNotificationsNoteJson(
-    serverUrl: String,
-    appToken: String,
-    bodyJson: String,
-  ): OutboxSendResult =
-    withContext(Dispatchers.IO) {
-      val url =
-        buildNotificationsNoteUrl(serverUrl).getOrElse {
-          return@withContext OutboxSendResult.RetryableError("invalid_url")
-        }
-      val cleanToken = TabletMcpClient.normalizeAppToken(appToken)
-      if (cleanToken.isBlank()) return@withContext OutboxSendResult.Unauthorized
-      val request =
-        Request.Builder()
-          .url(url)
-          .header("Authorization", "Bearer $cleanToken")
-          .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
-          .header("Content-Type", "application/json")
-          .build()
-      try {
-        httpClient.newCall(request).execute().use { resp ->
-          TabletOutbox.classifyHttpStatus(resp.code)
-        }
-      } catch (_: SocketTimeoutException) {
-        OutboxSendResult.RetryableError("timeout")
-      } catch (_: InterruptedIOException) {
-        OutboxSendResult.RetryableError("timeout")
-      } catch (_: IOException) {
-        OutboxSendResult.RetryableError("network_error")
       }
     }
 

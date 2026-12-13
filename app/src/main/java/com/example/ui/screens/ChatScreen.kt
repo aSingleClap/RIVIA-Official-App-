@@ -611,23 +611,11 @@ fun ChatScreen(
               val sends = text.isNotBlank() && copies
               val last = messages.lastOrNull { it.role == "assistant" && it.status == "completed" }
               val lastReply = last?.content
-              val lastReplyAfterNotifications = last?.afterNotifications == true
               // Step 7.1: when her reply finished (start plus how long it took), for your reply speed.
               val lastReplyAt = last?.let { it.createdAt + it.totalTimeMs.coerceAtLeast(0L) }
               // Line after Flash (Dec 3): the copy goes first, so its id is ready for this reply's mood line.
               val chatId = messages.firstOrNull()?.chatId
-              val copyId =
-                if (sends) {
-                  trustThumbs.sendWords(
-                    text = text.trim(),
-                    previousReply = lastReply,
-                    previousReplyAtMs = lastReplyAt,
-                    chatId = chatId,
-                    previousReplyAfterNotifications = lastReplyAfterNotifications,
-                  )
-                } else {
-                  null
-                }
+              val copyId = if (sends) trustThumbs.sendWords(text.trim(), lastReply, lastReplyAt, chatId) else null
               if (copies) trustThumbs.sendPhotos(photos, copyId, chatId)
               viewModel.sendUserMessage(text)
             },
@@ -1042,23 +1030,11 @@ fun ChatScreen(
             val sends = text.isNotBlank() && copies
             val last = messages.lastOrNull { it.role == "assistant" && it.status == "completed" }
             val lastReply = last?.content
-            val lastReplyAfterNotifications = last?.afterNotifications == true
             // Step 7.1: when her reply finished (start plus how long it took), for your reply speed.
             val lastReplyAt = last?.let { it.createdAt + it.totalTimeMs.coerceAtLeast(0L) }
             // Line after Flash (Dec 3): the copy goes first, so its id is ready for this reply's mood line.
             val chatId = messages.firstOrNull()?.chatId
-            val copyId =
-              if (sends) {
-                trustThumbs.sendWords(
-                  text = text.trim(),
-                  previousReply = lastReply,
-                  previousReplyAtMs = lastReplyAt,
-                  chatId = chatId,
-                  previousReplyAfterNotifications = lastReplyAfterNotifications,
-                )
-              } else {
-                null
-              }
+            val copyId = if (sends) trustThumbs.sendWords(text.trim(), lastReply, lastReplyAt, chatId) else null
             if (copies) trustThumbs.sendPhotos(photos, copyId, chatId)
             viewModel.sendUserMessage(text)
           },

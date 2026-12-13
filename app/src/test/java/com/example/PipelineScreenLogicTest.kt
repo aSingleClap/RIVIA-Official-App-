@@ -52,7 +52,7 @@ class PipelineScreenLogicTest {
   @Test
   fun pipelineLayoutCoversEveryPathInRealAsset() {
     val map = realMap()
-    assertEquals(10, map.paths.size)
+    assertEquals(9, map.paths.size)
 
     for (path in map.paths) {
       val layout = PipelineLayout.compute(map, path)

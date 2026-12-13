@@ -95,12 +95,10 @@ class TabletOutboxTest {
     var onWords: (String) -> OutboxSendResult = { OutboxSendResult.Ok(200) },
     var onReply: (String) -> OutboxSendResult = { OutboxSendResult.Ok(200) },
     var onImage: (String, String?, Long, File) -> OutboxSendResult = { _, _, _, _ -> OutboxSendResult.Ok(200) },
-    var onNotificationsNote: (String) -> OutboxSendResult = { OutboxSendResult.Ok(200) },
   ) : OutboxSender {
     val sentWords = mutableListOf<String>()
     val sentReplies = mutableListOf<String>()
     val sentImages = mutableListOf<String>()
-    val sentNotificationsNotes = mutableListOf<String>()
     val order = mutableListOf<String>()
 
     override suspend fun sendWords(serverUrl: String, appToken: String, bodyJson: String): OutboxSendResult {
@@ -126,16 +124,6 @@ class TabletOutboxTest {
       sentImages.add(file.path)
       order.add("image:$messageId")
       return onImage(messageId, chatId, atMs, file)
-    }
-
-    override suspend fun sendNotificationsNote(
-      serverUrl: String,
-      appToken: String,
-      bodyJson: String,
-    ): OutboxSendResult {
-      sentNotificationsNotes.add(bodyJson)
-      order.add("notifications_note:" + JSONObject(bodyJson).optInt("count", -1))
-      return onNotificationsNote(bodyJson)
     }
   }
 
@@ -532,7 +520,7 @@ class TabletOutboxTest {
     // Open at v14 using only MIGRATION_13_14; Room validates every table and index against the v14 entities.
     val db =
       Room.databaseBuilder(context, RiviaDatabase::class.java, name)
-        .addMigrations(RiviaDatabase.MIGRATION_13_14, RiviaDatabase.MIGRATION_14_15)
+        .addMigrations(RiviaDatabase.MIGRATION_13_14)
         .allowMainThreadQueries()
         .build()
     try {

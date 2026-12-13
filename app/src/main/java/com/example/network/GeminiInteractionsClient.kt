@@ -622,19 +622,14 @@ class GeminiInteractionsClient {
       genConfig.put("max_output_tokens", engine.max_output_tokens)
     }
 
-    if (includeToolsOnTurn) {
+    if (includeToolsOnTurn && !tabletToolDefs.isNullOrEmpty()) {
       val toolsArray = JSONArray()
-      for (fnToolObj in PluginRegistry.getEnabledFunctionToolObjects()) {
-        toolsArray.put(fnToolObj)
-      }
-      if (!tabletToolDefs.isNullOrEmpty()) {
-        for (toolDef in tabletToolDefs) {
-          if (
-            toolDef.description.isNotBlank() &&
-              toolDef.inputSchemaJson.isNotBlank()
-          ) {
-            toolsArray.put(toolDef.toGeminiFunctionToolJson())
-          }
+      for (toolDef in tabletToolDefs) {
+        if (
+          toolDef.description.isNotBlank() &&
+            toolDef.inputSchemaJson.isNotBlank()
+        ) {
+          toolsArray.put(toolDef.toGeminiFunctionToolJson())
         }
       }
       if (toolsArray.length() > 0) {
@@ -688,8 +683,7 @@ class GeminiInteractionsClient {
         previousInteractionId = previousInteractionId,
         stream = true,
         tabletToolDefs = tabletToolDefs,
-        includeToolsOnTurn =
-          !tabletToolDefs.isNullOrEmpty() || PluginRegistry.getEnabledFunctionToolObjects().isNotEmpty(),
+        includeToolsOnTurn = !tabletToolDefs.isNullOrEmpty(),
       )
     val wrapper =
       JSONObject().apply {
