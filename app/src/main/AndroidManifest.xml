@@ -88,6 +88,17 @@
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="microphone|mediaPlayback" />
+
+        <!-- Dec 13 (app v97): read-only notification access for Notifications for Rivia -->
+        <service
+            android:name=".notifications.RiviaNotificationListener"
+            android:exported="true"
+            android:label="Notifications for Rivia"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

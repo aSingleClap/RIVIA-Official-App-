@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "meta": {
-    "tablet_commit": "394e4cc",
-    "checked_on": "2026-12-10"
+    "tablet_commit": "d9d4ea7",
+    "checked_on": "2026-12-13"
   },
   "lanes": [
     {
@@ -151,14 +151,14 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 2462,
+          "line": 2486,
           "symbol": "rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(ImageStore.MAX_PER_MESSAGE))",
           "what": "photo picker up to 4 images"
         },
         {
           "repo": "app",
           "path": "MainActivity.kt",
-          "line": 91,
+          "line": 93,
           "symbol": "private fun takeSharedImages(intent: Intent?) {",
           "what": "receives shared images or Show Rivia capture"
         }
@@ -182,21 +182,21 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 5070,
+          "line": 5094,
           "symbol": "onClick = onListen,",
           "what": "listen button on finished reply"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 624,
+          "line": 636,
           "symbol": "onListenMessage = { msg ->",
           "what": "forwards listen tap to AudioPlayerManager"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3445,
+          "line": 3539,
           "symbol": "settings.autoReadAloud &&",
           "what": "auto read-aloud check after typed completion"
         }
@@ -227,7 +227,7 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 1025,
+          "line": 1037,
           "symbol": "onSendMessage = { text ->",
           "what": "second composer send handler"
         },
@@ -248,21 +248,21 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 618,
-          "symbol": "val copyId = if (sends) trustThumbs.sendWords(",
+          "line": 621,
+          "symbol": "trustThumbs.sendWords(",
           "what": "enqueues words copy before model call"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 619,
+          "line": 631,
           "symbol": "if (copies) trustThumbs.sendPhotos(photos, copyId, chatId)",
           "what": "enqueues attached photos"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 620,
+          "line": 632,
           "symbol": "viewModel.sendUserMessage(text)",
           "what": "starts the local save and Gemini turn"
         }
@@ -299,14 +299,14 @@
         {
           "repo": "app",
           "path": "ui/screens/TrustThumbs.kt",
-          "line": 93,
+          "line": 97,
           "symbol": "fun sendWords(",
           "what": "creates words copy payload"
         },
         {
           "repo": "app",
           "path": "ui/screens/TrustThumbs.kt",
-          "line": 96,
+          "line": 106,
           "symbol": "if (!LayerSwitches.wordsCopyOn()) return null",
           "what": "checks words copy switch"
         },
@@ -320,14 +320,14 @@
         {
           "repo": "app",
           "path": "ui/screens/TrustThumbs.kt",
-          "line": 102,
+          "line": 112,
           "symbol": "MoodLine.expectAfter(messageId, sentAt)",
           "what": "registers message id for mood line wait"
         },
         {
           "repo": "app",
           "path": "ui/screens/TrustThumbs.kt",
-          "line": 104,
+          "line": 114,
           "symbol": "com.example.network.MemoryLine.expectAfter(messageId, sentAt)",
           "what": "registers message id for memory wait"
         },
@@ -348,28 +348,28 @@
         {
           "repo": "app",
           "path": "network/TabletTrustClient.kt",
-          "line": 238,
+          "line": 239,
           "symbol": "fun wordsBody(",
           "what": "builds words JSON payload"
         },
         {
           "repo": "app",
           "path": "network/TabletTrustClient.kt",
-          "line": 246,
+          "line": 248,
           "symbol": "JSONObject().put(\"message_id\", messageId.take(80)).put(\"text\", text.take(4000)).also { b ->",
           "what": "truncates user text to 4000 chars"
         },
         {
           "repo": "app",
           "path": "network/TabletTrustClient.kt",
-          "line": 247,
-          "symbol": "if (!replyText.isNullOrBlank()) b.put(\"reply_text\", replyText.take(1500))",
+          "line": 253,
+          "symbol": "b.put(\"reply_text\", replyText.take(1500))",
           "what": "truncates prior reply to 1500 chars"
         },
         {
           "repo": "app",
           "path": "ui/screens/TrustThumbs.kt",
-          "line": 109,
+          "line": 128,
           "symbol": "viewModel.tabletOutbox.enqueue(TabletOutbox.KIND_WORDS,",
           "what": "queues words copy in Room outbox"
         }
@@ -406,112 +406,112 @@
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 207,
+          "line": 221,
           "symbol": "suspend fun enqueue(",
           "what": "writes item to Room and triggers flush"
         },
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 124,
+          "line": 138,
           "symbol": "const val MAX_ITEMS = 500",
           "what": "500-item queue cap"
         },
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 235,
+          "line": 249,
           "symbol": "flushInBackground()",
           "what": "kicks off async flush after enqueue"
         },
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 296,
+          "line": 310,
           "symbol": "private suspend fun flushLocked(): OutboxFlushResult {",
           "what": "sends due outbox rows oldest first"
         },
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 125,
+          "line": 139,
           "symbol": "const val MAX_AGE_MS = 3L * 24L * 60L * 60L * 1000L",
           "what": "3-day expiry limit"
         },
         {
           "repo": "app",
           "path": "network/TabletTrustClient.kt",
-          "line": 286,
+          "line": 299,
           "symbol": "suspend fun sendWordsJson(",
           "what": "POSTs queued words JSON"
         },
         {
           "repo": "app",
           "path": "network/TabletAppraisalClient.kt",
-          "line": 198,
+          "line": 220,
           "symbol": "suspend fun sendReplyJson(",
           "what": "POSTs queued reply JSON"
         },
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 86,
+          "line": 93,
           "symbol": "): OutboxSendResult = memoryClient.postImageWithResult(",
           "what": "POSTs queued JPEG image"
         },
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 374,
+          "line": 389,
           "symbol": "return OutboxFlushResult(sent = sent, deleted = deleted, stoppedBy = \"http_401\")",
           "what": "pauses queue on 401 without signing out"
         },
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 129,
+          "line": 143,
           "symbol": "30_000L, // 30 s",
           "what": "first retry backoff: 30 s"
         },
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 130,
+          "line": 144,
           "symbol": "60_000L, // 1 min",
           "what": "second retry backoff: 1 min"
         },
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 131,
+          "line": 145,
           "symbol": "120_000L, // 2 min",
           "what": "third retry backoff: 2 min"
         },
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 132,
+          "line": 146,
           "symbol": "300_000L, // 5 min",
           "what": "fourth retry backoff: 5 min"
         },
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 133,
+          "line": 147,
           "symbol": "900_000L, // 15 min",
           "what": "max retry backoff: 15 min"
         },
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 306,
+          "line": 320,
           "symbol": "return OutboxFlushResult(stoppedBy = \"signed_out\")",
           "what": "pauses when token is blank"
         },
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 310,
+          "line": 324,
           "symbol": "return OutboxFlushResult(stoppedBy = \"invalid_url\")",
           "what": "pauses when server URL is invalid"
         }
@@ -538,42 +538,42 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2342,
+          "line": 2386,
           "symbol": "fun sendUserMessage(text: String) {",
           "what": "entry point for typed turns"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2345,
+          "line": 2389,
           "symbol": "if ((trimmed.isEmpty() && images.isEmpty()) || _isStreaming.value) return",
           "what": "guards empty sends and concurrent turns"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2350,
+          "line": 2394,
           "symbol": "if (!willBeLab && _layersLoadError.value != null) {",
           "what": "fails closed if Rivia layers failed to load"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2361,
+          "line": 2405,
           "symbol": "getChatTurnMutex(initialChat.id).withLock {",
           "what": "serializes turns per chat"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2407,
+          "line": 2451,
           "symbol": "dao.insertMessage(userMsg)",
           "what": "persists user message in Room"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2412,
+          "line": 2456,
           "symbol": "channel = RiviaChannel.TYPED_CHAT,",
           "what": "starts typed assistant turn"
         }
@@ -600,56 +600,56 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2629,
+          "line": 2673,
           "symbol": "private suspend fun executeAssistantTurn(",
           "what": "orchestrates a Rivia or Lab turn"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2645,
+          "line": 2689,
           "symbol": "if (isRivia && (bundle == null || _layersLoadError.value != null)) {",
           "what": "refuses Rivia reply if layers failed"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2657,
+          "line": 2701,
           "symbol": "turnContextFetcher.fetchForTurn(",
           "what": "starts async before-reply tablet fetch"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2712,
+          "line": 2756,
           "symbol": "bundle.engine.profiles[normalizedProfile]?.model ?: \"gemini-3.8-flash\"",
           "what": "resolves Gemini model for profile"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2747,
+          "line": 2791,
           "symbol": "dao.insertMessage(assistantMsg)",
           "what": "creates streaming message row"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2809,
+          "line": 2853,
           "symbol": "withContext(Dispatchers.IO) { ensureTabletToolsLoaded() }",
           "what": "loads cached or fresh tablet tools"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2816,
+          "line": 2861,
           "symbol": "val moodLineForTurn = turnContextDeferred?.await()?.combined.orEmpty()",
           "what": "awaits before-reply mood and memory"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2819,
+          "line": 2864,
           "symbol": "assistantMsg = assistantMsg.copy(temperament = MoodLine.temperament)",
           "what": "captures temperament for the orb"
         }
@@ -681,7 +681,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4379,
+          "line": 4473,
           "symbol": "private suspend fun ensureTabletToolsLoaded(): List<TabletToolDef>? {",
           "what": "loads and caches tools for turns"
         },
@@ -737,21 +737,21 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4410,
+          "line": 4504,
           "symbol": "handleTabletHttp401IfNeeded(outcome.errorCode)",
           "what": "signs out on 401"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4019,
+          "line": 4113,
           "symbol": "TabletToolBudget.shouldRefetchTools(",
           "what": "triggers refetch during pingTablet"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4334,
+          "line": 4428,
           "symbol": "tabletToolsRefresher.acceptFetched(allTools, _tabletPing.value?.toolsVersion)",
           "what": "updates cache from Test connection"
         }
@@ -911,7 +911,7 @@
         {
           "repo": "app",
           "path": "network/TabletDoors.kt",
-          "line": 68,
+          "line": 70,
           "symbol": "const val EMOTION_LINE = \"/phone/v1/emotion/line\"",
           "what": "legacy emotion line route"
         },
@@ -939,7 +939,7 @@
         {
           "repo": "app",
           "path": "network/TabletDoors.kt",
-          "line": 69,
+          "line": 71,
           "symbol": "const val MEMORY_CONTEXT = \"/phone/v1/memory/context\"",
           "what": "legacy memory route"
         },
@@ -1092,7 +1092,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2824,
+          "line": 2869,
           "symbol": "val customBodyBuilder: ((JSONArray, String?, Boolean) -> JSONObject)? =",
           "what": "builds per-request Gemini JSON"
         },
@@ -1106,7 +1106,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2758,
+          "line": 2802,
           "symbol": "val effectivePersonaForTurn =",
           "what": "blanks disabled layer cards for this turn"
         },
@@ -1148,7 +1148,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2712,
+          "line": 2756,
           "symbol": "bundle.engine.profiles[normalizedProfile]?.model ?: \"gemini-3.8-flash\"",
           "what": "default model fallback"
         },
@@ -1162,7 +1162,7 @@
         {
           "repo": "app",
           "path": "network/GeminiInteractionsClient.kt",
-          "line": 652,
+          "line": 657,
           "symbol": "if (tier == \"priority\" || tier == \"flex\") {",
           "what": "includes service_tier only for priority or flex"
         }
@@ -1186,42 +1186,42 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2859,
+          "line": 2907,
           "symbol": "while (continueFnLoop && fnCallRound <= 3) {",
           "what": "caps tool loop at 3 rounds"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3033,
+          "line": 3081,
           "symbol": "fnCallRound < 3",
           "what": "runs tools only while rounds remain"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3078,
+          "line": 3145,
           "symbol": "TabletToolBudget.callWithBudget(",
           "what": "enforces per-tool timeout budget"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3105,
+          "line": 3173,
           "symbol": "geminiClient.buildFunctionResultInput(",
           "what": "formats tool JSON for Gemini"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3124,
+          "line": 3192,
           "symbol": "fnCallRound++",
           "what": "advances to next Gemini round"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3142,
+          "line": 3210,
           "symbol": "\"No reply: Rivia wanted to use $toolName but it could not run (tool rounds used up or tablet tools off).\"",
           "what": "error when 3 rounds finish without text"
         },
@@ -1368,7 +1368,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3100,
+          "line": 3167,
           "symbol": "handleTabletHttp401IfNeeded(outcome.errorCode)",
           "what": "signs out on 401"
         },
@@ -1427,14 +1427,14 @@
         {
           "repo": "app",
           "path": "ui/screens/ReplyCopy.kt",
-          "line": 26,
+          "line": 27,
           "symbol": "if (openedChats.add(chatId)) {",
           "what": "skips replies already present on chat open"
         },
         {
           "repo": "app",
           "path": "ui/screens/ReplyCopy.kt",
-          "line": 36,
+          "line": 37,
           "symbol": "if (!LayerSwitches.replyCopyOn()) continue",
           "what": "gates reply copy on l3"
         },
@@ -1448,7 +1448,7 @@
         {
           "repo": "app",
           "path": "ui/screens/ReplyCopy.kt",
-          "line": 37,
+          "line": 38,
           "symbol": "if (!m.chatKind.equals(\"Rivia\", ignoreCase = true) || m.channel != \"text\") continue",
           "what": "typed Rivia replies only"
         },
@@ -1462,7 +1462,7 @@
         {
           "repo": "app",
           "path": "network/TabletAppraisalClient.kt",
-          "line": 113,
+          "line": 114,
           "symbol": "fun replyBody(",
           "what": "builds reply JSON payload"
         },
@@ -1504,7 +1504,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4501,
+          "line": 4595,
           "symbol": "viewModelScope.launch { phoneUsageReporter.sendPending() }",
           "what": "triggers usage upload after logRequest"
         },
@@ -1518,7 +1518,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 1352,
+          "line": 1365,
           "symbol": "viewModelScope.launch { phoneUsageReporter.sendPending() }",
           "what": "uploads pending usage at init"
         },
@@ -1591,35 +1591,35 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4289,
+          "line": 4313,
           "symbol": "private fun SphereDictationPanel(",
           "what": "dictation UI and recognizer host"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4361,
+          "line": 4385,
           "symbol": "val recognizer = SpeechRecognizer.createSpeechRecognizer(context)",
           "what": "Android speech recognizer instance"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4434,
+          "line": 4458,
           "symbol": "putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)",
           "what": "optional on-device recognition preference"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4386,
+          "line": 4410,
           "symbol": "(error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||",
           "what": "restarts dictation after silence"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4106,
+          "line": 4130,
           "symbol": "onDone = { finalDictatedText ->",
           "what": "places dictated words into composerText"
         }
@@ -1732,28 +1732,28 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3723,
+          "line": 3817,
           "symbol": "private suspend fun executeLiveVoiceTurnInChat(",
           "what": "handles one spoken Live turn"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3780,
+          "line": 3874,
           "symbol": "dao.insertMessage(userMsg)",
           "what": "saves voice user message in Room"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3844,
+          "line": 3938,
           "symbol": "dao.insertTurnDispatchLog(",
           "what": "stores local dispatch payload in Room"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3866,
+          "line": 3960,
           "symbol": "channel = RiviaChannel.LIVE_VOICE,",
           "what": "starts assistant turn in voice channel"
         }
@@ -1915,7 +1915,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2320,
+          "line": 2364,
           "symbol": "fun addPendingImages(uris: List<android.net.Uri>) {",
           "what": "queues picked or shared photos"
         },
@@ -1929,7 +1929,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2331,
+          "line": 2375,
           "symbol": "fun addPendingImagePath(path: String) {",
           "what": "queues internal screenshot file"
         },
@@ -1964,7 +1964,7 @@
         {
           "repo": "app",
           "path": "MainActivity.kt",
-          "line": 134,
+          "line": 136,
           "symbol": "currentDestination = RiviaDestination.CHAT",
           "what": "opens chat when photo arrives"
         }
@@ -1994,28 +1994,28 @@
         {
           "repo": "app",
           "path": "ui/screens/TrustThumbs.kt",
-          "line": 119,
+          "line": 138,
           "symbol": "fun sendPhotos(paths: List<String>, messageId: String?, chatId: String?) {",
           "what": "queues attached photos for tablet"
         },
         {
           "repo": "app",
           "path": "ui/screens/TrustThumbs.kt",
-          "line": 120,
+          "line": 139,
           "symbol": "if (paths.isEmpty() || !LayerSwitches.memoryOnTablet()) return",
           "what": "requires l9 on tablet"
         },
         {
           "repo": "app",
           "path": "ui/screens/TrustThumbs.kt",
-          "line": 125,
+          "line": 144,
           "symbol": "val body = TabletOutbox.imageBody(path, chatId, at)",
           "what": "creates outbox image payload"
         },
         {
           "repo": "app",
           "path": "ui/screens/TrustThumbs.kt",
-          "line": 126,
+          "line": 145,
           "symbol": "viewModel.tabletOutbox.enqueue(TabletOutbox.KIND_IMAGE, id, chatId, body.toString())",
           "what": "enqueues KIND_IMAGE in Room outbox"
         }
@@ -2120,7 +2120,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4005,
+          "line": 4099,
           "symbol": "fun pingTablet() {",
           "what": "pings tablet and updates PingInfo"
         },
@@ -2141,14 +2141,14 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 1355,
+          "line": 1368,
           "symbol": "pingTablet()",
           "what": "initial ping at ViewModel startup"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 1357,
+          "line": 1370,
           "symbol": "tabletOutbox.recoveryEvents.collect { count ->",
           "what": "re-pings when outbox recovers"
         },
@@ -2169,14 +2169,14 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4019,
+          "line": 4113,
           "symbol": "TabletToolBudget.shouldRefetchTools(",
           "what": "triggers tools refetch on version change"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4031,
+          "line": 4125,
           "symbol": "if (appToken.isNotBlank()) handleTabletHttp401IfNeeded(\"http_401\")",
           "what": "signs out on 401 ping"
         }
@@ -2203,49 +2203,49 @@
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 235,
+          "line": 249,
           "symbol": "flushInBackground()",
           "what": "trigger 1: flush right after enqueue"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 1353,
+          "line": 1366,
           "symbol": "viewModelScope.launch { tabletOutbox.flush() }",
           "what": "trigger 2: flush at ViewModel startup"
         },
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 261,
+          "line": 275,
           "symbol": "override fun onAvailable(network: Network) {",
           "what": "trigger 3: flush when network returns"
         },
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 417,
+          "line": 432,
           "symbol": "PeriodicWorkRequestBuilder<OutboxFlushWorker>(15, TimeUnit.MINUTES)",
           "what": "15-minute WorkManager interval"
         },
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 410,
+          "line": 425,
           "symbol": "fun schedule(context: Context) {",
           "what": "trigger 4: schedules periodic flush"
         },
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 408,
+          "line": 423,
           "symbol": "const val UNIQUE_WORK_NAME = \"rivia_outbox_flush\"",
           "what": "periodic outbox work name"
         },
         {
           "repo": "app",
           "path": "network/TabletOutbox.kt",
-          "line": 423,
+          "line": 438,
           "symbol": "ExistingPeriodicWorkPolicy.KEEP,",
           "what": "keeps existing 15-min schedule"
         }
@@ -2272,56 +2272,56 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3980,
+          "line": 4074,
           "symbol": "private suspend fun handleTabletHttp401IfNeeded(errorCode: String?): Boolean {",
           "what": "central 401 sign-out handler"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3965,
+          "line": 4059,
           "symbol": "keyRepository.clearTabletAuthAndProfile()",
           "what": "clears saved tablet app token and profile"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3966,
+          "line": 4022,
           "symbol": "tabletToolsRefresher.clear()",
           "what": "drops cached tablet tools"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3990,
+          "line": 4084,
           "symbol": "_googleSignInStatusText.value = \"Signed out, sign in again\"",
           "what": "sets sign-out prompt"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4031,
+          "line": 4125,
           "symbol": "if (appToken.isNotBlank()) handleTabletHttp401IfNeeded(\"http_401\")",
           "what": "ping 401 trigger"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4410,
+          "line": 4504,
           "symbol": "handleTabletHttp401IfNeeded(outcome.errorCode)",
           "what": "tools/list 401 trigger"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3100,
+          "line": 3167,
           "symbol": "handleTabletHttp401IfNeeded(outcome.errorCode)",
           "what": "tools/call 401 trigger"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4031,
+          "line": 4125,
           "symbol": "handleTabletHttp401IfNeeded(\"http_401\")",
           "what": "tablet screen 401 trigger"
         },
@@ -2342,7 +2342,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 4217,
+          "line": 4311,
           "symbol": "tabletMcpClient.loginWithGoogleAuthCode(",
           "what": "exchanges auth code at /phone/v1/login"
         }
@@ -2369,14 +2369,14 @@
         {
           "repo": "app",
           "path": "network/GeminiInteractionsClient.kt",
-          "line": 709,
+          "line": 715,
           "symbol": "suspend fun sendTurn(",
           "what": "streams Gemini turn events"
         },
         {
           "repo": "app",
           "path": "network/GeminiInteractionsClient.kt",
-          "line": 883,
+          "line": 889,
           "symbol": ".url(\"$BASE_URL/interactions?alt=sse\")",
           "what": "streaming SSE POST endpoint"
         },
@@ -2425,14 +2425,14 @@
         {
           "repo": "app",
           "path": "network/GeminiInteractionsClient.kt",
-          "line": 863,
+          "line": 869,
           "symbol": "val maxPostRetries = 3",
           "what": "up to 3 POST retries on 429/500/503"
         },
         {
           "repo": "app",
           "path": "network/GeminiInteractionsClient.kt",
-          "line": 1063,
+          "line": 1069,
           "symbol": "\"$BASE_URL/interactions/$id?alt=sse&stream=true&last_event_id=$lastEventId\"",
           "what": "resumes dropped stream from last event"
         }
@@ -2654,14 +2654,14 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 538,
+          "line": 590,
           "symbol": "if at_limit(now):",
           "what": "checks Layer 5 limit before calling model"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 436,
+          "line": 488,
           "symbol": "res = baseline.HTTP(\"POST\", \"%s/interactions\" % baseline.API_BASE, b, api_key, timeout=CALL_TIMEOUT_S)",
           "what": "calls Gemini Interactions API for dream"
         },
@@ -2696,7 +2696,7 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 554,
+          "line": 531,
           "symbol": "_record_usage(tin, tout)",
           "what": "logs dream token usage to body.db"
         }
@@ -2815,7 +2815,7 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_phone_paths.py",
-          "line": 96,
+          "line": 98,
           "symbol": "class PhoneBodyLimitMiddleware:",
           "what": "enforces door-wide 64 KB cap"
         },
@@ -2829,14 +2829,14 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_phone_paths.py",
-          "line": 70,
+          "line": 72,
           "symbol": "IMAGE_PATHS = frozenset({",
           "what": "exempts photo upload from 64 KB cap"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_phone_paths.py",
-          "line": 91,
+          "line": 93,
           "symbol": "{\"ok\": False, \"code\": \"too_large\", \"error\": \"body is over %d bytes\" % MAX_BODY_BYTES},",
           "what": "413 body cap error"
         },
@@ -2878,7 +2878,7 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_phone_paths.py",
-          "line": 84,
+          "line": 86,
           "symbol": "def only_registered(routes):",
           "what": "filters routes against ROUTE_MAP"
         },
@@ -2923,35 +2923,35 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 357,
+          "line": 363,
           "symbol": "words = _post_only(handle_words, after=reading_after)",
           "what": "binds words route with background hook"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 60,
+          "line": 63,
           "symbol": "MAX_BODY = 8192",
           "what": "8192-byte max body on words route"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 173,
+          "line": 176,
           "symbol": "def handle_words(body, con=None, now=None):",
           "what": "validates and handles words copy"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 340,
+          "line": 346,
           "symbol": "background=BackgroundTask(later) if later else None)",
           "what": "runs reading_run after HTTP answer"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 180,
+          "line": 186,
           "symbol": "if not isinstance(mid, str) or not mid or len(mid) > 80:",
           "what": "80-char message_id limit"
         },
@@ -2965,28 +2965,28 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 59,
+          "line": 62,
           "symbol": "REPLY_MAX = 2000",
           "what": "2000-char limit on prior reply"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 187,
+          "line": 193,
           "symbol": "if not toggles.runs(\"l6.words\"):",
           "what": "skips trust counting when l6.words is off"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 195,
+          "line": 201,
           "symbol": "late = is_late_copy(body, now=now)",
           "what": "marks copies older than late_copy_min"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 254,
+          "line": 260,
           "symbol": "def reading_run(body):",
           "what": "background reading, Flash, mood, and style"
         }
@@ -3021,28 +3021,28 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 307,
+          "line": 351,
           "symbol": "def log_words(body, now=None, con=None):",
           "what": "logs message and prior reply to today.db"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 201,
+          "line": 202,
           "symbol": "return toggles.runs(\"l9\")",
           "what": "gates day log on switch l9"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 319,
+          "line": 365,
           "symbol": "upto = dream_upto()",
           "what": "ignores events older than last settled dream"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 246,
+          "line": 272,
           "symbol": "def add_event(con, kind, text, *, at, message_id=None, chat_id=None, meta=None, now=None):",
           "what": "inserts or dedupes today.db event row"
         },
@@ -3063,35 +3063,35 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 268,
+          "line": 296,
           "symbol": "own_id = mid is not None and not mid.startswith(\"before:\") and (same[2] or \"\").startswith(\"before:\")",
           "what": "prefers full reply with own id over before: copy"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 293,
+          "line": 337,
           "symbol": "BACKFILL_S = 15 * 60       # a reply fills in the chat id of his message at most this long before it",
           "what": "15-minute chat_id backfill window"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 451,
-          "symbol": "def log_reply(body, now=None, con=None):",
+          "line": 503,
+          "symbol": "def log_reply(body, now=None, con=None, note_only=None):",
           "what": "logs full reply copy"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 356,
+          "line": 408,
           "symbol": "def save_image(data, message_id, chat_id=None, at_ms=None, now=None):",
           "what": "logs photo note and saves JPEG"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 403,
+          "line": 455,
           "symbol": "def log_line(after_id, mood, style, now=None, con=None):",
           "what": "logs mood and style line used"
         }
@@ -3121,7 +3121,7 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 196,
+          "line": 202,
           "symbol": "value, heard = sat.read_words(text, sat.right_after_reply(reply, body.get(\"sent_at\"), body.get(\"reply_at\")))",
           "what": "scores praise or correction words"
         },
@@ -3135,28 +3135,28 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 205,
+          "line": 211,
           "symbol": "area = sat.area_from_text(reply or text) if value < 0 else \"chat\"",
           "what": "classifies correction area"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 207,
+          "line": 213,
           "symbol": "if existing and existing[4] == float(value) and existing[5] == area and existing[6] == note:",
           "what": "keeps matching row on resend"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 212,
+          "line": 218,
           "symbol": "row = sat.add(con, \"words\", value, door=WORDS_DOOR, day=body.get(\"day\") or _today(now), now=now,",
           "what": "writes trust_feedback row without user text"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 216,
+          "line": 222,
           "symbol": "con.execute(\"delete from trust_feedback where source = 'words' and message_id = ? and id != ?\",",
           "what": "replaces stale row on message edit"
         }
@@ -3192,35 +3192,35 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 226,
+          "line": 232,
           "symbol": "def reading_after(body, status, now=None):",
           "what": "gates background reading task"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 234,
+          "line": 240,
           "symbol": "if is_late_copy(body, now=now):",
           "what": "skips Flash and mood push for late copies"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 238,
+          "line": 244,
           "symbol": "if not toggles.runs(\"l7\"):",
           "what": "skips reading when Layer 7 is off"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 244,
+          "line": 250,
           "symbol": "def _line_done(body):",
           "what": "releases waiting mood line"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 254,
+          "line": 260,
           "symbol": "def reading_run(body):",
           "what": "background runner for reading, Flash, and style"
         },
@@ -3234,7 +3234,7 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 262,
+          "line": 268,
           "symbol": "if prev == \"waiting\":",
           "what": "keeps line wait active if first read is still running"
         },
@@ -3414,7 +3414,7 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 275,
+          "line": 281,
           "symbol": "if toggles.runs(\"l8\"):",
           "what": "gates style computation on Layer 8"
         },
@@ -3428,7 +3428,7 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 283,
+          "line": 289,
           "symbol": "_line_done(body)   # after the Flash read, Step 3's push and Step 8's style",
           "what": "releases waiting mood line after style"
         },
@@ -3846,21 +3846,21 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_appraisal_app.py",
-          "line": 146,
+          "line": 165,
           "symbol": "async def reply_copy(request: Request):",
           "what": "POST /phone/v1/turn/reply handler"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_appraisal_app.py",
-          "line": 36,
+          "line": 38,
           "symbol": "REPLY_MAX_BODY = 16384",
           "what": "16 KB max body for reply copy"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_appraisal_app.py",
-          "line": 83,
+          "line": 85,
           "symbol": "def handle_reply(body, con=None, now=None):",
           "what": "stores reply copy and logs to day log"
         },
@@ -3868,7 +3868,7 @@
           "repo": "tablet",
           "path": "mind/rivia_expression.py",
           "line": 150,
-          "symbol": "def take_reply(body, con=None, now=None, tune=None):",
+          "symbol": "def take_reply(body, con=None, now=None, tune=None, note_only=None):",
           "what": "saves reply in expression_replies"
         },
         {
@@ -3888,21 +3888,21 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_appraisal_app.py",
-          "line": 93,
-          "symbol": "memory.log_reply(body, now=now)",
+          "line": 101,
+          "symbol": "memory.log_reply(body, now=now, note_only=note_only)",
           "what": "writes full reply row to today.db"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_appraisal_app.py",
-          "line": 97,
-          "symbol": "def reword_after(body, status, outcome=None):",
+          "line": 110,
+          "symbol": "def reword_after(body, status, outcome=None, now=None):",
           "what": "schedules background shadow reword"
         },
         {
           "repo": "tablet",
           "path": "mind/rivia_expression.py",
-          "line": 323,
+          "line": 333,
           "symbol": "def reword(message_id, con=None, now=None, tune=None, live=None):",
           "what": "runs shadow reword and tone/fact checks"
         },
@@ -3916,7 +3916,7 @@
         {
           "repo": "tablet",
           "path": "mind/rivia_expression.py",
-          "line": 393,
+          "line": 403,
           "symbol": "def for_reply(plain, con=None):",
           "what": "always returns None in shadow mode"
         }
@@ -3969,35 +3969,35 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 356,
+          "line": 408,
           "symbol": "def save_image(data, message_id, chat_id=None, at_ms=None, now=None):",
           "what": "validates JPEG and writes private file"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 371,
+          "line": 423,
           "symbol": "if not bytes(data[:3]) == b\"\\xff\\xd8\\xff\":",
           "what": "enforces JPEG magic header"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 379,
+          "line": 431,
           "symbol": "os.makedirs(folder, mode=0o700, exist_ok=True)",
           "what": "private 0o700 folder permissions"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 385,
+          "line": 437,
           "symbol": "fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)",
           "what": "private 0o600 file permissions"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_memory.py",
-          "line": 384,
+          "line": 436,
           "symbol": "tmp = path + \".part\"",
           "what": "atomic .part write before rename"
         }
@@ -4107,49 +4107,49 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
-          "line": 349,
+          "line": 359,
           "symbol": "def all_entries() -> list[ToolEntry]:",
           "what": "combines built-ins and enabled core.db tool rows"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
-          "line": 225,
+          "line": 235,
           "symbol": "REGISTRY: list[ToolEntry] = [",
           "what": "three built-in read-only tools (switch=None)"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
-          "line": 281,
+          "line": 291,
           "symbol": "def _core_row_entries(seen_names: set[str]) -> list[ToolEntry]:",
           "what": "loads enabled core.db door='app' rows (none exist today, according to the code's own note)"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
-          "line": 55,
+          "line": 60,
           "symbol": "def _is_forbidden_name(name: str) -> bool:",
           "what": "blocks phone (app_*, /phone/) and hub names"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
-          "line": 490,
+          "line": 538,
           "symbol": "async def on_list_tools(self, context, call_next):",
           "what": "filters tools/list by live switches"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
-          "line": 454,
+          "line": 481,
           "symbol": "return {\"ok\": False, \"code\": \"switched_off\"}",
           "what": "per-call switch guard"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
-          "line": 362,
+          "line": 391,
           "symbol": "def is_listed(entry: ToolEntry) -> bool:",
           "what": "checks switch state (always true for switch=None)"
         },
@@ -4207,56 +4207,56 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
-          "line": 76,
+          "line": 84,
           "symbol": "def check_myself() -> dict:",
           "what": "returns numeric self-status snapshot"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
-          "line": 237,
+          "line": 247,
           "symbol": "time_budget_s=10,",
           "what": "10 s advertised budget for check_myself"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
-          "line": 156,
+          "line": 165,
           "symbol": "def my_tools() -> dict:",
           "what": "lists enabled tools and skill modes"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
-          "line": 250,
+          "line": 260,
           "symbol": "time_budget_s=5,",
           "what": "5 s advertised budget for my_tools"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
-          "line": 175,
+          "line": 185,
           "symbol": "def my_recent_tool_use(limit: int = 20) -> dict:",
           "what": "reads Rivia's recent tool calls (default 20)"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
-          "line": 263,
+          "line": 260,
           "symbol": "time_budget_s=5,",
           "what": "5 s advertised budget for my_recent_tool_use"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
-          "line": 183,
+          "line": 193,
           "symbol": "limit_n = 1",
           "what": "clamps limit lower bound to 1"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
-          "line": 185,
+          "line": 195,
           "symbol": "limit_n = 100",
           "what": "clamps limit upper bound to 100"
         },
@@ -4304,7 +4304,7 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_registry.py",
-          "line": 457,
+          "line": 490,
           "symbol": "return tools.log_fixed(guarded, door=door, name=entry.name)",
           "what": "wraps built-in tool with call logger"
         },
@@ -4391,7 +4391,7 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 155,
+          "line": 158,
           "symbol": "def is_late_copy(body, now=None):",
           "what": "compares sent_at age against late_copy_min"
         },
@@ -4412,28 +4412,28 @@
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 167,
+          "line": 170,
           "symbol": "limit_min = asettings.effective()[\"values\"][\"events.late_copy_min\"]",
           "what": "reads editable late_copy_min setting"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 187,
+          "line": 193,
           "symbol": "if not toggles.runs(\"l6.words\"):",
           "what": "returns before log_words when l6.words is off"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 212,
+          "line": 218,
           "symbol": "row = sat.add(con, \"words\", value, door=WORDS_DOOR, day=body.get(\"day\") or _today(now), now=now,",
           "what": "marks late flag on trust_feedback"
         },
         {
           "repo": "tablet",
           "path": "doors/rivia_trust_app.py",
-          "line": 234,
+          "line": 240,
           "symbol": "if is_late_copy(body, now=now):",
           "what": "skips Flash and style for late copies"
         },
@@ -5128,42 +5128,42 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2936,
+          "line": 2984,
           "symbol": "if (now - lastDbWriteMs >= 300L) {",
           "what": "throttles streaming DB writes to 300 ms"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3392,
+          "line": 3483,
           "symbol": "status = \"completed\",",
           "what": "marks finished reply completed in Room"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3422,
+          "line": 3365,
           "symbol": "logRequest(",
           "what": "records RequestLogEntity and triggers usage send"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3444,
+          "line": 3538,
           "symbol": "channel == RiviaChannel.TYPED_CHAT &&",
           "what": "triggers auto read-aloud for typed replies"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4943,
+          "line": 4967,
           "symbol": "internal fun AssistantMessageBubble(",
           "what": "renders Rivia reply bubble"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4959,
+          "line": 4983,
           "symbol": "val waitingForText = isStreaming && message.errorMessage.isNullOrBlank()",
           "what": "waits until stream finishes before reveal"
         },
@@ -5177,14 +5177,14 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 4981,
+          "line": 5005,
           "symbol": "val ms = 900 + (message.content.length / 1000 * 150).coerceAtMost(600)",
           "what": "900-1500 ms reveal duration"
         },
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 5050,
+          "line": 5074,
           "symbol": "if (!waitingForText && revealDone) Row(",
           "what": "shows listen and thumbs buttons after reveal"
         }
@@ -5288,7 +5288,7 @@
         {
           "repo": "app",
           "path": "ui/screens/ChatScreen.kt",
-          "line": 3503,
+          "line": 3527,
           "symbol": "VoicePlaybackPanel(",
           "what": "hosts playback bar in typed chat"
         },
@@ -5448,42 +5448,42 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 2859,
+          "line": 2907,
           "symbol": "while (continueFnLoop && fnCallRound <= 3) {",
           "what": "3-round tool loop bound"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3142,
+          "line": 3210,
           "symbol": "\"No reply: Rivia wanted to use $toolName but it could not run (tool rounds used up or tablet tools off).\"",
           "what": "empty-reply message when tool rounds run out"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3149,
+          "line": 3217,
           "symbol": "dao.insertRuleEvent(",
           "what": "logs H9 rule event on empty tool reply"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3456,
+          "line": 3550,
           "symbol": "is GeminiStreamEvent.Error -> {",
           "what": "handles Gemini stream error event"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3458,
+          "line": 3552,
           "symbol": "val redactedErr = keyRepository.redact(event.message)",
           "what": "redacts keys before saving error text"
         },
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 3478,
+          "line": 3572,
           "symbol": "status = \"error\",",
           "what": "marks assistant message failed in Room"
         }
@@ -5521,7 +5521,7 @@
         {
           "repo": "app",
           "path": "viewmodel/RiviaViewModel.kt",
-          "line": 1252,
+          "line": 1258,
           "symbol": "val outboxCount: StateFlow<Int> =",
           "what": "Room outbox count flow"
         },
@@ -5583,28 +5583,28 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 808,
+          "line": 871,
           "symbol": "async def loop(*, sleep=None, every=60.0, first_delay=30.0):",
           "what": "checks dream schedule every 60 s"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 829,
+          "line": 892,
           "symbol": "def loop_enabled():",
           "what": "checks RIVIA_DREAM master flag"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 780,
+          "line": 843,
           "symbol": "def tick(now=None):",
           "what": "settles pending archives then checks due()"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 758,
+          "line": 821,
           "symbol": "def due(now):",
           "what": "computes no/wait/skip/run for NY time"
         },
@@ -5632,7 +5632,7 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 162,
+          "line": 165,
           "symbol": "return toggles.runs(\"l9.dream\")",
           "what": "gates dream on l9.dream"
         }
@@ -5656,28 +5656,28 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 175,
+          "line": 178,
           "symbol": "def gather(cutoff):",
           "what": "collects events, memories, questions, and mood lines"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 178,
+          "line": 181,
           "symbol": "upto = float(_meta(META_UPTO) or 0)",
           "what": "resumes after last settled dream"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 193,
+          "line": 196,
           "symbol": "for r in con.execute(\"select id, kind, text, about, happened, confidence from memories \"",
           "what": "loads active long-term memories"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 202,
+          "line": 205,
           "symbol": "def moods(start, end, limit=40):",
           "what": "reads up to 40 emotion/mood lines read-only"
         },
@@ -5691,7 +5691,7 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 530,
+          "line": 582,
           "symbol": "if not g[\"events\"]:",
           "what": "skips model call when day log is empty"
         }
@@ -5715,7 +5715,7 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 320,
+          "line": 347,
           "symbol": "def check(result, g):",
           "what": "validates dream JSON output"
         },
@@ -5729,14 +5729,14 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 417,
+          "line": 444,
           "symbol": "if len(result[\"new\"]) + len(result[\"replaces\"]) > MAX_NEW:",
           "what": "enforces 60-memory cap"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 419,
+          "line": 446,
           "symbol": "if len(result[\"questions\"]) > MAX_QUESTIONS:",
           "what": "enforces 5-question cap"
         },
@@ -5750,14 +5750,14 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 352,
+          "line": 379,
           "symbol": "elif copies(t, his):",
           "what": "checks for 12-word overlap with user messages"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 562,
+          "line": 619,
           "symbol": "if problems:",
           "what": "discards invalid dream and logs report"
         }
@@ -5788,21 +5788,21 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 500,
+          "line": 552,
           "symbol": "cur = con.execute(\"insert into dream_reports(night, mode, status, model, lines, counts, started_at, \"",
           "what": "saves nightly dream report"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 505,
+          "line": 557,
           "symbol": "if result is not None:",
           "what": "writes shadow copy only when dream produced a result"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 506,
+          "line": 558,
           "symbol": "con.execute(\"insert into dream_shadow(report_id, result) values (?,?)\", (rid, json.dumps(result)))",
           "what": "saves shadow JSON result"
         },
@@ -5823,21 +5823,21 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 610,
+          "line": 673,
           "symbol": "return toggles.runs(\"l9.dream_live\")",
           "what": "gates live memory writes on l9.dream_live"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 620,
+          "line": 683,
           "symbol": "def apply_live(result, g, cutoff, now=None):",
           "what": "commits memories and dream_upto atomically"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 587,
+          "line": 650,
           "symbol": "counts[\"indexed\"] = embed.index(mcon)",
           "what": "indexes new memories for local meaning search"
         }
@@ -5867,28 +5867,28 @@
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 679,
+          "line": 742,
           "symbol": "def settle(now=None):",
           "what": "archives settled day logs and clears today.db"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 702,
+          "line": 765,
           "symbol": "arc.execute(\"pragma synchronous = FULL\")   # the archive write is on disk before anything is cleared",
           "what": "ensures archive durability before delete"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 716,
+          "line": 779,
           "symbol": "os.chmod(path, 0o600)",
           "what": "private file permissions on archive"
         },
         {
           "repo": "tablet",
           "path": "memory/rivia_dream.py",
-          "line": 721,
+          "line": 784,
           "symbol": "con.executemany(\"delete from events where id = ?\", [(i,) for i in ids])",
           "what": "clears verified rows from today.db"
         },
@@ -6377,6 +6377,419 @@
           "line": 32,
           "symbol": "LOG_MAX_MB = 50",
           "what": "50 MB server.log trim threshold"
+        }
+      ]
+    },
+    {
+      "id": "phone.notif_listener",
+      "lane": "phone",
+      "title": {
+        "simple": "Phone notification listener",
+        "builder": "Read-only notification listener",
+        "developer": "RiviaNotificationListener & NotificationIngest"
+      },
+      "text": {
+        "simple": "Watches incoming phone alerts read only, and drops every app you have not switched on.",
+        "builder": "A read-only Android listener sees posted notifications and ignores ongoing alerts, group summaries, and the app itself. It notes seen app labels in memory for the filter page, and drops every notification whose app or contact is not on your allow list, which starts empty.",
+        "developer": "RiviaNotificationListener [[1]] delegates to NotificationIngest.onNotification [[2]], skipping ongoing, group-summary, and own-package alerts, recording only package/label metadata for the filter page, and checking NotificationFilterSettings [[3]] (empty by default) before keeping anything."
+      },
+      "timing": "as alerts arrive",
+      "refs": [
+        {
+          "repo": "app",
+          "path": "notifications/RiviaNotificationListener.kt",
+          "line": 133,
+          "symbol": "class RiviaNotificationListener : NotificationListenerService()",
+          "why": "Read-only system notification listener"
+        },
+        {
+          "repo": "app",
+          "path": "notifications/RiviaNotificationListener.kt",
+          "line": 35,
+          "symbol": "fun onNotification(",
+          "why": "Filters ongoing, group-summary, own-app, allow list, and contacts"
+        },
+        {
+          "repo": "app",
+          "path": "notifications/NotificationFilterStore.kt",
+          "line": 34,
+          "symbol": "val allowedPackages: Set<String> = emptySet(),",
+          "why": "Allow list starts empty in DataStore"
+        }
+      ]
+    },
+    {
+      "id": "phone.notif_buffer",
+      "lane": "phone",
+      "title": {
+        "simple": "Short phone memory",
+        "builder": "In-memory 24-hour ring buffer",
+        "developer": "NotificationBuffer (in-memory ring buffer)"
+      },
+      "text": {
+        "simple": "Holds recent allowed alerts in phone memory only, and clears them after a day or when the app closes.",
+        "builder": "Allowed notifications live only in a small in-memory ring buffer of up to 200 items, with text capped at 500 characters. Every add and every read drops anything older than 24 hours, and nothing is ever written to the database, files, or logs.",
+        "developer": "NotificationBuffer [[1]] caps storage at MAX_ITEMS 200 [[2]], caps text at MAX_TEXT_CHARS 500 [[3]], and prunes entries older than MAX_AGE_MS 24 hours [[4]] on every add and readRecent call. Buffer is RAM-only and lost when the process exits."
+      },
+      "timing": "up to 24 hours in memory",
+      "refs": [
+        {
+          "repo": "app",
+          "path": "notifications/NotificationBuffer.kt",
+          "line": 33,
+          "symbol": "class NotificationBuffer(",
+          "why": "In-memory ring buffer"
+        },
+        {
+          "repo": "app",
+          "path": "notifications/NotificationBuffer.kt",
+          "line": 37,
+          "symbol": "const val MAX_ITEMS = 200",
+          "why": "Ring buffer item cap"
+        },
+        {
+          "repo": "app",
+          "path": "notifications/NotificationBuffer.kt",
+          "line": 38,
+          "symbol": "const val MAX_TEXT_CHARS = 500",
+          "why": "Per-item text cap in buffer"
+        },
+        {
+          "repo": "app",
+          "path": "notifications/NotificationBuffer.kt",
+          "line": 39,
+          "symbol": "const val MAX_AGE_MS = 24L * 60L * 60L * 1000L",
+          "why": "24-hour in-memory expiry"
+        }
+      ]
+    },
+    {
+      "id": "phone.notif_tool",
+      "lane": "phone",
+      "title": {
+        "simple": "Recent notifications tool",
+        "builder": "Phone-side recent notifications tool",
+        "developer": "RecentNotificationsPlugin (recent_notifications)"
+      },
+      "text": {
+        "simple": "Checks the tablet guard first, masks codes, and hands allowed alerts straight to Rivia when you ask.",
+        "builder": "Registered as a read-only phone tool, recent notifications first tells the tablet to start its safety window and fails closed with no items if the tablet cannot be reached in 3 seconds. It then queues a count-only note, masks codes and card numbers, caps each alert at 300 characters, and marks the text as untrusted data.",
+        "developer": "RecentNotificationsPlugin [[1]] registers recent_notifications (kind reads) in PluginRegistry and runs in RiviaViewModel [[2]]. It calls TabletAppsClient.postTaint [[3]] with TAINT_TIMEOUT_SECONDS 3 [[4]] (fail closed), queues KIND_NOTIFICATIONS_NOTE, masks via NotificationMask.mask [[5]], and caps each item at MAX_ITEM_TEXT_CHARS 300 [[6]]."
+      },
+      "timing": "when Rivia asks for alerts",
+      "refs": [
+        {
+          "repo": "app",
+          "path": "notifications/RecentNotificationsPlugin.kt",
+          "line": 16,
+          "symbol": "class RecentNotificationsPlugin(",
+          "why": "Phone-side RiviaPlugin for recent_notifications"
+        },
+        {
+          "repo": "app",
+          "path": "viewmodel/RiviaViewModel.kt",
+          "line": 3126,
+          "symbol": "if (PluginRegistry.hasEnabledTool(fnCall.name))",
+          "why": "Phone-side tool dispatch in turn loop"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletAppsClient.kt",
+          "line": 600,
+          "symbol": "suspend fun postTaint(",
+          "why": "Pre-read taint call to tablet"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletAppsClient.kt",
+          "line": 264,
+          "symbol": "const val TAINT_TIMEOUT_SECONDS = 3L",
+          "why": "3-second taint timeout (fail closed)"
+        },
+        {
+          "repo": "app",
+          "path": "notifications/NotificationMask.kt",
+          "line": 41,
+          "symbol": "fun mask(text: String?): String",
+          "why": "Masks verification codes and card numbers"
+        },
+        {
+          "repo": "app",
+          "path": "notifications/RecentNotificationsPlugin.kt",
+          "line": 27,
+          "symbol": "const val MAX_ITEM_TEXT_CHARS = 300",
+          "why": "Tool item text cap"
+        }
+      ]
+    },
+    {
+      "id": "tablet.apps_taint_note",
+      "lane": "tablet",
+      "title": {
+        "simple": "Tablet safety guard and note",
+        "builder": "Tablet taint window and note-only log",
+        "developer": "rivia_apps_app taint & notifications_note"
+      },
+      "text": {
+        "simple": "Starts a ten-minute safety window on the tablet and saves only how many alerts Rivia checked.",
+        "builder": "When the phone reads notifications, the tablet starts a 10-minute outside-text window so actions need confirmation and notification replies stay note-only. The note route accepts only a count, up to 8 short app labels, and a timestamp, never notification words or sender names.",
+        "developer": "handle_taint [[1]] and handle_notifications_note [[2]] mark rivia_taint.TTL_S 10 * 60 [[3]] with source notification. handle_notifications_note accepts only count (up to NOTIF_MAX_COUNT 200 [[4]]), at most NOTIF_MAX_APPS 8 [[5]] clean labels, and optional at, writing one note-only tool row."
+      },
+      "timing": "before Gemini sees alerts",
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_apps_app.py",
+          "line": 132,
+          "symbol": "def handle_taint(body, *, door=DOOR, now=None):",
+          "why": "Starts 10-minute taint window from phone"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_apps_app.py",
+          "line": 159,
+          "symbol": "def handle_notifications_note(body, *, door=DOOR, now=None):",
+          "why": "Logs count and app labels only"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_taint.py",
+          "line": 18,
+          "symbol": "TTL_S = 10 * 60",
+          "why": "10-minute taint duration"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_apps_app.py",
+          "line": 35,
+          "symbol": "NOTIF_MAX_COUNT = 200",
+          "why": "Maximum count accepted"
+        },
+        {
+          "repo": "tablet",
+          "path": "doors/rivia_apps_app.py",
+          "line": 36,
+          "symbol": "NOTIF_MAX_APPS = 8",
+          "why": "Maximum app labels accepted"
+        }
+      ]
+    },
+    {
+      "id": "tablet.apps_calendar",
+      "lane": "tablet",
+      "title": {
+        "simple": "Calendar app on tablet",
+        "builder": "Tablet Calendar app (reads and confirmed changes)",
+        "developer": "apps/calendar/calendar_app.py"
+      },
+      "text": {
+        "simple": "Checks your calendars and free time, and queues any add, change, or delete until you confirm.",
+        "builder": "The Calendar app reads Main, Rivia, and US Holidays calendars and finds free time gaps directly. Adding, changing, or deleting an event starts locked until she levels up, and once unlocked creates a waiting confirmation card on your phone before anything changes.",
+        "developer": "calendar_app.py provides list_events [[1]] (up to MAX_DAYS 14 [[2]] and MAX_EVENTS 100 [[3]]) and find_free_time [[4]], plus acting tools add_event [[5]], change_event [[6]], and delete_event [[7]]. rivia_apps gates acting tools behind is_tool_unlocked [[8]] and decide_pending [[9]]."
+      },
+      "timing": "when Rivia checks or changes calendar",
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "apps/calendar/calendar_app.py",
+          "line": 496,
+          "symbol": "def list_events(start_date: str, end_date: str = \"\", calendar: str = \"all\") -> dict:",
+          "why": "Lists events across calendars"
+        },
+        {
+          "repo": "tablet",
+          "path": "apps/calendar/calendar_app.py",
+          "line": 26,
+          "symbol": "MAX_DAYS = 14",
+          "why": "14-day window cap"
+        },
+        {
+          "repo": "tablet",
+          "path": "apps/calendar/calendar_app.py",
+          "line": 27,
+          "symbol": "MAX_EVENTS = 100",
+          "why": "100-event cap"
+        },
+        {
+          "repo": "tablet",
+          "path": "apps/calendar/calendar_app.py",
+          "line": 547,
+          "symbol": "def find_free_time(date: str, start_hour: int = 9, end_hour: int = 18, min_minutes: int = 30) -> dict:",
+          "why": "Finds open slots"
+        },
+        {
+          "repo": "tablet",
+          "path": "apps/calendar/calendar_app.py",
+          "line": 701,
+          "symbol": "def add_event(",
+          "why": "Adds calendar event on confirm"
+        },
+        {
+          "repo": "tablet",
+          "path": "apps/calendar/calendar_app.py",
+          "line": 938,
+          "symbol": "def change_event(",
+          "why": "Changes calendar event on confirm"
+        },
+        {
+          "repo": "tablet",
+          "path": "apps/calendar/calendar_app.py",
+          "line": 1058,
+          "symbol": "def delete_event(event_id: str, calendar: str = \"main\") -> dict:",
+          "why": "Deletes calendar event on confirm"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_apps.py",
+          "line": 744,
+          "symbol": "def is_tool_unlocked(app_name: str, tool_name: str) -> bool:",
+          "why": "Locks acting tools until unlocked"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_apps.py",
+          "line": 1224,
+          "symbol": "def decide_pending(pending_id: str, decision: str, *, door: str, now=None) -> tuple[int, dict]:",
+          "why": "Completes or declines confirmed actions"
+        }
+      ]
+    },
+    {
+      "id": "tablet.apps_gmail",
+      "lane": "tablet",
+      "title": {
+        "simple": "Gmail app on tablet",
+        "builder": "Tablet Gmail app (read-only triage and reading)",
+        "developer": "apps/gmail/gmail_app.py"
+      },
+      "text": {
+        "simple": "Reads your email read only, hides codes, and never sends, deletes, or changes any message.",
+        "builder": "The Gmail app checks important inbox mail, reads one message body, or runs a search using a strictly read-only Google scope. It masks verification codes and long numbers, marks every reply as untrusted outside text to trigger the tablet safety window, and writes only short domain-level log notes.",
+        "developer": "gmail_app.py uses SCOPE_READ [[1]] for check_important [[2]] (up to MAX_FETCH 40 [[3]], MAX_CANDIDATES 15 [[4]], MAX_ALERTS 10 [[5]]), read_email [[6]] (capped at MAX_BODY_CHARS 4000 [[7]]), and search_email [[8]]. _mask_joined_digits [[9]] masks codes and card numbers, and rivia_apps.record_taint [[10]] marks outside-text taint."
+      },
+      "timing": "when Rivia checks email",
+      "refs": [
+        {
+          "repo": "tablet",
+          "path": "apps/gmail/gmail_app.py",
+          "line": 17,
+          "symbol": "SCOPE_READ =",
+          "why": "Read-only Gmail scope"
+        },
+        {
+          "repo": "tablet",
+          "path": "apps/gmail/gmail_app.py",
+          "line": 484,
+          "symbol": "def check_important(hours: int = 24) -> dict:",
+          "why": "Pre-filters inbox and security alerts"
+        },
+        {
+          "repo": "tablet",
+          "path": "apps/gmail/gmail_app.py",
+          "line": 23,
+          "symbol": "MAX_FETCH = 40",
+          "why": "Fetch cap per scan"
+        },
+        {
+          "repo": "tablet",
+          "path": "apps/gmail/gmail_app.py",
+          "line": 24,
+          "symbol": "MAX_CANDIDATES = 15",
+          "why": "Candidate cap"
+        },
+        {
+          "repo": "tablet",
+          "path": "apps/gmail/gmail_app.py",
+          "line": 25,
+          "symbol": "MAX_ALERTS = 10",
+          "why": "Security alerts cap"
+        },
+        {
+          "repo": "tablet",
+          "path": "apps/gmail/gmail_app.py",
+          "line": 606,
+          "symbol": "def read_email(message_id: str) -> dict:",
+          "why": "Reads one email plain text"
+        },
+        {
+          "repo": "tablet",
+          "path": "apps/gmail/gmail_app.py",
+          "line": 32,
+          "symbol": "MAX_BODY_CHARS = 4000",
+          "why": "Body length cap"
+        },
+        {
+          "repo": "tablet",
+          "path": "apps/gmail/gmail_app.py",
+          "line": 655,
+          "symbol": "def search_email(query: str, max_results: int = 10) -> dict:",
+          "why": "Searches Gmail read-only"
+        },
+        {
+          "repo": "tablet",
+          "path": "apps/gmail/gmail_app.py",
+          "line": 98,
+          "symbol": "def _mask_joined_digits(match) -> str:",
+          "why": "Masks codes and account numbers"
+        },
+        {
+          "repo": "tablet",
+          "path": "core/rivia_apps.py",
+          "line": 114,
+          "symbol": "def record_taint(source: str | None = None, *, now=None) -> float:",
+          "why": "Starts outside-text taint window"
+        }
+      ]
+    },
+    {
+      "id": "phone.notif_retention",
+      "lane": "phone",
+      "title": {
+        "simple": "Notification privacy and 24-hour shrink",
+        "builder": "Note-only copies and 24-hour phone shrink",
+        "developer": "NotificationRetention, ReplyCopy & TrustThumbs"
+      },
+      "text": {
+        "simple": "Keeps her notification summary on your phone for one day, then shrinks it to a short note and never sends it to the tablet.",
+        "builder": "Any reply after reading notifications is flagged on the phone, its saved tool result is replaced with a count-only placeholder, and tablet reply and words copies send only a short note. After 24 hours, the phone shrinks the stored reply and clears its thoughts automatically on startup and when chats load.",
+        "developer": "NotificationRetention.sanitizeRawStepsForSave [[1]] strips notification payloads to count+kept:false, ReplyCopyState.buildReplyBody [[2]] sends after_notifications true with note text, TabletTrustClient.wordsBody [[3]] sends reply_after_notifications true with the note, and shrinkExpiredNotificationReplies [[4]] shrinks rows older than RETENTION_MS 24 hours [[5]]."
+      },
+      "timing": "on save and after 24 hours",
+      "refs": [
+        {
+          "repo": "app",
+          "path": "notifications/NotificationRetention.kt",
+          "line": 44,
+          "symbol": "fun sanitizeRawStepsForSave(",
+          "why": "Replaces recent_notifications result with count+kept:false"
+        },
+        {
+          "repo": "app",
+          "path": "ui/screens/ReplyCopy.kt",
+          "line": 59,
+          "symbol": "fun buildReplyBody(",
+          "why": "Marks reply copy after_notifications with note text"
+        },
+        {
+          "repo": "app",
+          "path": "network/TabletTrustClient.kt",
+          "line": 246,
+          "symbol": "replyAfterNotifications: Boolean = false,",
+          "why": "Marks words copy reply_after_notifications with note text"
+        },
+        {
+          "repo": "app",
+          "path": "notifications/NotificationRetention.kt",
+          "line": 222,
+          "symbol": "suspend fun shrinkExpiredNotificationReplies(",
+          "why": "Shrinks phone replies after 24 h"
+        },
+        {
+          "repo": "app",
+          "path": "notifications/NotificationRetention.kt",
+          "line": 19,
+          "symbol": "const val RETENTION_MS = 24L * 60L * 60L * 1000L",
+          "why": "24-hour phone retention window"
         }
       ]
     }
@@ -7857,6 +8270,155 @@
           "node": "output.settings_line",
           "from": [
             13
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "apps",
+      "title": {
+        "simple": "Apps",
+        "builder": "Apps (Calendar, Gmail, Notifications)",
+        "developer": "Apps: Calendar, Gmail, Notifications"
+      },
+      "summary": {
+        "simple": "How Rivia uses Calendar and Gmail on the tablet and reads allowed notifications on your phone.",
+        "builder": "Shows Rivia’s plug-and-play apps side by side: Calendar and read-only Gmail run on the tablet behind confirmation and outside-text guards, while Notifications stays in memory on your phone and sends only a safety signal and short note to the tablet.",
+        "developer": "App tool paths for tablet Calendar (calendar_app.py) and Gmail (gmail_app.py) via rivia_apps, plus phone-side Notifications (RiviaNotificationListener -> NotificationBuffer -> RecentNotificationsPlugin -> taint + notifications_note -> NotificationRetention)."
+      },
+      "style": "normal",
+      "next_path": null,
+      "steps": [
+        {
+          "n": 1,
+          "node": "phone.notif_listener",
+          "from": [],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 2,
+          "node": "phone.notif_buffer",
+          "from": [
+            1
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 3,
+          "node": "cloud.gemini",
+          "from": [
+            2
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "When you ask, Rivia calls Calendar, Gmail, or recent notifications.",
+            "builder": "When you ask about your schedule, email, or phone alerts, Gemini requests the matching app tool.",
+            "developer": "Gemini emits function_call for calendar_*, gmail_*, or phone-side recent_notifications."
+          }
+        },
+        {
+          "n": 4,
+          "node": "phone.notif_tool",
+          "from": [
+            3
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 5,
+          "node": "tablet.gate",
+          "from": [
+            3,
+            4
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": {
+            "simple": "Every tablet app call and notification safety check passes through the tablet gate.",
+            "builder": "Both tablet app tools and the phone’s taint and note calls authenticate at the tablet gate.",
+            "developer": "BearerGate authorizes MCP app tools and app token POSTs to /phone/v1/settings/apps/taint and /phone/v1/turn/notifications_note."
+          }
+        },
+        {
+          "n": 6,
+          "node": "tablet.apps_taint_note",
+          "from": [
+            5
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 7,
+          "node": "tablet.apps_calendar",
+          "from": [
+            5
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 8,
+          "node": "tablet.apps_gmail",
+          "from": [
+            5
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 9,
+          "node": "tablet.day_log",
+          "from": [
+            6,
+            7,
+            8
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 10,
+          "node": "output.reply",
+          "from": [
+            4,
+            7,
+            8
+          ],
+          "joins": [],
+          "edge": "solid",
+          "wait": "",
+          "note": null
+        },
+        {
+          "n": 11,
+          "node": "phone.notif_retention",
+          "from": [
+            10
           ],
           "joins": [],
           "edge": "solid",

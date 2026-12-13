@@ -1,5 +1,6 @@
 package com.example.network
 
+import com.example.notifications.NotificationRetention
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
@@ -242,9 +243,15 @@ class TabletTrustClient {
       sentAtMs: Long? = null,
       replyAtMs: Long? = null,
       chatId: String? = null,
+      replyAfterNotifications: Boolean = false,
     ): JSONObject =
       JSONObject().put("message_id", messageId.take(80)).put("text", text.take(4000)).also { b ->
-        if (!replyText.isNullOrBlank()) b.put("reply_text", replyText.take(1500))
+        if (replyAfterNotifications) {
+          b.put("reply_text", NotificationRetention.NOTIFICATION_REPLY_NOTE)
+          b.put("reply_after_notifications", true)
+        } else if (!replyText.isNullOrBlank()) {
+          b.put("reply_text", replyText.take(1500))
+        }
         // Step 7.1: when you sent it and when her reply before it finished, so the tablet can see how quickly you
         // answered. Times only; Step 7 keeps numbers, never your text.
         if (sentAtMs != null && sentAtMs > 0) b.put("sent_at", sentAtMs)
@@ -279,8 +286,14 @@ class TabletTrustClient {
     sentAtMs: Long? = null,
     replyAtMs: Long? = null,
     chatId: String? = null,
+    replyAfterNotifications: Boolean = false,
   ): TrustResult =
-    call(serverUrl, appToken, TabletDoors.Turn.WORDS, wordsBody(messageId, text, replyText, sentAtMs, replyAtMs, chatId))
+    call(
+      serverUrl,
+      appToken,
+      TabletDoors.Turn.WORDS,
+      wordsBody(messageId, text, replyText, sentAtMs, replyAtMs, chatId, replyAfterNotifications),
+    )
 
   /** Outbox delivery for a saved words copy body (keeps its original sent_at verbatim). */
   suspend fun sendWordsJson(serverUrl: String, appToken: String, bodyJson: String): OutboxSendResult =

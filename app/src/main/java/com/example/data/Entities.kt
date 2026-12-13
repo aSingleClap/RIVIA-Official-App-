@@ -70,6 +70,11 @@ data class MessageEntity(
    * message, one file path per line in the app's images folder; "" for none.
    */
   @ColumnInfo(defaultValue = "''") val imagePaths: String = "",
+  /**
+   * Dec 13 (app v97): true on assistant replies from a turn where recent_notifications returned ok.
+   * Kept readable on the phone for 24 h, then shrunk to a short note; tablet copies send the note only.
+   */
+  @ColumnInfo(defaultValue = "0") val afterNotifications: Boolean = false,
 )
 
 @Entity(tableName = "cached_models")
