@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -69,6 +70,7 @@ import com.example.network.TabletAppsClient
 import com.example.network.TabletDoors
 import com.example.network.TabletPingClient
 import com.example.network.TogglesResult
+import com.example.notifications.RiviaNotificationListener
 import com.example.ui.components.StatusShape
 import com.example.ui.components.StatusType
 import com.example.ui.components.isSystemRemoveAnimationsEnabled
@@ -332,7 +334,7 @@ internal fun GooglePermissionPromptCard(
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val wording = AppsDisplayHelpers.scopesToPlainWording(request.scopes)
+  val promptText = AppsDisplayHelpers.googlePermissionPromptText(request)
   Surface(
     color = RiviaSurface2,
     shape = RoundedCornerShape(14.dp),
@@ -349,7 +351,7 @@ internal fun GooglePermissionPromptCard(
       ) {
         StatusShape(status = StatusType.WARNING, size = 9.dp)
         Text(
-          text = "${request.label} needs your OK to $wording",
+          text = promptText,
           style = MaterialTheme.typography.bodySmall,
           color = RiviaTextPrimary,
         )
@@ -397,6 +399,7 @@ internal fun GooglePermissionPromptCard(
 fun AppsScreen(
   viewModel: RiviaViewModel,
   onNavigateBack: () -> Unit,
+  onOpenNotifications: () -> Unit = {},
 ) {
   val context = LocalContext.current
   val removeAnimations = remember(context) { isSystemRemoveAnimationsEnabled(context) }
@@ -411,6 +414,11 @@ fun AppsScreen(
   val isGoogleRunning by viewModel.googleSignInRunning.collectAsStateWithLifecycle()
   val statusBanner by viewModel.statusBannerMessage.collectAsStateWithLifecycle()
   val isErrorBanner by viewModel.isErrorBanner.collectAsStateWithLifecycle()
+  val notificationFilter by
+    viewModel.notificationFilterStore.settingsFlow.collectAsStateWithLifecycle(
+      initialValue = viewModel.notificationFilterStore.currentSettings.value
+    )
+  val notificationAccessGranted = remember(context) { RiviaNotificationListener.isAccessGranted(context) }
 
   val authLauncher =
     rememberGoogleAuthLauncher(
@@ -573,6 +581,72 @@ fun AppsScreen(
             onConfirm = { viewModel.decidePendingAction(action.id, "confirm") },
             onDecline = { viewModel.decidePendingAction(action.id, "decline") },
           )
+        }
+      }
+
+      item(key = "apps_notifications_card") {
+        val allowedCount = notificationFilter.allowedPackages.size
+        val summaryLine =
+          when {
+            !notificationAccessGranted -> "Access off · phone-only, read only"
+            allowedCount == 0 -> "No apps allowed yet"
+            allowedCount == 1 -> "1 app allowed · read only"
+            else -> "$allowedCount apps allowed · read only"
+          }
+        Surface(
+          color = RiviaSurface2,
+          shape = RoundedCornerShape(14.dp),
+          border = BorderStroke(1.dp, RiviaBorder),
+          modifier =
+            Modifier.fillMaxWidth()
+              .clip(RoundedCornerShape(14.dp))
+              .clickable(onClick = onOpenNotifications)
+              .testTag("apps_notifications_card"),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Column(
+              modifier = Modifier.weight(1f),
+              verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Text(
+                text = "Notifications for Rivia",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = RiviaTextPrimary,
+              )
+              Text(
+                text = "Let Rivia summarize recent notifications from apps you pick.",
+                style = MaterialTheme.typography.bodySmall,
+                color = RiviaTextSecondary,
+              )
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                StatusShape(
+                  status =
+                    if (notificationAccessGranted && allowedCount > 0) StatusType.OK
+                    else StatusType.WARNING,
+                  size = 8.dp,
+                )
+                Text(
+                  text = summaryLine,
+                  style = MaterialTheme.typography.labelSmall,
+                  color = RiviaTextSecondary,
+                )
+              }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+              imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+              contentDescription = "Open Notifications for Rivia",
+              tint = RiviaTextSecondary,
+            )
+          }
         }
       }
 
@@ -848,7 +922,7 @@ private fun AppInfoCard(
                 Text(
                   text =
                     "${AppsDisplayHelpers.toolKindLabel(tool.kind)} · " +
-                      AppsDisplayHelpers.toolModeWords(tool.kind, tool.mode),
+                      AppsDisplayHelpers.toolModeWords(tool.kind, tool.mode, tool.locked),
                   style = MaterialTheme.typography.labelSmall,
                   color = RiviaTextSecondary,
                 )
@@ -879,15 +953,23 @@ private fun AppInfoCard(
                 color = RiviaTextSecondary,
               )
             }
+            if (AppsDisplayHelpers.isGmailAppOrScope(app.name, app.google.needs)) {
+              Text(
+                text = AppsDisplayHelpers.GMAIL_READ_ONLY_WORDING,
+                style = MaterialTheme.typography.bodySmall,
+                color = RiviaTextSecondary,
+              )
+            }
           } else {
-            val wording = AppsDisplayHelpers.scopesToPlainWording(app.google.missing)
+            val permissionText =
+              AppsDisplayHelpers.appCardGooglePermissionText(app.name, app.google.missing)
             Row(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
               StatusShape(status = StatusType.WARNING, size = 8.dp)
               Text(
-                text = "Needs your OK to $wording",
+                text = permissionText,
                 style = MaterialTheme.typography.bodySmall,
                 color = RiviaTextPrimary,
               )

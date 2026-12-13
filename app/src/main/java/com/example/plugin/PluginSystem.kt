@@ -155,6 +155,17 @@ object PluginRegistry {
     return list
   }
 
+  fun hasEnabledTool(functionName: String): Boolean {
+    val enabled = _enabledPluginIds.value
+    for (id in enabled) {
+      val plugin = plugins[id] ?: continue
+      if (plugin.getFunctionDeclarations().any { it.optString("name") == functionName }) {
+        return true
+      }
+    }
+    return false
+  }
+
   suspend fun dispatchToolCall(functionName: String, arguments: JSONObject): JSONObject {
     val enabled = _enabledPluginIds.value
     for (id in enabled) {

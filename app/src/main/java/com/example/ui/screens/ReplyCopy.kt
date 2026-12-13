@@ -7,6 +7,7 @@ import com.example.network.TabletOutbox
 import com.example.viewmodel.RiviaViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 // Step 3.6: a copy of each finished typed reply of hers goes to the tablet (/phone/v1/appraisal/reply) once it's on your
 // screen, so the shadow rewording can be tried there. Rivia text chats only: never Lab chats, never Live voice
@@ -42,11 +43,10 @@ internal class ReplyCopyState(private val viewModel: RiviaViewModel, private val
   }
 
   private fun send(m: MessageEntity, text: String) {
-    val at = m.createdAt + m.totalTimeMs.coerceAtLeast(0L)
-    val toolOnly = usedTool(m) && wordCount(text) <= TOOL_ONLY_WORDS
     // Memory M2 (Dec 3): the chat id goes only to a tablet that lists the Day Log (l9); an older one would refuse the copy.
-    val chatId = if (LayerSwitches.memoryOnTablet()) m.chatId else null
-    val body = TabletAppraisalClient.replyBody(m.id, text, at, toolOnly, chatId)
+    val includeChatId = LayerSwitches.memoryOnTablet()
+    val chatId = if (includeChatId) m.chatId else null
+    val body = buildReplyBody(m, text, includeChatId)
     scope.launch {
       viewModel.tabletOutbox.enqueue(TabletOutbox.KIND_REPLY, m.id, chatId, body.toString())
     }
@@ -55,6 +55,20 @@ internal class ReplyCopyState(private val viewModel: RiviaViewModel, private val
   companion object {
     /** A short reply right after one of her tools ran is a tool report, not chat. */
     const val TOOL_ONLY_WORDS = 25
+
+    fun buildReplyBody(m: MessageEntity, text: String = m.content.trim(), includeChatId: Boolean = false): JSONObject {
+      val at = m.createdAt + m.totalTimeMs.coerceAtLeast(0L)
+      val toolOnly = usedTool(m) && wordCount(text) <= TOOL_ONLY_WORDS
+      val chatId = if (includeChatId) m.chatId else null
+      return TabletAppraisalClient.replyBody(
+        messageId = m.id,
+        text = text,
+        atMs = at,
+        toolOnly = toolOnly,
+        chatId = chatId,
+        afterNotifications = m.afterNotifications,
+      )
+    }
 
     fun usedTool(m: MessageEntity): Boolean = m.rawStepsJson.contains("\"function_call\"")
 

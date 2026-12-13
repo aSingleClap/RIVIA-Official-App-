@@ -7,7 +7,9 @@ import com.example.network.AppRememberResult
 import com.example.network.AppsDisplayHelpers
 import com.example.network.AppsResult
 import com.example.network.DecideResult
+import com.example.network.GooglePermissionRequest
 import com.example.network.GoogleRiviaAuthHelper
+import com.example.network.OutboxSendResult
 import com.example.network.PendingAction
 import com.example.network.PendingActionsResult
 import com.example.network.TabletAppsClient
@@ -504,5 +506,147 @@ class TabletAppsTest {
     )
     GoogleRiviaAuthHelper.clearPendingExtraScopes(ctx)
     assertTrue(GoogleRiviaAuthHelper.loadPendingExtraScopes(ctx).isEmpty())
+  }
+
+  @Test
+  fun lockedActingTool_andGmailReadOnlyWording_v97() {
+    val sample =
+      JSONObject(
+        """
+        {
+          "ok": true,
+          "apps": [
+            {
+              "name": "calendar",
+              "label": "Calendar",
+              "version": "1.1.0",
+              "description": "Calendar",
+              "loaded": true,
+              "error": null,
+              "switch": {"id": "app.calendar", "state": "on"},
+              "remember": "details",
+              "google": {"needs": [], "missing": []},
+              "tools": [
+                {"name": "calendar_list_events", "kind": "reads", "summary": "read calendar", "mode": 1, "locked": false, "budget_s": 15},
+                {"name": "calendar_add_event", "kind": "acts", "summary": "add event", "mode": 0, "locked": true, "budget_s": 20},
+                {"name": "calendar_change_event", "kind": "acts", "summary": "change event", "mode": 1, "locked": false, "budget_s": 20}
+              ]
+            }
+          ],
+          "pending_count": 0
+        }
+        """.trimIndent()
+      )
+    val tools = TabletAppsClient.parseApps(sample).apps.single().tools
+    assertFalse(tools[0].locked)
+    assertTrue(tools[1].locked)
+    assertFalse(tools[2].locked)
+
+    assertEquals("Locked until she levels up", AppsDisplayHelpers.toolModeWords("acts", 0, locked = true))
+    assertEquals("Locked until she levels up", AppsDisplayHelpers.toolModeWords("acts", 1, locked = true))
+    assertEquals("Asks first", AppsDisplayHelpers.toolModeWords("acts", 1, locked = false))
+    assertEquals("Only when you ask", AppsDisplayHelpers.toolModeWords("reads", 1, locked = true))
+
+    val gmailScope = "https://www.googleapis.com/auth/gmail.readonly"
+    val gmailPrompt =
+      AppsDisplayHelpers.googlePermissionPromptText(
+        GooglePermissionRequest(app = "gmail", label = "Gmail", scopes = listOf(gmailScope))
+      )
+    assertEquals(
+      "Rivia can read your email. She can never send, delete or change it.",
+      gmailPrompt,
+    )
+    assertEquals(
+      "Rivia can read your email. She can never send, delete or change it.",
+      AppsDisplayHelpers.appCardGooglePermissionText("gmail", listOf(gmailScope)),
+    )
+    assertEquals(
+      "Rivia can read your email. She can never send, delete or change it.",
+      AppsDisplayHelpers.appCardGooglePermissionText("other", listOf(gmailScope)),
+    )
+
+    val calPrompt =
+      AppsDisplayHelpers.googlePermissionPromptText(
+        GooglePermissionRequest(
+          app = "calendar",
+          label = "Calendar",
+          scopes = listOf("https://www.googleapis.com/auth/calendar.events.owned"),
+        )
+      )
+    assertEquals("Calendar needs your OK to change your calendar", calPrompt)
+    assertEquals(
+      "Needs your OK to change your calendar",
+      AppsDisplayHelpers.appCardGooglePermissionText(
+        "calendar",
+        listOf("https://www.googleapis.com/auth/calendar.events.owned"),
+      ),
+    )
+  }
+
+  @Test
+  fun postTaint_usesThreeSecondTimeout_andFailsClosedOnError() = runBlocking {
+    var capturedReadMs = -1
+    var capturedCallMs = -1L
+    var capturedBody = ""
+    var capturedPath = ""
+    val okClient =
+      clientWith { chain ->
+        capturedReadMs = chain.readTimeoutMillis()
+        capturedCallMs = chain.call().timeout().timeoutNanos() / 1_000_000L
+        capturedBody = readBody(chain)
+        capturedPath = chain.request().url.encodedPath
+        jsonResponse(chain, 200, """{"ok": true, "tainted": true, "source": "notification"}""")
+      }
+    assertTrue(okClient.postTaint(serverUrl, appToken, "notification"))
+    assertEquals("/phone/v1/settings/apps/taint", capturedPath)
+    assertEquals("notification", JSONObject(capturedBody).getString("source"))
+    assertEquals(3_000, capturedReadMs)
+    assertEquals(3_000L, capturedCallMs)
+
+    val errClient = clientWith { chain -> jsonResponse(chain, 500, """{"ok": false}""") }
+    assertFalse(errClient.postTaint(serverUrl, appToken, "notification"))
+
+    val timeoutClient = clientWith { throw SocketTimeoutException("slow tablet") }
+    assertFalse(timeoutClient.postTaint(serverUrl, appToken, "notification"))
+  }
+
+  @Test
+  fun notificationsNoteBody_sanitizesLabels_andSendClassifiesStatus() = runBlocking {
+    val body =
+      TabletAppsClient.notificationsNoteBody(
+        count = 250,
+        appLabels =
+          listOf(
+            "Messages (Beta)",
+            "Messages (Beta)",
+            "AT&T",
+            "!!!",
+            "App Three",
+            "App Four",
+            "App Five",
+            "App Six",
+            "App Seven",
+            "App Eight",
+            "App Nine",
+            "App Ten",
+          ),
+        atMs = 1_765_500_000_000L,
+      )
+    assertEquals(200, body.getInt("count"))
+    assertEquals(1_765_500_000_000L, body.getLong("at"))
+    val appsArr = body.getJSONArray("apps")
+    assertEquals(8, appsArr.length())
+    assertEquals("Messages Beta", appsArr.getString(0))
+    assertEquals("AT&T", appsArr.getString(1))
+
+    var capturedPath = ""
+    val client =
+      clientWith { chain ->
+        capturedPath = chain.request().url.encodedPath
+        jsonResponse(chain, 200, """{"ok": true, "tainted": true, "logged": true}""")
+      }
+    val res = client.sendNotificationsNoteJson(serverUrl, appToken, body.toString())
+    assertTrue(res is OutboxSendResult.Ok)
+    assertEquals("/phone/v1/turn/notifications_note", capturedPath)
   }
 }

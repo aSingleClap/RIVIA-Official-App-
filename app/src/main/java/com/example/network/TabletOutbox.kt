@@ -63,12 +63,19 @@ interface OutboxSender {
     atMs: Long,
     file: File,
   ): OutboxSendResult
+
+  suspend fun sendNotificationsNote(
+    serverUrl: String,
+    appToken: String,
+    bodyJson: String,
+  ): OutboxSendResult
 }
 
 internal class DefaultOutboxSender(
   private val trustClient: TabletTrustClient = TabletTrustClient(),
   private val appraisalClient: TabletAppraisalClient = TabletAppraisalClient(),
   private val memoryClient: TabletMemoryClient = TabletMemoryClient(),
+  private val appsClient: TabletAppsClient = TabletAppsClient(),
 ) : OutboxSender {
   override suspend fun sendWords(serverUrl: String, appToken: String, bodyJson: String): OutboxSendResult =
     trustClient.sendWordsJson(serverUrl, appToken, bodyJson)
@@ -84,6 +91,12 @@ internal class DefaultOutboxSender(
     atMs: Long,
     file: File,
   ): OutboxSendResult = memoryClient.postImageWithResult(serverUrl, appToken, messageId, chatId, atMs, file)
+
+  override suspend fun sendNotificationsNote(
+    serverUrl: String,
+    appToken: String,
+    bodyJson: String,
+  ): OutboxSendResult = appsClient.sendNotificationsNoteJson(serverUrl, appToken, bodyJson)
 }
 
 internal data class OutboxImagePayload(
@@ -120,6 +133,7 @@ class TabletOutbox(
     const val KIND_WORDS = "words"
     const val KIND_REPLY = "reply"
     const val KIND_IMAGE = "image"
+    const val KIND_NOTIFICATIONS_NOTE = "notifications_note"
 
     const val MAX_ITEMS = 500
     const val MAX_AGE_MS = 3L * 24L * 60L * 60L * 1000L
@@ -325,6 +339,7 @@ class TabletOutbox(
         when (item.kind) {
           KIND_WORDS -> sender.sendWords(validUrl, cleanToken, item.bodyJson)
           KIND_REPLY -> sender.sendReply(validUrl, cleanToken, item.bodyJson)
+          KIND_NOTIFICATIONS_NOTE -> sender.sendNotificationsNote(validUrl, cleanToken, item.bodyJson)
           KIND_IMAGE -> {
             val payload = parseImageBody(item.bodyJson, item.chatId, item.createdAtMs)
             if (payload == null) {
