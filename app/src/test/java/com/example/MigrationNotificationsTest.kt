@@ -238,7 +238,11 @@ class MigrationNotificationsTest {
         assertFalse("rawStepsJson must not retain reply text after shrink", shrunkOld.rawStepsJson.contains("Alice said meet at 7."))
         assertFalse("rawStepsJson must not retain thought summary after shrink", shrunkOld.rawStepsJson.contains("Summarizing Alice"))
         assertTrue("rawStepsJson keeps function_call args", shrunkOld.rawStepsJson.contains("recent_notifications"))
-        assertTrue("rawStepsJson keeps kept:false placeholder", shrunkOld.rawStepsJson.contains("\"kept\":false"))
+        // the placeholder is nested as a JSON string inside the result text, so its quotes are escaped on disk
+        assertTrue(
+          "rawStepsJson keeps kept:false placeholder",
+          shrunkOld.rawStepsJson.contains("kept\\\":false") || shrunkOld.rawStepsJson.contains("\"kept\":false"),
+        )
 
         // Fresh notification reply (< 24 h) and normal old reply (afterNotifications = false) stay untouched
         val stillFresh = dao.getMessageById("m-notif-fresh")!!
