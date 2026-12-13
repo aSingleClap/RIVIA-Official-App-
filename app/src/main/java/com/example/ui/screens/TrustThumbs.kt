@@ -21,7 +21,6 @@ import com.example.network.MoodLine
 import com.example.network.TabletOutbox
 import com.example.network.TabletTrustClient
 import com.example.network.TrustResult
-import com.example.notifications.NotificationRetention
 import com.example.ui.theme.RiviaIconActive
 import com.example.ui.theme.RiviaIconDefault
 import com.example.viewmodel.RiviaViewModel
@@ -70,10 +69,7 @@ internal class TrustThumbsState(private val viewModel: RiviaViewModel, private v
     sending[message.id] = true
     scope.launch {
       try {
-        val feedbackText =
-          if (message.afterNotifications) NotificationRetention.NOTIFICATION_REPLY_NOTE
-          else message.content
-        when (val res = client.sendThumb(url(), token(), message.id, value, feedbackText)) {
+        when (val res = client.sendThumb(url(), token(), message.id, value, message.content)) {
           is TrustResult.Success -> pressed[message.id] = value
           is TrustResult.Failure -> {
             if (res.errorCode == "http_401" && token().isNotBlank()) {
@@ -94,13 +90,7 @@ internal class TrustThumbsState(private val viewModel: RiviaViewModel, private v
    * A copy of a message you just typed in a Rivia chat, so your words count (6.3). Quiet: if the tablet can't be
    * reached, the message still goes to Rivia as always and only this copy is lost.
    */
-  fun sendWords(
-    text: String,
-    previousReply: String?,
-    previousReplyAtMs: Long? = null,
-    chatId: String? = null,
-    previousReplyAfterNotifications: Boolean = false,
-  ): String? {
+  fun sendWords(text: String, previousReply: String?, previousReplyAtMs: Long? = null, chatId: String? = null): String? {
     if (text.isBlank()) return null
     // Layer switches: no copy at all while both 6.3 words and Layer 7 are off on the tablet.
     if (!LayerSwitches.wordsCopyOn()) return null
@@ -114,16 +104,7 @@ internal class TrustThumbsState(private val viewModel: RiviaViewModel, private v
     com.example.network.MemoryLine.expectAfter(messageId, sentAt)
     // Memory M2 (Dec 3): the chat id goes only to a tablet that lists the Day Log (l9); an older one would refuse the copy.
     val chat = if (LayerSwitches.memoryOnTablet()) chatId else null
-    val body =
-      TabletTrustClient.wordsBody(
-        messageId = messageId,
-        text = text,
-        replyText = previousReply,
-        sentAtMs = sentAt,
-        replyAtMs = previousReplyAtMs,
-        chatId = chat,
-        replyAfterNotifications = previousReplyAfterNotifications,
-      )
+    val body = TabletTrustClient.wordsBody(messageId, text, previousReply, sentAt, previousReplyAtMs, chat)
     scope.launch {
       viewModel.tabletOutbox.enqueue(TabletOutbox.KIND_WORDS, messageId, chat, body.toString())
     }

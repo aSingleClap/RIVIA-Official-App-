@@ -26,7 +26,6 @@ object TabletDoors {
     const val REPLY = "/phone/v1/turn/reply"
     const val IMAGE = "/phone/v1/turn/image"
     const val USAGE = "/phone/v1/turn/usage"
-    const val NOTIFICATIONS_NOTE = "/phone/v1/turn/notifications_note"
   }
 
   /** GET-only routes for cards and lists. */
@@ -62,7 +61,6 @@ object TabletDoors {
     const val READING_PATTERN = "/phone/v1/settings/reading/pattern"
     const val APPS = "/phone/v1/settings/apps"
     const val APPS_CONFIRM = "/phone/v1/settings/apps/confirm"
-    const val APPS_TAINT = "/phone/v1/settings/apps/taint"
   }
 
   /** Retired before-reply paths kept only for fallback against older tablets that don't list Turn.CONTEXT. */
@@ -78,7 +76,6 @@ object TabletDoors {
       Turn.REPLY,
       Turn.IMAGE,
       Turn.USAGE,
-      Turn.NOTIFICATIONS_NOTE,
       Screens.EMOTION,
       Screens.PROGRESS,
       Screens.PROGRESS_USAGE,
@@ -106,7 +103,6 @@ object TabletDoors {
       Settings.READING_PATTERN,
       Settings.APPS,
       Settings.APPS_CONFIRM,
-      Settings.APPS_TAINT,
     )
 
   /** Strips \r, \n and spaces at the ends; an address ending in the old MCP path moves to the new one. */

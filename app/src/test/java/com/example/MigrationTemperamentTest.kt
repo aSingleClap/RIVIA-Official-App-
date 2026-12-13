@@ -100,7 +100,6 @@ class MigrationTemperamentTest {
           RiviaDatabase.MIGRATION_11_12,
           RiviaDatabase.MIGRATION_12_13,
           RiviaDatabase.MIGRATION_13_14,
-          RiviaDatabase.MIGRATION_14_15,
         )
         .allowMainThreadQueries()
         .build()

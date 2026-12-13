@@ -96,7 +96,6 @@ class TabletDoorsTest {
         "/phone/v1/turn/reply",
         "/phone/v1/turn/image",
         "/phone/v1/turn/usage",
-        "/phone/v1/turn/notifications_note",
         // screens/
         "/phone/v1/screens/emotion",
         "/phone/v1/screens/progress",
@@ -126,7 +125,6 @@ class TabletDoorsTest {
         "/phone/v1/settings/reading/pattern",
         "/phone/v1/settings/apps",
         "/phone/v1/settings/apps/confirm",
-        "/phone/v1/settings/apps/taint",
       )
     assertEquals(expectedRouteMapPaths, TabletDoors.ROUTE_MAP_NEW_PATHS)
     assertEquals("/phone/v1/login", TabletDoors.LOGIN)
@@ -229,14 +227,6 @@ class TabletDoorsTest {
     assertEquals(
       "https://mcp.rivia.observer/phone/v1/settings/apps/confirm",
       TabletAppsClient.buildConfirmUrl(server).getOrThrow(),
-    )
-    assertEquals(
-      "https://mcp.rivia.observer/phone/v1/settings/apps/taint",
-      TabletAppsClient.buildTaintUrl(server).getOrThrow(),
-    )
-    assertEquals(
-      "https://mcp.rivia.observer/phone/v1/turn/notifications_note",
-      TabletAppsClient.buildNotificationsNoteUrl(server).getOrThrow(),
     )
   }
 

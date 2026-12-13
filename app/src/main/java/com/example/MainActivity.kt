@@ -34,7 +34,6 @@ import com.example.ui.screens.ComingSoonScreen
 import com.example.ui.screens.LayersScreen
 import com.example.ui.screens.LiveModeScreen
 import com.example.ui.screens.MemorySuiteScreen
-import com.example.ui.screens.NotificationsForRiviaScreen
 import com.example.ui.screens.PipelineScreen
 import com.example.ui.screens.RunSettingsScreen
 import com.example.ui.screens.SettingsScreen
@@ -47,7 +46,6 @@ enum class RiviaDestination {
   CHAT,
   PIPELINE,
   APPS,
-  NOTIFICATIONS_FOR_RIVIA,
   LAYERS_COMING_SOON,
   LAYERS,
   MEMORY,
@@ -243,16 +241,6 @@ fun RiviaAppRoot(viewModel: RiviaViewModel) {
               AppsScreen(
                 viewModel = viewModel,
                 onNavigateBack = { currentDestination = RiviaDestination.CHAT },
-                onOpenNotifications = {
-                  currentDestination = RiviaDestination.NOTIFICATIONS_FOR_RIVIA
-                },
-              )
-            }
-            RiviaDestination.NOTIFICATIONS_FOR_RIVIA -> {
-              BackHandler { currentDestination = RiviaDestination.APPS }
-              NotificationsForRiviaScreen(
-                viewModel = viewModel,
-                onNavigateBack = { currentDestination = RiviaDestination.APPS },
               )
             }
             RiviaDestination.RUN_SETTINGS_CHAT -> {

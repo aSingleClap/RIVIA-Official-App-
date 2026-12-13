@@ -24,7 +24,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
       TurnDispatchLogEntity::class,
       OutboxItem::class,
     ],
-  version = 15,
+  version = 14,
   exportSchema = true,
 )
 abstract class RiviaDatabase : RoomDatabase() {
@@ -389,16 +389,6 @@ abstract class RiviaDatabase : RoomDatabase() {
         }
       }
 
-    /** Dec 13 (app v97): mark assistant replies after recent_notifications for note-only copies and 24 h shrink. */
-    val MIGRATION_14_15: Migration =
-      object : Migration(14, 15) {
-        override fun migrate(db: SupportSQLiteDatabase) {
-          db.execSQL(
-            "ALTER TABLE `messages` ADD COLUMN `afterNotifications` INTEGER NOT NULL DEFAULT 0"
-          )
-        }
-      }
-
     // Future schema changes must add explicit Migration(from, to) objects here;
     // fallbackToDestructiveMigration is never used so chats are never wiped.
     private val ALL_MIGRATIONS: Array<Migration> =
@@ -416,7 +406,6 @@ abstract class RiviaDatabase : RoomDatabase() {
         MIGRATION_11_12,
         MIGRATION_12_13,
         MIGRATION_13_14,
-        MIGRATION_14_15,
       )
 
     fun getInstance(context: Context): RiviaDatabase {

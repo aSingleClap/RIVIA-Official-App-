@@ -69,10 +69,6 @@ import com.example.network.TabletToolBudget
 import com.example.network.TabletToolDef
 import com.example.network.TabletToolsRefresher
 import com.example.network.TurnContextFetcher
-import com.example.notifications.NotificationFilterStore
-import com.example.notifications.NotificationRetention
-import com.example.notifications.RecentNotificationsPlugin
-import com.example.notifications.RiviaNotificationListener
 import com.example.plugin.PluginRegistry
 import com.example.plugin.RiviaBridgeHolder
 import com.example.plugin.RiviaChannel
@@ -407,7 +403,6 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
                 if (mObj.has("h7TrimmedTo") && !mObj.isNull("h7TrimmedTo"))
                   mObj.optInt("h7TrimmedTo")
                 else null,
-              afterNotifications = mObj.optBoolean("afterNotifications", false),
             )
           )
         }
@@ -884,7 +879,6 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
   private val dao = db.riviaDao()
   private val outboxDao = db.outboxDao()
   val keyRepository = SecureKeyRepository(application)
-  val notificationFilterStore = NotificationFilterStore.getInstance(application)
   private val phoneUsageReporter = PhoneUsageReporter(application, dao, keyRepository)
   val tabletOutbox = TabletOutbox.getInstance(application)
   val geminiClient = GeminiInteractionsClient()
@@ -1355,13 +1349,6 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
   val isLoadingVoices: StateFlow<Boolean> = _isLoadingVoices.asStateFlow()
 
   init {
-    registerNotificationsPlugin(application)
-    shrinkExpiredNotificationReplies()
-    viewModelScope.launch(Dispatchers.IO) {
-      dao.observeAllChats().collect {
-        runCatching { NotificationRetention.shrinkExpiredNotificationReplies(dao) }
-      }
-    }
     viewModelScope.launch { phoneUsageReporter.sendPending() }
     viewModelScope.launch { tabletOutbox.flush() }
     tabletOutbox.registerNetworkCallback(application)
@@ -2155,37 +2142,6 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
     stopStreaming()
     _activeChatId.value = chatId
     _pendingNewChatSettings.value = null
-    shrinkExpiredNotificationReplies()
-  }
-
-  private fun registerNotificationsPlugin(application: Application) {
-    val plugin =
-      RecentNotificationsPlugin(
-        settingsProvider = { notificationFilterStore.getSettings() },
-        hasNotificationAccess = { RiviaNotificationListener.isAccessGranted(application) },
-        postTaint = {
-          val url = keyRepository.getTabletServerUrl()
-          val token = keyRepository.getTabletAppToken()
-          tabletAppsClient.postTaint(serverUrl = url, appToken = token, source = "notification")
-        },
-        enqueueNotificationsNote = { count, appLabels, atMs ->
-          val body = TabletAppsClient.notificationsNoteBody(count, appLabels, atMs)
-          tabletOutbox.enqueue(
-            kind = TabletOutbox.KIND_NOTIFICATIONS_NOTE,
-            messageId = UUID.randomUUID().toString(),
-            chatId = null,
-            body = body.toString(),
-          )
-        },
-      )
-    PluginRegistry.registerPlugin(plugin)
-    PluginRegistry.setPluginEnabled(plugin.id, true)
-  }
-
-  fun shrinkExpiredNotificationReplies(nowMs: Long = System.currentTimeMillis()) {
-    viewModelScope.launch(Dispatchers.IO) {
-      runCatching { NotificationRetention.shrinkExpiredNotificationReplies(dao, nowMs) }
-    }
   }
 
   fun renameChat(chatId: String, newTitle: String) {
@@ -2854,8 +2810,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
       } else {
         null
       }
-    val hasPluginTools = PluginRegistry.getEnabledFunctionToolObjects().isNotEmpty()
-    val includeToolsForTurn = !tabletToolsForTurn.isNullOrEmpty() || hasPluginTools
+    val includeTabletTools = !tabletToolsForTurn.isNullOrEmpty()
 
     // Layer 1 live + Memory M5 (via piece 6 turn/context or legacy fallback): combined block for this reply.
     val moodLineForTurn = turnContextDeferred?.await()?.combined.orEmpty()
@@ -2887,7 +2842,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
             previousInteractionId = prevId,
             stream = stream,
             tabletToolDefs = tabletToolsForTurn,
-            includeToolsOnTurn = includeToolsForTurn,
+            includeToolsOnTurn = includeTabletTools,
           )
         }
       } else {
@@ -2899,9 +2854,6 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
     var fnCallRound = 0
     var continueFnLoop = true
     val accumulatedRawSteps = JSONArray()
-    var turnAfterNotifications = false
-    val notifCountsByCallId = mutableMapOf<String, Int>()
-    var lastNotifCount: Int? = null
 
     try {
       while (continueFnLoop && fnCallRound <= 3) {
@@ -2920,7 +2872,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
           customServiceTier = if (isRivia && bundle != null) bundle.engine.service_tier else null,
           overrideInputSteps = currentOverrideInputSteps,
           tabletToolDefs = tabletToolsForTurn,
-          includeToolsOnTurn = includeToolsForTurn,
+          includeToolsOnTurn = includeTabletTools,
         ) { event ->
           when (event) {
             is GeminiStreamEvent.RequestDispatched -> {
@@ -3075,7 +3027,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
 
               // Handle requires_action function_call in Rivia and Labs chats
               if (
-                includeToolsForTurn &&
+                includeTabletTools &&
                   event.completionStatus.equals("requires_action", ignoreCase = true) &&
                   event.functionCalls.isNotEmpty() &&
                   fnCallRound < 3
@@ -3122,52 +3074,32 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
                   val resolvedArgs =
                     GeminiInteractionsClient.parseArgumentsObject(fnCall.arguments)
                       ?: fnCall.arguments
-                  val toolResultJsonString: String =
-                    if (PluginRegistry.hasEnabledTool(fnCall.name)) {
-                      val pluginResult = PluginRegistry.dispatchToolCall(fnCall.name, resolvedArgs)
-                      if (fnCall.name == RecentNotificationsPlugin.TOOL_NAME) {
-                        val ok = pluginResult.optBoolean("ok", false)
-                        val count = pluginResult.optInt("count", 0)
-                        if (ok) {
-                          turnAfterNotifications = true
-                          assistantMsg = assistantMsg.copy(afterNotifications = true)
-                          _streamingMessageOverlay.value = assistantMsg
-                        }
-                        notifCountsByCallId[fnCall.id] = count
-                        lastNotifCount = count
-                        accumulatedRawSteps.put(
-                          NotificationRetention.buildSanitizedResultStep(fnCall.id, count)
-                        )
-                      }
-                      pluginResult.toString()
-                    } else {
-                      val budgeted =
-                        TabletToolBudget.callWithBudget(
-                          toolName = fnCall.name,
-                          ping = _tabletPing.value,
-                        ) {
-                          tabletMcpClient.callTool(
-                            serverUrl = serverUrl,
-                            appToken = appToken,
-                            toolName = fnCall.name,
-                            arguments = resolvedArgs,
-                          )
-                        }
-                      val outcome = budgeted.outcome
-                      logTabletCallOutcome(tool = fnCall.name, outcome = outcome)
-                      if (outcome is TabletCallOutcome.Success) {
-                        if (outcome.status == "needs_confirm") {
-                          refreshPendingActions()
-                        } else if (outcome.status == "needs_google_permission") {
-                          AppsDisplayHelpers.parseGooglePermissionRequest(outcome.value) { appName ->
-                            _appsLabelMap.value[appName]
-                          }?.let { _googlePermissionRequest.value = it }
-                        }
-                      } else if (outcome is TabletCallOutcome.Failure) {
-                        handleTabletHttp401IfNeeded(outcome.errorCode)
-                      }
-                      budgeted.geminiResultJson
+                  val budgeted =
+                    TabletToolBudget.callWithBudget(
+                      toolName = fnCall.name,
+                      ping = _tabletPing.value,
+                    ) {
+                      tabletMcpClient.callTool(
+                        serverUrl = serverUrl,
+                        appToken = appToken,
+                        toolName = fnCall.name,
+                        arguments = resolvedArgs,
+                      )
                     }
+                  val outcome = budgeted.outcome
+                  logTabletCallOutcome(tool = fnCall.name, outcome = outcome)
+                  if (outcome is TabletCallOutcome.Success) {
+                    if (outcome.status == "needs_confirm") {
+                      refreshPendingActions()
+                    } else if (outcome.status == "needs_google_permission") {
+                      AppsDisplayHelpers.parseGooglePermissionRequest(outcome.value) { appName ->
+                        _appsLabelMap.value[appName]
+                      }?.let { _googlePermissionRequest.value = it }
+                    }
+                  } else if (outcome is TabletCallOutcome.Failure) {
+                    handleTabletHttp401IfNeeded(outcome.errorCode)
+                  }
+                  val toolResultJsonString = budgeted.geminiResultJson
 
                   val singleResultArr =
                     geminiClient.buildFunctionResultInput(
@@ -3240,15 +3172,8 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
                     totalTimeMs = totalMs,
                     status = "error",
                     errorMessage = noReplyToolMsg,
-                    rawStepsJson =
-                      NotificationRetention.sanitizeRawStepsForSave(
-                          accumulatedRawSteps,
-                          notifCountsByCallId,
-                          lastNotifCount,
-                        )
-                        .toString(),
+                    rawStepsJson = accumulatedRawSteps.toString(),
                     ruleEventsSummary = ruleEventsSummary,
-                    afterNotifications = turnAfterNotifications,
                   )
                 dao.updateMessage(assistantMsg)
                 _streamingMessageOverlay.value = null
@@ -3339,15 +3264,8 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
                     totalTimeMs = totalMs,
                     status = "error",
                     errorMessage = h9Notice,
-                    rawStepsJson =
-                      NotificationRetention.sanitizeRawStepsForSave(
-                          accumulatedRawSteps,
-                          notifCountsByCallId,
-                          lastNotifCount,
-                        )
-                        .toString(),
+                    rawStepsJson = accumulatedRawSteps.toString(),
                     ruleEventsSummary = ruleEventsSummary,
-                    afterNotifications = turnAfterNotifications,
                   )
                 dao.updateMessage(assistantMsg)
                 _streamingMessageOverlay.value = null
@@ -3449,8 +3367,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
                 ruleEventsList.takeIf { it.isNotEmpty() }?.joinToString(" · ") ?: ""
 
               // Preserve full untrimmed reply inside rawStepsJson so Details > Raw Steps always has the full reply
-              // (skipped for turns after notifications so notification-derived text is never stashed separately).
-              if (trimmedFrom != null && !turnAfterNotifications) {
+              if (trimmedFrom != null) {
                 accumulatedRawSteps.put(
                   JSONObject().apply {
                     put("type", "h7_full_untrimmed_reply")
@@ -3461,14 +3378,6 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
                   }
                 )
               }
-
-              val sanitizedRawStepsJson =
-                NotificationRetention.sanitizeRawStepsForSave(
-                    accumulatedRawSteps,
-                    notifCountsByCallId,
-                    lastNotifCount,
-                  )
-                  .toString()
 
               assistantMsg =
                 assistantMsg.copy(
@@ -3481,11 +3390,10 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
                   ttftMs = firstTokenTimeMs ?: totalMs,
                   totalTimeMs = totalMs,
                   status = "completed",
-                  rawStepsJson = sanitizedRawStepsJson,
+                  rawStepsJson = accumulatedRawSteps.toString(),
                   ruleEventsSummary = ruleEventsSummary,
                   h7TrimmedFrom = trimmedFrom,
                   h7TrimmedTo = trimmedTo,
-                  afterNotifications = turnAfterNotifications,
                 )
               dao.updateMessage(assistantMsg)
               _streamingMessageOverlay.value = null
@@ -3493,9 +3401,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
               if (isRivia && channel == RiviaChannel.LIVE_VOICE) {
                 updateTurnDispatchCompletion(
                   requestId = requestId,
-                  replyText =
-                    if (turnAfterNotifications) NotificationRetention.NOTIFICATION_REPLY_NOTE
-                    else displayedContent,
+                  replyText = displayedContent,
                   status = "completed",
                   error = null,
                 )
@@ -4846,7 +4752,7 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
             put("status", m.status)
             put("errorMessage", m.errorMessage ?: JSONObject.NULL)
             put("voiceLabel", m.voiceLabel ?: JSONObject.NULL)
-            put("rawStepsJson", NotificationRetention.sanitizeRawStepsJsonForSave(m.rawStepsJson))
+            put("rawStepsJson", m.rawStepsJson)
             put("createdAt", m.createdAt)
             put("chatKind", m.chatKind)
             put("profile", m.profile)
@@ -4855,7 +4761,6 @@ class RiviaViewModel(application: Application) : AndroidViewModel(application) {
             put("ruleEventsSummary", m.ruleEventsSummary)
             put("h7TrimmedFrom", m.h7TrimmedFrom ?: JSONObject.NULL)
             put("h7TrimmedTo", m.h7TrimmedTo ?: JSONObject.NULL)
-            put("afterNotifications", m.afterNotifications)
           }
         )
       }

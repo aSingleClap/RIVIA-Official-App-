@@ -20,12 +20,12 @@ class PipelineMapTest {
     const val OWNER_FIRST_NAME = "jordan"
 
     val LANES = listOf("you", "phone", "cloud", "tablet", "output", "later")
-    val PATHS = listOf("typed", "dictation", "live", "photo", "voice_reply", "tool", "background", "overnight", "offline", "apps")
+    val PATHS = listOf("typed", "dictation", "live", "photo", "voice_reply", "tool", "background", "overnight", "offline")
     val SIMPLE_BANNED = listOf(".kt", ".py", ".db", ".sh", ".json", "/phone/", "/rivia/", "/hub/", "()", "[[")
     val SIMPLE_BANNED_WORDS = Regex("""\b(?:Flash|JPEG|ping|token|MCP|JSON|API|outbox)\b|Layer \d""")
     val BUILDER_SENTENCE_END = Regex("""[.!?](?:\s+|$)""")
     val TABLET_FILES = setOf("rivia_server.py", "rivia_paths.py", "rivia.sh")
-    val TABLET_FOLDERS = listOf("core/", "doors/", "body/", "mind/", "memory/", "apps/")
+    val TABLET_FOLDERS = listOf("core/", "doors/", "body/", "mind/", "memory/")
     val PRIVACY_BANNED =
       listOf(
         OWNER_FIRST_NAME, "@gmail", "~/.rivia", ".rivia/", "admin_token", "app-token", "token.json", "tell-grok",
