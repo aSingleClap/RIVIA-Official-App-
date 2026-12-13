@@ -64,7 +64,8 @@ class RecentNotificationsPlugin(
   override val id: String = PLUGIN_ID
   override val name: String = "Notifications for Rivia"
   override val description: String =
-    "Read-only summary of recent phone notifications from apps you explicitly allow."
+    "Read-only summary of recent phone notifications from apps you explicitly allow. " +
+      "Use only when Jordan asks about his notifications or texts; never check them on your own."
 
   override fun getFunctionDeclarations(): List<JSONObject> {
     val properties =
@@ -100,7 +101,8 @@ class RecentNotificationsPlugin(
         .put(
           "description",
           "Read-only summary of recent phone notifications from the apps Jordan explicitly allowed. " +
-            "Never sends replies, never dismisses notifications, and never presses notification buttons.",
+            "Never sends replies, never dismisses notifications, and never presses notification buttons. " +
+            "Use only when Jordan asks about his notifications or texts; never check them on your own.",
         )
         .put("parameters", params)
 
