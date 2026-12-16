@@ -50,6 +50,10 @@ data class AppInfo(
   val remember: String,
   val google: AppGoogle,
   val tools: List<AppTool>,
+  /** False when something this plugin needs is missing or off (the tablet keeps its tools from Rivia). */
+  val dependsMet: Boolean = true,
+  /** The tablet's short reasons, like "plugin gmail (off)". Empty when nothing is missing. */
+  val missingNeeds: List<String> = emptyList(),
 )
 
 data class AppsSnapshot(
@@ -138,9 +142,9 @@ object AppsDisplayHelpers {
 
   fun rememberChoiceExplanation(remember: String): String =
     when (remember.trim().lowercase(Locale.US)) {
-      "note" -> "Saves a short note that she used this app, without the details."
+      "note" -> "Saves a short note that she used this plugin, without the details."
       "details" -> "Saves what she checked or changed in her day log."
-      else -> "Doesn't save anything from this app in her day log."
+      else -> "Doesn't save anything from this plugin in her day log."
     }
 
   fun scopeToPlainWording(scope: String): String {
@@ -214,7 +218,7 @@ object AppsDisplayHelpers {
             .split(' ')
             .filter { it.isNotBlank() }
             .joinToString(" ") { w -> w.replaceFirstChar { it.uppercase(Locale.US) } }
-            .ifBlank { "This app" }
+            .ifBlank { "This plugin" }
       }
     return GooglePermissionRequest(app = app, label = label, scopes = scopes)
   }
@@ -224,10 +228,10 @@ class TabletAppsClient(
   private val httpClient: OkHttpClient = defaultHttpClient(),
 ) {
   companion object {
-    const val NOT_INSTALLED_MESSAGE = "Apps aren't installed on the tablet yet."
+    const val NOT_INSTALLED_MESSAGE = "Plugins aren't installed on the tablet yet."
     // A confirmed calendar change runs two Google calls on the tablet, so the confirm POST gets 30 s.
     const val CONFIRM_TIMEOUT_SECONDS = 30L
-    const val CONFIRM_TIMEOUT_MESSAGE = "Didn't hear back. Check the Apps page"
+    const val CONFIRM_TIMEOUT_MESSAGE = "Didn't hear back. Check the Plugins page"
     private const val WRONG_DOOR_FALLBACK = "This token isn't for the app door."
     private val JSON_MEDIA_TYPE = "application/json".toMediaType()
 
@@ -321,6 +325,8 @@ class TabletAppsClient(
                 missing = strings(g?.optJSONArray("missing")),
               ),
             tools = tools,
+            dependsMet = a.optBoolean("depends_met", true),
+            missingNeeds = strings(a.optJSONArray("missing")),
           )
         }
       return AppsSnapshot(
@@ -433,7 +439,7 @@ class TabletAppsClient(
             val (msg, code) =
               if (resp.code == 404 && parsed?.optString("code")?.trim() == "unknown_app") {
                 val err = sanitize(str(parsed, "error").trim(), cleanToken)
-                err.ifBlank { "That app isn't loaded on the tablet." } to "unknown_app"
+                err.ifBlank { "That plugin isn't loaded on the tablet." } to "unknown_app"
               } else {
                 failure(resp.code, parsed, cleanToken)
               }
@@ -520,7 +526,7 @@ class TabletAppsClient(
       return when (bodyCode) {
         "already_decided" -> "That request was already decided." to "already_decided"
         "expired" -> "That request expired." to "expired"
-        "switched_off" -> "That app is switched off right now." to "switched_off"
+        "switched_off" -> "That plugin is switched off right now." to "switched_off"
         else -> failure(status, parsed, cleanToken)
       }
     }

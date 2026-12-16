@@ -68,6 +68,7 @@ import com.example.network.PendingAction
 import com.example.network.TabletAppsClient
 import com.example.network.TabletDoors
 import com.example.network.TabletPingClient
+import com.example.network.TogglePiece
 import com.example.network.TogglesResult
 import com.example.ui.components.StatusShape
 import com.example.ui.components.StatusType
@@ -103,6 +104,7 @@ internal class AppsCardState(
   var errorMessage by mutableStateOf<String?>(null)
   var busySwitchApps by mutableStateOf<Set<String>>(emptySet())
   var busyRememberApps by mutableStateOf<Set<String>>(emptySet())
+  var busySkills by mutableStateOf<Set<String>>(emptySet())
 
   fun load() {
     val missing =
@@ -129,6 +131,7 @@ internal class AppsCardState(
   private suspend fun fetchSnapshot() {
     val url = viewModel.keyRepository.getTabletServerUrl()
     val token = viewModel.keyRepository.getTabletAppToken()
+    LayerSwitches.refresh(url, token) // v98: also reads the skill switches; quiet on failure
     when (val res = client.getApps(url, token)) {
       is AppsResult.Success -> {
         snapshot = res.snapshot
@@ -168,6 +171,30 @@ internal class AppsCardState(
         }
       } finally {
         busySwitchApps = busySwitchApps - app.name
+      }
+    }
+  }
+
+  fun setSkill(piece: TogglePiece, on: Boolean) {
+    if (piece.id in busySkills) return
+    busySkills = busySkills + piece.id
+    scope.launch {
+      try {
+        val url = viewModel.keyRepository.getTabletServerUrl()
+        val token = viewModel.keyRepository.getTabletAppToken()
+        when (val res = LayerSwitches.setTablet(url, token, piece.id, on)) {
+          is TogglesResult.Success -> viewModel.pingTablet()
+          is TogglesResult.Failure -> {
+            if (res.errorCode == "http_401" && token.isNotBlank()) {
+              viewModel.signOutGoogleAccount()
+              viewModel.showError("Signed out, sign in again")
+            } else {
+              viewModel.showError(res.message)
+            }
+          }
+        }
+      } finally {
+        busySkills = busySkills - piece.id
       }
     }
   }
@@ -397,6 +424,7 @@ internal fun GooglePermissionPromptCard(
 fun AppsScreen(
   viewModel: RiviaViewModel,
   onNavigateBack: () -> Unit,
+  onOpenRules: () -> Unit = {},
 ) {
   val context = LocalContext.current
   val removeAnimations = remember(context) { isSystemRemoveAnimationsEnabled(context) }
@@ -458,7 +486,7 @@ fun AppsScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             Text(
-              text = "Apps",
+              text = "Plugins",
               style = MaterialTheme.typography.titleMedium,
               color = RiviaTextPrimary,
               fontWeight = FontWeight.SemiBold,
@@ -519,6 +547,32 @@ fun AppsScreen(
       contentPadding = PaddingValues(16.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+      item(key = "open_rules_row") {
+        Surface(
+          color = RiviaSurface2,
+          shape = RoundedCornerShape(14.dp),
+          border = BorderStroke(1.dp, RiviaBorder),
+          modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenRules).testTag("open_rules_button"),
+        ) {
+          Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            Text(
+              text = "Rules",
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.SemiBold,
+              color = RiviaTextPrimary,
+            )
+            Text(
+              text = "What Rivia must and mustn't do with each plugin's tools.",
+              style = MaterialTheme.typography.bodySmall,
+              color = RiviaTextSecondary,
+            )
+          }
+        }
+      }
+
       if (!statusBanner.isNullOrBlank()) {
         item(key = "apps_status_banner") {
           Surface(
@@ -687,7 +741,7 @@ fun AppsScreen(
                 modifier = Modifier.fillMaxWidth().testTag("apps_empty_state"),
               ) {
                 Text(
-                  text = "No apps installed on the tablet yet.",
+                  text = "No plugins installed on the tablet yet.",
                   style = MaterialTheme.typography.bodyMedium,
                   color = RiviaTextSecondary,
                   modifier = Modifier.padding(16.dp),
@@ -708,6 +762,54 @@ fun AppsScreen(
               )
             }
           }
+        }
+      }
+
+      // v98: skill switches (pieces "skill.<name>" from /phone/v1/screens/toggles)
+      item(key = "skills_header") {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Text(
+            text = "Skills",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = RiviaTextSecondary,
+          )
+          Text(
+            text =
+              "Written instructions Rivia can read. She sees a skill only while its switch is on. " +
+                "A skill that belongs to a plugin also needs that plugin on.",
+            style = MaterialTheme.typography.bodySmall,
+            color = RiviaTextSecondary,
+          )
+        }
+      }
+      val skillPieces = LayerSwitches.skillPieces()
+      if (skillPieces.isEmpty()) {
+        item(key = "skills_empty") {
+          Surface(
+            color = RiviaSurface2,
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, RiviaBorder),
+            modifier = Modifier.fillMaxWidth().testTag("skills_empty_state"),
+          ) {
+            Text(
+              text =
+                LayerSwitches.tabletMessage.ifBlank {
+                  "No skills on the tablet yet. New skills arrive switched off."
+                },
+              style = MaterialTheme.typography.bodyMedium,
+              color = RiviaTextSecondary,
+              modifier = Modifier.padding(16.dp),
+            )
+          }
+        }
+      } else {
+        items(items = skillPieces, key = { it.id }) { piece ->
+          SkillSwitchCard(
+            piece = piece,
+            busy = piece.id in card.busySkills,
+            onToggle = { on -> card.setSkill(piece, on) },
+          )
         }
       }
     }
@@ -782,10 +884,26 @@ private fun AppInfoCard(
             Text(
               text =
                 if (app.loaded) "Loaded"
-                else app.error?.ifBlank { null } ?: "Couldn't load this app.",
+                else app.error?.ifBlank { null } ?: "Couldn't load this plugin.",
               style = MaterialTheme.typography.labelSmall,
               color = if (app.loaded) RiviaTextSecondary else RiviaErrorRed,
             )
+          }
+          if (app.loaded && !app.dependsMet) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+              modifier = Modifier.testTag("app_needs_${app.name}"),
+            ) {
+              StatusShape(status = StatusType.WARNING, size = 8.dp)
+              Text(
+                text =
+                  if (app.missingNeeds.isEmpty()) "Not available to Rivia yet: something it needs is missing."
+                  else "Not available to Rivia yet. It needs: " + app.missingNeeds.joinToString(", "),
+                style = MaterialTheme.typography.labelSmall,
+                color = RiviaTextPrimary,
+              )
+            }
           }
         }
         Switch(
@@ -911,6 +1029,54 @@ private fun AppInfoCard(
           }
         }
       }
+    }
+  }
+}
+
+@Composable
+private fun SkillSwitchCard(
+  piece: TogglePiece,
+  busy: Boolean,
+  onToggle: (Boolean) -> Unit,
+) {
+  val isOn = piece.state == "on" || piece.state == "waiting"
+  val stateWords =
+    when (piece.state) {
+      "on" -> "On"
+      "waiting" -> "On, waiting for what it needs"
+      "off" -> "Off"
+      else -> piece.why.ifBlank { piece.state }
+    }
+  Surface(
+    color = RiviaSurface2,
+    shape = RoundedCornerShape(14.dp),
+    border = BorderStroke(1.dp, RiviaBorder),
+    modifier = Modifier.fillMaxWidth().testTag("skill_card_${piece.id}"),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(16.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+          text = piece.title,
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.SemiBold,
+          color = RiviaTextPrimary,
+        )
+        Text(
+          text = stateWords,
+          style = MaterialTheme.typography.labelSmall,
+          color = RiviaTextSecondary,
+        )
+      }
+      Switch(
+        checked = isOn,
+        onCheckedChange = onToggle,
+        enabled = piece.switchable && !busy,
+        modifier = Modifier.testTag("skill_switch_${piece.id}"),
+      )
     }
   }
 }

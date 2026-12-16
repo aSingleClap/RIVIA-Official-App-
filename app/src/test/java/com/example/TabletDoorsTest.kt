@@ -109,6 +109,7 @@ class TabletDoorsTest {
         "/phone/v1/screens/reading",
         "/phone/v1/screens/apps",
         "/phone/v1/screens/apps/pending",
+        "/phone/v1/screens/plugin_rules",
         // settings/
         "/phone/v1/settings/emotion",
         "/phone/v1/settings/progress",
@@ -125,6 +126,8 @@ class TabletDoorsTest {
         "/phone/v1/settings/reading/pattern",
         "/phone/v1/settings/apps",
         "/phone/v1/settings/apps/confirm",
+        "/phone/v1/settings/plugin_rules",
+        "/phone/v1/settings/plugin_rules/suggestion",
       )
     assertEquals(expectedRouteMapPaths, TabletDoors.ROUTE_MAP_NEW_PATHS)
     assertEquals("/phone/v1/login", TabletDoors.LOGIN)

@@ -125,6 +125,9 @@ object LayerSwitches {
   /** A layer's whole-layer switches (no step), shown under the layer's name. */
   fun layerPieces(layer: Int): List<TogglePiece> = allPieces().filter { it.layer == layer && it.step == null }
 
+  /** v98: the skill switches (ids "skill.<name>"), in the tablet's order. Empty until the tablet lists any. */
+  fun skillPieces(): List<TogglePiece> = snapshot?.pieces.orEmpty().filter { it.id.startsWith("skill.") }
+
   /**
    * True when a tablet piece runs (on, on but waiting, or an always-on safety piece). A piece the tablet didn't list
    * counts as on. Always-on counts as running, so a piece that needs a safety piece (3.6 rewording needs 3.8 fact check)

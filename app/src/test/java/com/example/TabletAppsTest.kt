@@ -281,7 +281,7 @@ class TabletAppsTest {
     val cDecTimeout = clientWith { throw SocketTimeoutException("timed out") }
     val rDecTimeout = cDecTimeout.decide(serverUrl, appToken, "id4", "confirm") as DecideResult.Failure
     assertEquals("timeout", rDecTimeout.errorCode)
-    assertEquals("Didn't hear back. Check the Apps page", rDecTimeout.message)
+    assertEquals("Didn't hear back. Check the Plugins page", rDecTimeout.message)
 
     val cNet = clientWith { throw IOException("offline") }
     val rNet = cNet.decide(serverUrl, appToken, "id3", "decline") as DecideResult.Failure
@@ -504,5 +504,42 @@ class TabletAppsTest {
     )
     GoogleRiviaAuthHelper.clearPendingExtraScopes(ctx)
     assertTrue(GoogleRiviaAuthHelper.loadPendingExtraScopes(ctx).isEmpty())
+  }
+
+  @Test
+  fun parseApps_readsDependsMetAndMissingNeeds() {
+    val sample =
+      JSONObject(
+        """
+        {
+          "ok": true,
+          "apps": [
+            {
+              "name": "daily_brief",
+              "label": "Daily Brief",
+              "loaded": true,
+              "depends_met": false,
+              "missing": ["plugin gmail (off)"]
+            },
+            {
+              "name": "legacy_plugin",
+              "label": "Legacy Plugin",
+              "loaded": true
+            }
+          ]
+        }
+        """.trimIndent()
+      )
+
+    val snap = TabletAppsClient.parseApps(sample)
+    assertEquals(2, snap.apps.size)
+
+    val brief = snap.apps[0]
+    assertFalse(brief.dependsMet)
+    assertEquals(listOf("plugin gmail (off)"), brief.missingNeeds)
+
+    val legacy = snap.apps[1]
+    assertTrue(legacy.dependsMet)
+    assertTrue(legacy.missingNeeds.isEmpty())
   }
 }

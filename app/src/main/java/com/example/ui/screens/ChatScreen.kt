@@ -1998,7 +1998,7 @@ private fun ChatDrawerContent(
         )
       }
 
-      // Apps row
+      // Plugins row (code name: apps)
       Row(
         modifier =
           Modifier.fillMaxWidth()
@@ -2016,13 +2016,13 @@ private fun ChatDrawerContent(
       ) {
         Icon(
           imageVector = Icons.Outlined.Apps,
-          contentDescription = "Apps",
+          contentDescription = "Plugins",
           tint = Color(0xFFA3A3A3),
           modifier = Modifier.size(17.dp),
         )
         Spacer(modifier = Modifier.width(12.dp))
         Text(
-          text = "Apps",
+          text = "Plugins",
           fontSize = 14.sp,
           color = Color(0xFFEDEDED),
         )

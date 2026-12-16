@@ -28,6 +28,7 @@ import com.example.ui.components.LocalRiviaParticleFieldController
 import com.example.ui.components.RiviaParticleFieldCanvas
 import com.example.ui.components.rememberRiviaParticleFieldController
 import com.example.ui.screens.AppsScreen
+import com.example.ui.screens.RulesScreen
 import com.example.ui.screens.BotsScreen
 import com.example.ui.screens.ChatScreen
 import com.example.ui.screens.ComingSoonScreen
@@ -46,6 +47,7 @@ enum class RiviaDestination {
   CHAT,
   PIPELINE,
   APPS,
+  RULES,
   LAYERS_COMING_SOON,
   LAYERS,
   MEMORY,
@@ -241,6 +243,14 @@ fun RiviaAppRoot(viewModel: RiviaViewModel) {
               AppsScreen(
                 viewModel = viewModel,
                 onNavigateBack = { currentDestination = RiviaDestination.CHAT },
+                onOpenRules = { currentDestination = RiviaDestination.RULES },
+              )
+            }
+            RiviaDestination.RULES -> {
+              BackHandler { currentDestination = RiviaDestination.APPS }
+              RulesScreen(
+                viewModel = viewModel,
+                onNavigateBack = { currentDestination = RiviaDestination.APPS },
               )
             }
             RiviaDestination.RUN_SETTINGS_CHAT -> {

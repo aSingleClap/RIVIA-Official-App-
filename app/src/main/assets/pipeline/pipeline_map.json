@@ -158,7 +158,7 @@
         {
           "repo": "app",
           "path": "MainActivity.kt",
-          "line": 91,
+          "line": 93,
           "symbol": "private fun takeSharedImages(intent: Intent?) {",
           "what": "receives shared images or Show Rivia capture"
         }
@@ -313,7 +313,7 @@
         {
           "repo": "app",
           "path": "network/LayerSwitches.kt",
-          "line": 163,
+          "line": 166,
           "symbol": "return tabletOn(\"l6.words\") || tabletOn(\"l7\")",
           "what": "l6.words or l7 enables words copy"
         },
@@ -341,7 +341,7 @@
         {
           "repo": "app",
           "path": "network/LayerSwitches.kt",
-          "line": 176,
+          "line": 179,
           "symbol": "fun memoryOnTablet(): Boolean = piece(\"l9\") != null",
           "what": "gates chat_id on l9"
         },
@@ -801,7 +801,7 @@
         {
           "repo": "app",
           "path": "network/LayerSwitches.kt",
-          "line": 158,
+          "line": 161,
           "symbol": "fun moodLineOn(): Boolean = phoneOn(PHONE_MOOD_LINE) && tabletOn(\"l1\")",
           "what": "requires both p1.6 and l1"
         },
@@ -911,7 +911,7 @@
         {
           "repo": "app",
           "path": "network/TabletDoors.kt",
-          "line": 68,
+          "line": 71,
           "symbol": "const val EMOTION_LINE = \"/phone/v1/emotion/line\"",
           "what": "legacy emotion line route"
         },
@@ -939,7 +939,7 @@
         {
           "repo": "app",
           "path": "network/TabletDoors.kt",
-          "line": 69,
+          "line": 72,
           "symbol": "const val MEMORY_CONTEXT = \"/phone/v1/memory/context\"",
           "what": "legacy memory route"
         },
@@ -1441,7 +1441,7 @@
         {
           "repo": "app",
           "path": "network/LayerSwitches.kt",
-          "line": 170,
+          "line": 173,
           "symbol": "fun replyCopyOn(): Boolean = tabletOn(\"l3\")",
           "what": "checks tablet switch l3"
         },
@@ -1964,7 +1964,7 @@
         {
           "repo": "app",
           "path": "MainActivity.kt",
-          "line": 134,
+          "line": 136,
           "symbol": "currentDestination = RiviaDestination.CHAT",
           "what": "opens chat when photo arrives"
         }
